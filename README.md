@@ -1,12 +1,15 @@
 <div align="center">
 
-# ◼️ Tessera
+# ◼️ Tessera: customizable home-screen widgets for Android
 
 ### Widgets, quietly yours.
 
 Tessera, by Offlyne.
 
 A growing library of home-screen widgets — dot-matrix and analog clocks, word and world time, live battery gauges and history — each drawn natively, alive where Android allows, and styled exactly the way you like.
+
+[![Get it on Offlyne](https://img.shields.io/badge/Get_it_on-Offlyne-4D7C0F?style=for-the-badge)](https://offlyne-store.vercel.app/tessera)
+[![Download APK](https://img.shields.io/github/v/release/MalicKAbdullah/tessera?label=Download%20APK&style=for-the-badge&color=4D7C0F)](https://github.com/MalicKAbdullah/tessera/releases/latest)
 
 </div>
 
