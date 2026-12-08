@@ -30,6 +30,12 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- Launch intents carry a tessera:// data URI for the widget tap. Flutter's
+                 default deep linking would hand it to go_router as a location, which has no
+                 route; MainActivity.launchTarget reads the tap instead. -->
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>

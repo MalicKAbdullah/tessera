@@ -55,6 +55,14 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
     private val encoder = Executors.newSingleThreadExecutor()
     private val photoImport = Executors.newSingleThreadExecutor()
 
+    /**
+     * Set once Dart has asked for its launch target, which it does before it
+     * builds the router. A launch intent that arrives earlier (a new intent
+     * delivered while the process restarts) is read by that first request, so
+     * it is not pushed: nothing is listening yet, and pushing would consume it.
+     */
+    private var launchTargetRequested = false
+
     private val dataChanged: () -> Unit = { main.post { channel.invokeMethod("dataChanged", null) } }
 
     init {
@@ -72,7 +80,9 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
         photoImport.shutdown()
     }
 
-    fun pushLaunchTarget() = channel.invokeMethod("launchTarget", activity.launchTarget())
+    fun pushLaunchTarget() {
+        if (launchTargetRequested) channel.invokeMethod("launchTarget", activity.launchTarget())
+    }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -116,7 +126,10 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
                 )
                 result.success(null)
             }
-            "launchTarget" -> result.success(activity.launchTarget())
+            "launchTarget" -> {
+                launchTargetRequested = true
+                result.success(activity.launchTarget())
+            }
             "finishConfigure" -> {
                 val configure = activity as ConfigureActivity
                 configure.complete(call.argument<String>("design")!!, style(call))
