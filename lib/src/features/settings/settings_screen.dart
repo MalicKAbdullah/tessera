@@ -1,5 +1,6 @@
 import 'package:core_theme/core_theme.dart';
 import 'package:core_ui/core_ui.dart';
+import 'package:core_update/core_update.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -29,7 +30,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const _Gap(),
           const SectionHeader(title: 'Updates'),
-          const _UpdateTiles(),
+          const UpdateTiles(),
           const _Gap(),
           const SectionHeader(title: 'About'),
           VaultCard(
@@ -103,32 +104,33 @@ class _Gap extends StatelessWidget {
 }
 
 /// "Check on open" and a manual "Check now", backed by core_update.
-class _UpdateTiles extends ConsumerStatefulWidget {
-  const _UpdateTiles();
+class UpdateTiles extends ConsumerStatefulWidget {
+  const UpdateTiles({super.key});
 
   @override
-  ConsumerState<_UpdateTiles> createState() => _UpdateTilesState();
+  ConsumerState<UpdateTiles> createState() => UpdateTilesState();
 }
 
-class _UpdateTilesState extends ConsumerState<_UpdateTiles> {
+class UpdateTilesState extends ConsumerState<UpdateTiles> {
   bool _checking = false;
 
   Future<void> _checkNow() async {
     setState(() => _checking = true);
     final service = ref.read(updateServiceProvider);
-    final info = await service.check();
+    final result = await service.check();
     if (!mounted) return;
     setState(() => _checking = false);
     ScaffoldMessenger.of(context).showSnackBar(
-      info == null
-          ? const SnackBar(content: Text("You're on the latest version."))
-          : SnackBar(
-              content: Text('Update available · v${info.version}'),
-              action: SnackBarAction(
-                label: 'Update',
-                onPressed: () => service.openDownload(info),
-              ),
-            ),
+      SnackBar(
+        content: Text(updateCheckMessage(result)),
+        action: switch (result) {
+          UpdateAvailable(:final info) => SnackBarAction(
+            label: 'Update',
+            onPressed: () => service.openDownload(info),
+          ),
+          UpToDate() || UpdateCheckFailed() => null,
+        },
+      ),
     );
   }
 

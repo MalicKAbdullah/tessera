@@ -133,15 +133,19 @@ class MemoryDocuments implements Documents {
       docs[name] = jsonEncode(value);
 }
 
-/// Never finds an update, without touching the network.
+/// Answers every check with [next], without touching the network.
 class FakeUpdateService implements IUpdateService {
-  UpdateInfo? next;
+  UpdateCheck next = const UpToDate();
+  final opened = <UpdateInfo>[];
 
   @override
-  Future<UpdateInfo?> check() => Future.value(next);
+  Future<UpdateCheck> check() => Future.value(next);
 
   @override
-  Future<bool> openDownload(UpdateInfo info) => Future.value(true);
+  Future<bool> openDownload(UpdateInfo info) {
+    opened.add(info);
+    return Future.value(true);
+  }
 }
 
 Future<ProviderContainer> fakeContainer(

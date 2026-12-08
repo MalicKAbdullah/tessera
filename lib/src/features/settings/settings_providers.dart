@@ -29,10 +29,14 @@ Future<void> setUpdateAutoCheck(WidgetRef ref, bool on) async {
   ref.invalidate(updateAutoCheckProvider);
 }
 
-/// The pending update: null when the check is off, up to date, or offline.
+/// The pending update; null when the check is off or found no new release.
+/// A failed automatic check stays silent: only "Check now" reports why.
 final updateCheckProvider = FutureProvider<UpdateInfo?>((ref) async {
   if (!ref.watch(updateAutoCheckProvider)) return null;
-  return ref.watch(updateServiceProvider).check();
+  return switch (await ref.watch(updateServiceProvider).check()) {
+    UpdateAvailable(:final info) => info,
+    UpToDate() || UpdateCheckFailed() => null,
+  };
 });
 
 /// The update banner was dismissed for this session.

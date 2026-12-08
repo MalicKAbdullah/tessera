@@ -43,7 +43,7 @@ void main() {
   testWidgets('turning off the update check stops it', (tester) async {
     final container = await fakeContainer(
       FakeEngine(),
-      updates: FakeUpdateService()..next = _update,
+      updates: FakeUpdateService()..next = const UpdateAvailable(_update),
     );
     await tester.pumpWidget(themed(container, const SettingsScreen()));
     await tester.pumpAndSettle();
@@ -61,7 +61,7 @@ void main() {
     final container = await fakeContainer(
       FakeEngine(),
       prefs: {'introSeen': true},
-      updates: FakeUpdateService()..next = _update,
+      updates: FakeUpdateService()..next = const UpdateAvailable(_update),
     );
     await tester.pumpWidget(themed(container, const GalleryScreen()));
     await tester.pumpAndSettle();
@@ -77,12 +77,72 @@ void main() {
   ) async {
     final container = await fakeContainer(
       FakeEngine(),
-      updates: FakeUpdateService()..next = _update,
+      updates: FakeUpdateService()..next = const UpdateAvailable(_update),
     );
     await tester.pumpWidget(
       themed(container, const GalleryScreen(configuring: 7)),
     );
     await tester.pumpAndSettle();
     expect(find.byType(UpdateBanner), findsNothing);
+  });
+
+  for (final result in <UpdateCheck>[
+    const UpToDate(),
+    const UpdateCheckFailed('No internet connection.'),
+  ]) {
+    testWidgets('the gallery shows no banner on ${result.runtimeType}', (
+      tester,
+    ) async {
+      final container = await fakeContainer(
+        FakeEngine(),
+        prefs: {'introSeen': true},
+        updates: FakeUpdateService()..next = result,
+      );
+      await tester.pumpWidget(themed(container, const GalleryScreen()));
+      await tester.pumpAndSettle();
+      expect(find.byType(UpdateBanner), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+  }
+
+  group('Check now', () {
+    Future<FakeUpdateService> tapCheckNow(
+      WidgetTester tester,
+      UpdateCheck result,
+    ) async {
+      final updates = FakeUpdateService()..next = result;
+      final container = await fakeContainer(FakeEngine(), updates: updates);
+      await tester.pumpWidget(
+        themed(container, const Scaffold(body: UpdateTiles())),
+      );
+      await tester.tap(find.text('Check now'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      return updates;
+    }
+
+    testWidgets('says the app is up to date', (tester) async {
+      await tapCheckNow(tester, const UpToDate());
+      expect(find.text("You're on the latest version."), findsOneWidget);
+    });
+
+    testWidgets('shows why the check failed', (tester) async {
+      await tapCheckNow(
+        tester,
+        const UpdateCheckFailed('No internet connection.'),
+      );
+      expect(
+        find.text("Couldn't check for updates. No internet connection."),
+        findsOneWidget,
+      );
+      expect(find.text('Update'), findsNothing);
+    });
+
+    testWidgets('offers to install an available update', (tester) async {
+      final updates = await tapCheckNow(tester, const UpdateAvailable(_update));
+      expect(find.text('Version 9.0.0 is available.'), findsOneWidget);
+      await tester.tap(find.text('Update'));
+      expect(updates.opened, [_update]);
+    });
   });
 }
