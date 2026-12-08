@@ -16,7 +16,7 @@ publish_to: none
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.3.1+5
+version: 0.4.0+6
 
 environment:
   sdk: ^3.11.1
@@ -49,17 +49,17 @@ dependencies:
     git:
       url: https://github.com/MalicKAbdullah/secure-suite-core.git
       path: core_theme
-      ref: be869646b86d9654a83fe8194d69d9acbe28fd7d
+      ref: 969da8527078646fe3558556a9f69710fe30b65b
   core_ui:
     git:
       url: https://github.com/MalicKAbdullah/secure-suite-core.git
       path: core_ui
-      ref: be869646b86d9654a83fe8194d69d9acbe28fd7d
+      ref: 969da8527078646fe3558556a9f69710fe30b65b
   core_update:
     git:
       url: https://github.com/MalicKAbdullah/secure-suite-core.git
       path: core_update
-      ref: be869646b86d9654a83fe8194d69d9acbe28fd7d
+      ref: 969da8527078646fe3558556a9f69710fe30b65b
 
 dev_dependencies:
   flutter_test:
