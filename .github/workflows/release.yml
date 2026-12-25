@@ -4,6 +4,10 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      label:
+        description: Name for the signed test build, which is not published
+        required: true
 
 permissions:
   contents: write
@@ -50,9 +54,11 @@ jobs:
         run: rm -f android/app/tessera-release.jks android/key.properties
 
       - name: Collect artifacts
+        env:
+          LABEL: ${{ inputs.label }}
         run: |
           APP="${{ github.event.repository.name }}"
-          VER="${GITHUB_REF_NAME}"
+          VER="${LABEL:-$GITHUB_REF_NAME}"
           APKS=build/app/outputs/flutter-apk
           mkdir -p dist
           cp "$APKS/app-release.apk" "dist/${APP}-${VER}-universal.apk"
@@ -68,7 +74,16 @@ jobs:
       - name: Verify APK permissions
         run: .github/scripts/verify-apk-permissions.sh dist/*.apk
 
+      - name: Keep the signed test build
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-apks
+          path: dist/*.apk
+          retention-days: 7
+
       - name: Publish GitHub Release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
