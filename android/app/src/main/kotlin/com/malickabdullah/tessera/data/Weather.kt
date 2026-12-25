@@ -12,7 +12,14 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 
-data class HourForecast(val time: LocalDateTime, val temperature: Float, val code: Int, val precipitationChance: Int)
+data class HourForecast(
+    val time: LocalDateTime,
+    val temperature: Float,
+    val code: Int,
+    val precipitationChance: Int,
+    val precipitationMm: Float,
+    val uv: Float,
+)
 
 data class DayForecast(
     val date: LocalDate,
@@ -48,7 +55,7 @@ data class WeatherState(
     /** The city's wall-clock time at [at], comparable with forecast times. */
     fun localTime(at: Instant): LocalDateTime = LocalDateTime.ofInstant(at, ZoneOffset.ofTotalSeconds(utcOffsetSeconds))
 
-    /** Hours from the current city-local hour onward; the cache holds 48 so a day ahead survives a late refresh. */
+    /** Hours from the current city-local hour onward; the cache holds 48 ahead so a day survives a late refresh, and the 24 before. */
     fun hoursFrom(at: Instant): List<HourForecast> {
         val hour = localTime(at).withMinute(0).withSecond(0).withNano(0)
         return hourly.filter { !it.time.isBefore(hour) }
@@ -67,7 +74,7 @@ object WeatherSource : DataSource<WeatherState?> {
     const val DOC = "weather"
 
     /** Bumped whenever the requested fields change; a cache of another version is refetched, never parsed. */
-    internal const val CACHE_VERSION = 2
+    internal const val CACHE_VERSION = 3
 
     override fun read(context: Context): WeatherState? {
         val cache = cache(context) ?: return null
@@ -103,6 +110,8 @@ object WeatherSource : DataSource<WeatherState?> {
                     hourly.getJSONArray("temperature_2m").getDouble(i).toFloat(),
                     hourly.getJSONArray("weather_code").getInt(i),
                     hourly.getJSONArray("precipitation_probability").optInt(i, 0),
+                    hourly.getJSONArray("precipitation").getDouble(i).toFloat(),
+                    hourly.getJSONArray("uv_index").getDouble(i).toFloat(),
                 )
             },
             daily = (0 until dayTimes.length()).map { i ->
@@ -145,9 +154,9 @@ object WeatherFetch {
             "https://api.open-meteo.com/v1/forecast?latitude=${city.latitude}&longitude=${city.longitude}" +
                 "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m," +
                 "wind_direction_10m,wind_gusts_10m,surface_pressure,weather_code,is_day,uv_index" +
-                "&hourly=temperature_2m,weather_code,precipitation_probability" +
+                "&hourly=temperature_2m,weather_code,precipitation_probability,precipitation,uv_index" +
                 "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max," +
-                "precipitation_probability_max&timezone=auto&forecast_days=7&forecast_hours=48",
+                "precipitation_probability_max&timezone=auto&forecast_days=7&forecast_hours=48&past_hours=24",
         )
         val connection = url.openConnection() as HttpURLConnection
         connection.connectTimeout = 15_000

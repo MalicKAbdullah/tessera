@@ -194,6 +194,9 @@ object Engine {
     /** Whether some placed widget shows the forecast. */
     fun showsWeather(context: Context): Boolean = Signal.WEATHER in placedSignals(context)
 
+    /** Whether some placed widget shows the air quality. */
+    fun showsAir(context: Context): Boolean = Signal.AIR in placedSignals(context)
+
     /**
      * Runs [block] for every placed widget. A widget that fails to draw keeps
      * its last bitmap; the others in the same pass must still be drawn.

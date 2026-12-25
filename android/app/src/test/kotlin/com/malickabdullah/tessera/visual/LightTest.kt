@@ -10,6 +10,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.malickabdullah.tessera.data.City
 import com.malickabdullah.tessera.designs.light.LightColour
+import com.malickabdullah.tessera.designs.light.LightDesign
 import com.malickabdullah.tessera.designs.light.LightKit
 import com.malickabdullah.tessera.designs.light.LightPalette
 import com.malickabdullah.tessera.designs.light.LightTone
@@ -77,7 +78,7 @@ class LightTest {
                     val style = design.defaults.copy(font = font.key, weight = weight, scale = scale, tracking = tracking).with("hours", hours)
                     val at = "${design.id} ${w.toInt()}x${h.toInt()} ${state.id} ${font.key}$weight x$scale $tracking $hours"
                     val texts = scene(design, style, w, h, state, city).texts
-                    if (texts.isEmpty()) failures += "$at: says nothing"
+                    if (texts.isEmpty() && !(design as LightDesign).wordless) failures += "$at: says nothing"
                     texts.forEach { t ->
                         if (t.box.left < 5f || t.box.right > w - 5f || t.box.top < 5f || t.box.bottom > h - 5f || t.bottom > h) failures += "$at: \"${t.text}\" leaves the tile ${t.box}"
                     }

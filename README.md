@@ -52,7 +52,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the engine works and ho
 
 | Permission | Why |
 | --- | --- |
-| **Internet** | City search and weather from Open-Meteo, and the optional update check, which contacts GitHub only, sends nothing about you and can be switched off in Settings. Nothing else is sent. |
+| **Internet** | City search, weather and air quality from Open-Meteo, and the optional update check, which contacts GitHub only, sends nothing about you and can be switched off in Settings. Nothing else is sent. |
 | **Run at startup** | Redraws your widgets and restarts their refresh after the phone reboots. |
 | **Calendar** | Asked for only when you add a calendar widget. Events are read on the phone and never leave it. |
 | **Exact alarms** | Turns the minute on clocks drawn in your font. It never wakes the phone. |

@@ -8,6 +8,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
+import com.malickabdullah.tessera.data.AirHour
+import com.malickabdullah.tessera.data.AirState
 import com.malickabdullah.tessera.data.BatterySample
 import com.malickabdullah.tessera.data.BatteryState
 import com.malickabdullah.tessera.data.CalendarEvent
@@ -113,7 +115,7 @@ object Fixed {
             val t = start.plusHours(i.toLong())
             val temp = 13f + 6f * sin(((i % 24) - 9) / 24.0 * 2 * PI).toFloat() - (i / 24) * 1.2f
             val rain = listOf(0, 0, 5, 10, 20, 35, 70, 60, 25, 10, 5, 0)[(i / 2) % 12]
-            HourForecast(t, temp, codes[(i / 2) % 12], rain)
+            HourForecast(t, temp, codes[(i / 2) % 12], rain, listOf(0f, 0f, 0f, 0f, 0f, 0.2f, 1.4f, 3.1f, 4.2f, 2.3f, 0.9f, 0f)[i % 12], max(0f, 5f - abs(i % 24 - 13)))
         }
         val dayCodes = listOf(2, 61, 3, 0, 1, 80, 71)
         val daily = (0 until 7).map { d ->
@@ -180,6 +182,13 @@ object Fixed {
 
     val longEvents = events.map { it.copy(title = "Quarterly ${it.title} with the Wednesday working group", location = "Conference Room Wolfgang") }
 
+    /** A day of hourly readings from midnight; [DataState.LONG] is past the top of both scales' last bounds. */
+    fun air(state: DataState): AirState {
+        val worst = state.long
+        val hours = (0 until 48).map { AirHour(today.atStartOfDay().plusHours(it.toLong()), if (worst) 412 else 42, if (worst) 134 else 31) }
+        return AirState(hours, zone.rules.getOffset(now.toInstant()).totalSeconds)
+    }
+
     fun freezingWeather(at: ZonedDateTime): WeatherState {
         val base = weather(Duration.ofMinutes(12))
         return base.copy(
@@ -242,6 +251,7 @@ open class FixedData(context: Context, state: DataState, private val photoDir: F
         DataState.LONG, DataState.LONG12 -> Fixed.freezingWeather(state.now)
         else -> null
     }
+    override val air = if (state == DataState.FULL || state.long) Fixed.air(state) else null
     override val nextAlarm = if (empty) null else NextAlarm(Fixed.today.plusDays(1).atTime(7, 0).atZone(Fixed.zone).toInstant())
     override val photos: PhotoAlbum = if (empty) PhotoAlbum(emptyList(), "") else TestPhotos.album(photoDir)
     override val calendar = when (state) {

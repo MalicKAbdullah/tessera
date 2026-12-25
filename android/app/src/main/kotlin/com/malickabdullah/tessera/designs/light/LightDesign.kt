@@ -16,6 +16,9 @@ abstract class LightDesign : WidgetDesign {
     /** Options of this design alone; the theme choice is added to them. */
     open val options: List<Toggle> get() = emptyList()
 
+    /** An analog clock face: what it draws says what it is, without a word. */
+    open val wordless: Boolean get() = false
+
     final override val collection = WidgetCollection.LIGHT
     final override val defaults: Style = STYLE
     final override val toggles: List<Toggle> by lazy { listOf(themeToggle) + options }

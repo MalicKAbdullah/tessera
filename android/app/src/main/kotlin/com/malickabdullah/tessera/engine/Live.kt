@@ -16,6 +16,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import com.malickabdullah.tessera.data.AirFetch
 import com.malickabdullah.tessera.data.CalendarSource
 import com.malickabdullah.tessera.data.WeatherFetch
 import org.json.JSONObject
@@ -173,7 +174,8 @@ object Work {
      * a fetch already waiting for the network is not restarted.
      */
     fun fetchWeatherIfStale(context: Context) {
-        if (!Engine.showsWeather(context) || !WeatherFetch.isStale(context)) return
+        if (!Engine.showsWeather(context)) return
+        if (!WeatherFetch.isStale(context) && !(Engine.showsAir(context) && AirFetch.isStale(context))) return
         WorkManager.getInstance(context).enqueueUniqueWork(
             WEATHER_NOW,
             ExistingWorkPolicy.KEEP,
@@ -224,6 +226,7 @@ class CalendarWorker(context: Context, params: WorkerParameters) : Worker(contex
 class WeatherWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result = try {
         if (WeatherFetch.fetch(applicationContext)) Engine.refresh(applicationContext, Signal.WEATHER)
+        if (Engine.showsAir(applicationContext) && AirFetch.fetch(applicationContext)) Engine.refresh(applicationContext, Signal.AIR)
         Result.success()
     } catch (e: IOException) {
         Result.retry()

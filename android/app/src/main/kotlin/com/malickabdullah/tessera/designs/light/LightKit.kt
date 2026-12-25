@@ -90,8 +90,14 @@ class LightKit(val s: Scene) {
 
     /** The largest size up to [size] at which [text] is at most [maxWidth] wide. */
     fun fit(text: String, size: Float, maxWidth: Float, role: TextRole = TextRole.HERO): Float {
-        val width = measure(text, paint(size, role = role))
-        return if (width <= maxWidth) size else size * maxWidth / width
+        var fitted = size
+        var width = measure(text, paint(fitted, role = role))
+        // Advances are not proportional to the size (hinting, tracking steps), so one scaling can still overshoot.
+        while (width > maxWidth && fitted > 1f) {
+            fitted *= min(maxWidth / width, 0.99f)
+            width = measure(text, paint(fitted, role = role))
+        }
+        return fitted
     }
 
     private fun put(text: String, x: Float, y: Float, p: Paint): Float {
@@ -134,7 +140,8 @@ class LightKit(val s: Scene) {
      * Sets [lead] from the left margin and [tail] against the right one on
      * baseline [y]. When they do not fit side by side, everything shrinks
      * together to four fifths; then a headline that is not itself [cut]
-     * shrinks to three fifths, the text at [cut] is shortened, and at last
+     * shrinks to three fifths, the text at [cut] is shortened (a note against
+     * the right margin is left out instead), and at last
      * the headline takes what room there is.
      */
     private fun line(y: Float, lead: List<Run>, tail: Run?, cut: Run?) {
@@ -147,7 +154,7 @@ class LightKit(val s: Scene) {
             val factor = max(MAX_SHRINK, room / wanted)
             runs.forEach { it.size = max(min(it.size, floor), it.size * factor) }
         }
-        val hero = lead.first()
+        val hero = lead.firstOrNull { it.role == TextRole.HERO } ?: lead.first()
         fun yieldHero(least: Float) {
             val over = total() - room
             if (over > 0f) hero.size = max(least, hero.size * (width(hero) - over) / width(hero))
@@ -156,8 +163,8 @@ class LightKit(val s: Scene) {
         if (cut != null && total() > room) {
             val left = room - (total() - width(cut))
             val shortened = TextFit.ellipsize(cut.text, left) { measure(it, paint(cut.size, role = cut.role)) }
-            // An ellipsis alone says nothing.
-            cut.text = if (shortened == TextFit.ELLIPSIS) "" else shortened
+            // An ellipsis alone says nothing, and a cut note can misstate its number.
+            cut.text = if (shortened == TextFit.ELLIPSIS || (cut === tail && shortened != cut.text)) "" else shortened
         }
         yieldHero(0f)
         var x = MARGIN
@@ -171,10 +178,11 @@ class LightKit(val s: Scene) {
         line(labelBase, listOf(lead), state?.let { Run(it, type(SMALL), soft, TextRole.SMALL) }, cut = lead)
     }
 
-    /** The one number the widget is about, its [unit], and a [note] against the right margin. */
-    fun value(number: String, unit: String? = null, note: String? = null, size: Float = VALUE) {
+    /** The one number the widget is about, the word [before] it, its [unit], and a [note] against the right margin. */
+    fun value(number: String, unit: String? = null, note: String? = null, size: Float = VALUE, before: String? = null) {
         val tail = note?.let { Run(it, type(SMALL), soft, TextRole.SMALL) }
-        val lead = listOfNotNull(Run(number, type(size), ink, TextRole.HERO), unit?.let { Run(it, type(SMALL), soft, TextRole.SMALL) })
+        fun small(word: String) = Run(word, type(SMALL), soft, TextRole.SMALL)
+        val lead = listOfNotNull(before?.let(::small), Run(number, type(size), ink, TextRole.HERO), unit?.let(::small))
         line(baseline, lead, tail, cut = tail)
     }
 

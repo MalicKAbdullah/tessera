@@ -20,6 +20,7 @@ open class Data(private val context: Context) {
     open val battery: BatteryState by lazy { BatterySource.read(context) }
     open val batteryHistory: List<BatterySample> by lazy { BatteryHistory.read(context) }
     open val weather: WeatherState? by lazy { WeatherSource.read(context) }
+    open val air: AirState? by lazy { AirSource.read(context) }
     open val nextAlarm: NextAlarm? by lazy { AlarmSource.read(context) }
     open val content: Content by lazy { ContentSource.read(context) }
     open val photos: PhotoAlbum by lazy { PhotoStore.read(context) }
