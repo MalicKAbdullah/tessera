@@ -1,9 +1,11 @@
 package com.malickabdullah.tessera.engine
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.text.format.DateFormat
@@ -19,7 +21,12 @@ open class SceneInputs(
     val style: Style,
     val data: Data,
     val now: ZonedDateTime,
+    /** The phone's theme this tile is drawn for. */
+    val phoneNight: Boolean = context.night,
 ) {
+    /** Whether the tile is dark: the user's [themeToggle] choice, or the phone's theme. */
+    val night: Boolean get() = if (themeToggle !in design.toggles || followsTheme) phoneNight else choice(themeToggle.key) == "dark"
+
     fun flag(key: String): Boolean = when {
         style.toggles.has(key) -> style.toggles.getBoolean(key)
         else -> (design.toggles.first { it.key == key } as Toggle.Switch).default
@@ -29,6 +36,12 @@ open class SceneInputs(
         style.toggles.has(key) -> style.toggles.getString(key)
         else -> (design.toggles.first { it.key == key } as Toggle.Choice).default
     }
+
+    /** Whether the user switched on [liveToggle] for this widget. */
+    val wantsLive: Boolean get() = liveToggle in design.toggles && flag(liveToggle.key)
+
+    /** Whether the tile follows the phone's theme. */
+    val followsTheme: Boolean get() = themeToggle in design.toggles && choice(themeToggle.key) == "system"
 
     /** Whether time reads as 24-hour, honouring the design's [hourFormatToggle]. */
     val use24h: Boolean
@@ -60,8 +73,11 @@ class Scene(
     val bitmapScale: Float,
     /** Bitmap bytes this widget's RemoteViews may carry in all: the main bitmap plus every overlay frame. */
     val bitmapBudget: Long,
-) : SceneInputs(inputs.context, inputs.design, inputs.style, inputs.data, inputs.now) {
+) : SceneInputs(inputs.context, inputs.design, inputs.style, inputs.data, inputs.now, inputs.phoneNight) {
     val overlays = mutableListOf<Overlay>()
+
+    /** Every string a [com.malickabdullah.tessera.designs.light.LightKit] design set, in dp, in drawing order. */
+    val texts = mutableListOf<TextMark>()
 
     val text: Int get() = style.text
     val accent: Int get() = style.accent
@@ -72,6 +88,12 @@ class Scene(
     val pad: Float get() = style.padding
     val box: RectF get() = RectF(pad, pad, w - pad, h - pad)
     val minSide: Float get() = min(w, h)
+
+    /** The rounded rectangle nothing on the card, bitmap or overlay, may draw outside. */
+    val card: Path get() = Path().apply {
+        val radius = min(style.radius, minSide / 2f)
+        addRoundRect(RectF(0f, 0f, w, h), radius, radius, Path.Direction.CW)
+    }
 
     fun ink(alpha: Float, color: Int = text): Int = withAlpha(color, alpha)
 
@@ -130,7 +152,28 @@ class Scene(
         for (r in 0 until rows) for (c in 0 until cols) canvas.drawCircle(ox + c * pitch, oy + r * pitch, radius, p)
     }
 
-    /** Live time/date text drawn by a TextClock over the bitmap, in any bundled face. */
+    /**
+     * The largest size up to [max] at which every string of every one of
+     * [formats] fits a [width] x [height] dp box (see [ClockText]). Clocks
+     * that must share a size pass all their formats at once.
+     */
+    fun clockSize(
+        formats: Collection<String>,
+        width: Float,
+        height: Float,
+        max: Float,
+        font: String = style.font,
+        weight: Int = style.weight,
+        caps: Boolean = false,
+    ): Float {
+        val text = ClockText(context, Fonts.face(font, weight))
+        return ClockText.largest(max) { text.lineHeightDp(it) <= height && text.fitsWidth(formats, caps, it, width) }
+    }
+
+    /**
+     * Live time/date text drawn by a TextClock over the bitmap. It is set at
+     * [size], or smaller where its widest string needs it; returns the size used.
+     */
     fun textClock(
         rect: RectF,
         formats: Pair<String, String>,
@@ -141,8 +184,10 @@ class Scene(
         gravity: Int,
         caps: Boolean = false,
         zone: String? = null,
-    ) {
-        overlays += Overlay.Clock(RectF(rect), formats.first, formats.second, Fonts.face(font, weight), size, color, gravity, caps, zone)
+    ): Float {
+        val fitted = clockSize(formats.toList(), rect.width(), rect.height(), size, font, weight, caps)
+        overlays += Overlay.Clock(RectF(rect), formats.first, formats.second, Fonts.face(font, weight), fitted, color, gravity, caps, zone)
+        return fitted
     }
 
     /** Live analog hands (platform AnalogClock) centred in [rect]; the dial is drawn in the bitmap. */
@@ -165,6 +210,7 @@ class Scene(
             Canvas(bmp).apply {
                 scale(pxPerDp, pxPerDp)
                 translate(-rect.left, -rect.top)
+                clipPath(card)
                 drawFrame(i)
             }
             bmp
@@ -172,6 +218,13 @@ class Scene(
         overlays += Overlay.Flipper(RectF(rect), intervalMs, frames)
     }
 }
+
+/** A string on the bitmap: [box] spans its width from cap height to baseline, and descenders reach [bottom]. */
+class TextMark(val text: String, val box: RectF, val bottom: Float)
+
+/** Whether the phone is in its dark theme. */
+val Context.night: Boolean
+    get() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
 sealed class Overlay(val rect: RectF) {
     class Clock(

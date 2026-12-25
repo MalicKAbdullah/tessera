@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.malickabdullah.tessera.engine.Category
+import com.malickabdullah.tessera.engine.Registry
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -66,7 +67,7 @@ class WidgetScreenshotTest(private val category: String) {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun categories(): List<Array<Any>> =
-            listOf("clock", "battery", "calendar", "weather", "countdown", "note", "photo", "sky", "device").map { arrayOf(it) }
+            Category.entries.filter { c -> Registry.designs.any { it.category == c } }.map { arrayOf(it.id) }
     }
 }
 

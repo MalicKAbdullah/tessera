@@ -135,6 +135,36 @@ void main() {
     expect(engine.binds.single.$3.radius, 20);
   });
 
+  testWidgets('reconfiguring a widget starts from the style it has', (
+    tester,
+  ) async {
+    final mine = style.copyWith(radius: 8, opacity: 0.6);
+    final engine = FakeEngine()..placedWidgets.add(_placed(5, mine));
+    final container = await _open(tester, engine, const LaunchConfigure(5));
+    _router.go('/configure/5/clock.minimal');
+    await tester.pumpAndSettle();
+
+    expect(
+      container.read(
+        styleProvider(
+          const PlacedTarget('clock.minimal', 5, configuring: true),
+        ),
+      ),
+      mine,
+    );
+  });
+
+  testWidgets('back from the launcher’s configure step leaves the app', (
+    tester,
+  ) async {
+    final engine = FakeEngine()..placedWidgets.add(_placed(5, style));
+    await _open(tester, engine, const LaunchConfigure(5));
+
+    // Nothing beneath it: the system back reaches the activity, which
+    // answers the launcher with "cancelled".
+    expect(_router.canPop(), isFalse);
+  });
+
   testWidgets('a widget removed before the tap shows that it is gone', (
     tester,
   ) async {

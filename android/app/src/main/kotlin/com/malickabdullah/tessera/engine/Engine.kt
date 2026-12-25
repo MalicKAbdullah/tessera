@@ -8,8 +8,8 @@ import android.os.Build
 import android.util.Log
 import android.util.SizeF
 import android.widget.RemoteViews
-import com.malickabdullah.tessera.data.BatteryHistory
 import com.malickabdullah.tessera.data.Data
+import com.malickabdullah.tessera.data.DataUsage
 import java.time.ZonedDateTime
 
 /** Resolves what each placed widget shows and pushes fresh RemoteViews to the launcher. */
@@ -34,8 +34,7 @@ object Engine {
         if (onDataChanged === listener) onDataChanged = null
     }
 
-    fun resolve(context: Context, id: Int, slot: Slot): Binding =
-        Instances.get(context, id) ?: Registry.defaultFor(slot).let { Binding(it.id, it.defaults) }
+    fun resolve(context: Context, id: Int, slot: Slot): Binding = Instances.get(context, id) ?: Instances.settle(context, id, slot)
 
     /**
      * Draws widget [id] once per size the launcher may show it at (see
@@ -49,18 +48,47 @@ object Engine {
         now: ZonedDateTime = ZonedDateTime.now(),
         slot: Slot = Slots.forWidget(AppWidgetManager.getInstance(context), id),
     ) {
-        val manager = AppWidgetManager.getInstance(context)
         val binding = resolve(context, id, slot)
-        val design = Registry.design(binding.designId)
-        val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val sizes = WidgetSizes.of(manager.getAppWidgetOptions(id), slot.size, landscape)
-        manager.updateAppWidget(id, views(context, design, binding.style, sizes, WidgetTap.pendingIntent(context, id), now, data))
-        Instances.setLastKey(context, id, design.liveKey(SceneInputs(context, design, binding.style, data, now)))
-        if (Signal.BATTERY in design.signals) {
-            BatteryHistory.record(context, data.battery, now.toEpochSecond() / 60)
-            if (!data.battery.charging) Work.armChargingTrigger(context)
-        }
+        Recorders.record(context, Registry.design(binding.designId).signals, data, now)
+        push(context, id, binding, slot, data, now)
     }
+
+    /** Draws and sends one widget; what its design records has been recorded. */
+    private fun push(context: Context, id: Int, binding: Binding, slot: Slot, data: Data, now: ZonedDateTime) {
+        val manager = AppWidgetManager.getInstance(context)
+        val design = Registry.design(binding.designId)
+        val sizes = WidgetSizes.of(manager.getAppWidgetOptions(id), slot.size, context.landscape)
+        manager.updateAppWidget(id, views(context, design, binding.style, sizes, WidgetTap.pendingIntent(context, id), now, data))
+        Instances.setLastKey(context, id, key(SceneInputs(context, design, binding.style, data, now)))
+        if (Signal.BATTERY in design.signals && !data.battery.charging) Work.armChargingTrigger(context)
+    }
+
+    /**
+     * The cheap redraw behind [LiveService]: one bitmap, for the orientation
+     * and theme on screen now, since the next one follows in seconds.
+     */
+    fun pushLive(context: Context, id: Int, binding: Binding, slot: Slot, data: Data, now: ZonedDateTime) {
+        val manager = AppWidgetManager.getInstance(context)
+        val size = WidgetSizes.current(manager.getAppWidgetOptions(id), slot.size, context.landscape)
+        val design = Registry.design(binding.designId)
+        manager.updateAppWidget(
+            id,
+            Renderer.build(
+                context, design, binding.style, size.width, size.height, WidgetTap.pendingIntent(context, id), now, data, bothThemes = false,
+            ),
+        )
+    }
+
+    /**
+     * What decides whether a widget must be redrawn. Before Android 12 a
+     * launcher cannot hold a bitmap per theme, so there the theme is part of it.
+     */
+    private fun key(s: SceneInputs): String? {
+        val key = s.design.liveKey(s)
+        return if (s.followsTheme && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) "$key|${s.night}" else key
+    }
+
+    private val Context.landscape get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     /**
      * One RemoteViews per size, sharing the host's bitmap budget equally;
@@ -86,16 +114,20 @@ object Engine {
 
     /** Everything a reboot or app update loses or leaves stale: enabled slots, jobs, the ticker and every bitmap. */
     fun restore(context: Context) {
+        Instances.settleExisting(context)
         Slots.syncEnabled(context)
         Work.ensureScheduled(context)
+        PickerPreviews.sync(context)
         renderAll(context)
     }
 
     fun renderAll(context: Context) {
+        Instances.settleExisting(context)
         val data = Data(context)
         val now = ZonedDateTime.now()
         try {
-            eachPlaced(context) { id, slot -> render(context, id, data, now, slot) }
+            recordPlaced(context, data, now)
+            eachPlaced(context) { id, slot -> push(context, id, resolve(context, id, slot), slot, data, now) }
         } finally {
             onInstancesChanged(context)
             onDataChanged?.invoke()
@@ -107,7 +139,7 @@ object Engine {
         val data = Data(context)
         val now = ZonedDateTime.now()
         eachPlaced(context) { id, slot ->
-            if (signal in Registry.design(resolve(context, id, slot).designId).signals) render(context, id, data, now, slot)
+            if (signal in design(context, id, slot).signals) render(context, id, data, now, slot)
         }
         onDataChanged?.invoke()
     }
@@ -116,18 +148,13 @@ object Engine {
     fun tick(context: Context) {
         val data = Data(context)
         val now = ZonedDateTime.now()
-        var batteryRecorded = false
         try {
+            recordPlaced(context, data, now)
             eachPlaced(context) { id, slot ->
                 val binding = resolve(context, id, slot)
                 val design = Registry.design(binding.designId)
-                val key = design.liveKey(SceneInputs(context, design, binding.style, data, now))
-                if (key != null && key != Instances.lastKey(context, id)) {
-                    render(context, id, data, now, slot)
-                } else if (Signal.BATTERY in design.signals && !batteryRecorded) {
-                    BatteryHistory.record(context, data.battery, now.toEpochSecond() / 60)
-                    batteryRecorded = true
-                }
+                val key = key(SceneInputs(context, design, binding.style, data, now))
+                if (key != null && key != Instances.lastKey(context, id)) push(context, id, binding, slot, data, now)
             }
         } finally {
             // The ticker is one-shot: it must be re-armed even when a pass fails.
@@ -136,43 +163,57 @@ object Engine {
         }
     }
 
-    /** Keeps the live ticker running exactly while some placed widget has a live key. */
+    /** Keeps the ticker running exactly while some placed widget has a live key, and [LiveService] while one asks for it. */
     fun onInstancesChanged(context: Context) {
-        val live = Slots.placed(context).any { (id, _) -> Instances.lastKey(context, id) != null }
-        if (live) LiveTicker.schedule(context) else LiveTicker.cancel(context)
+        val ticking = Slots.placed(context).filter { (id, _) -> Instances.lastKey(context, id) != null }
+        if (ticking.isEmpty()) {
+            LiveTicker.cancel(context)
+        } else {
+            LiveTicker.schedule(context, ticking.any { (id, slot) -> design(context, id, slot).cadence == Cadence.MINUTE })
+        }
+        LiveService.sync(context)
     }
 
-    /** A widget was placed, removed or rebound: re-arm the ticker and keep the weather job only while it is needed. */
+    private fun design(context: Context, id: Int, slot: Slot) = Registry.design(resolve(context, id, slot).designId)
+
+    /** Adds this moment to the history of every signal some placed widget shows, before any of them is drawn. */
+    private fun recordPlaced(context: Context, data: Data, now: ZonedDateTime) {
+        isolated("History") { Recorders.record(context, placedSignals(context), data, now) }
+    }
+
+    private fun placedSignals(context: Context): Set<Signal> =
+        Slots.placed(context).flatMap { (id, slot) -> design(context, id, slot).signals }.toSet()
+
+    /** A widget was placed, removed or rebound: re-arm the ticker, and keep the weather job and the data count only while they are needed. */
     fun onPlacementChanged(context: Context) {
         onInstancesChanged(context)
         Work.syncWeather(context)
+        if (Signal.NETWORK !in placedSignals(context)) DataUsage.forget(context)
     }
 
     /** Whether some placed widget shows the forecast. */
-    fun showsWeather(context: Context): Boolean = Slots.placed(context).any { (id, slot) ->
-        Signal.WEATHER in Registry.design(resolve(context, id, slot).designId).signals
-    }
+    fun showsWeather(context: Context): Boolean = Signal.WEATHER in placedSignals(context)
 
     /**
      * Runs [block] for every placed widget. A widget that fails to draw keeps
      * its last bitmap; the others in the same pass must still be drawn.
      */
     private fun eachPlaced(context: Context, block: (Int, Slot) -> Unit) {
-        Slots.placed(context).forEach { (id, slot) -> isolated(id) { block(id, slot) } }
+        Slots.placed(context).forEach { (id, slot) -> isolated("Widget $id") { block(id, slot) } }
     }
 
     /** Draws the widgets a launcher update names, each on its own like [eachPlaced]. */
     fun render(context: Context, ids: IntArray) {
         val data = Data(context)
         val now = ZonedDateTime.now()
-        ids.forEach { id -> isolated(id) { render(context, id, data, now) } }
+        ids.forEach { id -> isolated("Widget $id") { render(context, id, data, now) } }
     }
 
-    private inline fun isolated(id: Int, block: () -> Unit) {
+    private inline fun isolated(what: String, block: () -> Unit) {
         try {
             block()
         } catch (e: Exception) {
-            Log.e(TAG, "Widget $id failed to draw", e)
+            Log.e(TAG, "$what failed", e)
         }
     }
 }

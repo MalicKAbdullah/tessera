@@ -49,6 +49,9 @@ jobs:
         if: always()
         run: rm -f android/app/tessera-release.jks android/key.properties
 
+      - name: Verify APK permissions
+        run: .github/scripts/verify-apk-permissions.sh build/app/outputs/flutter-apk/*-release.apk
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:

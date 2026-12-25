@@ -9,18 +9,20 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.util.TypedValue
 import android.widget.RemoteViews
 import com.malickabdullah.tessera.R
 import com.malickabdullah.tessera.data.Data
 import com.malickabdullah.tessera.data.PhotoMath
+import com.malickabdullah.tessera.designs.light.LightPalette
 import java.time.ZonedDateTime
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -56,15 +58,29 @@ object Renderer {
         now: ZonedDateTime = ZonedDateTime.now(),
         data: Data = Data(context),
         budget: Long = budget(context),
+        /** False draws only the phone's present theme, for a widget that is redrawn anyway before the theme can matter. */
+        bothThemes: Boolean = true,
     ): RemoteViews {
         val density = context.resources.displayMetrics.density
-        val (bitmap, scene) = draw(context, design, style, wDp, hDp, bitmapScale(wDp, hDp, density, budget), now, data, budget)
-
         val views = RemoteViews(context.packageName, R.layout.widget_frame)
-        views.setImageViewBitmap(R.id.bg, bitmap)
-        views.setContentDescription(R.id.bg, design.name)
+        val paired = bothThemes && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            SceneInputs(context, design, style, data, now).followsTheme
+        val scene = if (paired) {
+            val share = budget / 2
+            val scale = bitmapScale(wDp, hDp, density, share)
+            // The launcher shows the one for its own theme, so a theme change needs no redraw.
+            val (light, _) = draw(context, design, style, wDp, hDp, scale, now, data, share, night = false)
+            val (dark, scene) = draw(context, design, style, wDp, hDp, scale, now, data, share, night = true)
+            views.setIcon(R.id.bg, "setImageIcon", Icon.createWithBitmap(light), Icon.createWithBitmap(dark))
+            scene
+        } else {
+            val (bitmap, scene) = draw(context, design, style, wDp, hDp, bitmapScale(wDp, hDp, density, budget), now, data, budget)
+            views.setImageViewBitmap(R.id.bg, bitmap)
+            scene
+        }
+        views.setContentDescription(R.id.bg, (listOf(design.name) + scene.texts.map { it.text }).joinToString(", "))
         views.removeAllViews(R.id.overlay)
-        scene.overlays.forEach { views.addView(R.id.overlay, overlay(context, it, wDp, hDp, density, click)) }
+        scene.overlays.forEachIndexed { i, it -> views.addInPlace(R.id.overlay, overlay(context, it, wDp, hDp, density, click), i) }
         if (click != null) views.setOnClickPendingIntent(R.id.root, click)
         return views
     }
@@ -80,11 +96,14 @@ object Renderer {
         now: ZonedDateTime,
         data: Data,
         budget: Long,
+        night: Boolean = context.night,
     ): Pair<Bitmap, Scene> {
         val bitmap = Bitmap.createBitmap(ceil(wDp * scale).toInt(), ceil(hDp * scale).toInt(), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.scale(scale, scale)
-        val scene = Scene(SceneInputs(context, design, style, data, now), canvas, wDp, hDp, scale, budget)
+        val inputs = SceneInputs(context, design, style, data, now, night)
+        val themed = if (design.collection == WidgetCollection.LIGHT) LightPalette.of(inputs.night).applyTo(style) else style
+        val scene = Scene(SceneInputs(context, design, themed, data, now, night), canvas, wDp, hDp, scale, budget)
         drawSurface(scene)
         design.draw(scene)
         return bitmap to scene
@@ -96,10 +115,11 @@ object Renderer {
      * under it, and the overlay views cover the root.
      */
     private fun overlay(context: Context, o: Overlay, wDp: Float, hDp: Float, density: Float, click: PendingIntent?): RemoteViews {
-        val l = (o.rect.left * density).toInt()
-        val t = (o.rect.top * density).toInt()
-        val r = ((wDp - o.rect.right) * density).toInt()
-        val b = ((hDp - o.rect.bottom) * density).toInt()
+        // Rounded down, also when negative, so a view is never smaller than the box it was laid out for.
+        val l = floor(o.rect.left * density).toInt()
+        val t = floor(o.rect.top * density).toInt()
+        val r = floor((wDp - o.rect.right) * density).toInt()
+        val b = floor((hDp - o.rect.bottom) * density).toInt()
         val views = when (o) {
             is Overlay.Clock -> RemoteViews(context.packageName, if (o.caps) o.face.capsClockLayout else o.face.clockLayout).apply {
                 setCharSequence(R.id.tc, "setFormat12Hour", o.format12)
@@ -129,8 +149,9 @@ object Renderer {
             is Overlay.Flipper -> RemoteViews(context.packageName, R.layout.ov_flipper).apply {
                 setViewPadding(R.id.flipper, l, t, r, b)
                 setInt(R.id.flipper, "setFlipInterval", o.intervalMs)
-                o.frames.forEach { frame ->
-                    addView(R.id.flipper, RemoteViews(context.packageName, R.layout.ov_frame).apply { setImageViewBitmap(R.id.frame, frame) })
+                removeAllViews(R.id.flipper)
+                o.frames.forEachIndexed { i, frame ->
+                    addInPlace(R.id.flipper, RemoteViews(context.packageName, R.layout.ov_frame).apply { setImageViewBitmap(R.id.frame, frame) }, i)
                 }
             }
         }
@@ -146,9 +167,8 @@ object Renderer {
     /** Paints the style's surface, then clips so designs never draw outside the rounded corners. */
     private fun drawSurface(s: Scene) {
         val style = s.style
-        val radius = min(style.radius, s.minSide / 2f)
         val rect = RectF(0f, 0f, s.w, s.h)
-        val path = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
+        val path = s.card
         val bg = style.bg
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(bg.color, style.opacity) }
         when (bg.kind) {
@@ -205,4 +225,13 @@ object Renderer {
             else -> Unit
         }
     }
+
+    /**
+     * Adds [child] as the [position]th view of [parent], which the caller has
+     * emptied. From Android 12 the stable id lets the launcher keep the view it
+     * already shows, so a running ViewFlipper stays on its frame across
+     * redraws; earlier versions have no way to say so and restart it.
+     */
+    private fun RemoteViews.addInPlace(parent: Int, child: RemoteViews, position: Int) =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) addStableView(parent, child, position) else addView(parent, child)
 }

@@ -24,13 +24,13 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
- * A non-wakeup (RTC) alarm about a minute out. It never wakes the device:
+ * A non-wakeup (RTC) alarm at most a minute out. It never wakes the device:
  * while the screen is off it waits, and it fires as soon as the device wakes,
  * so live widgets (battery level, word clock) are current moments after the
  * screen turns on — the manifest-free substitute for ACTION_SCREEN_ON.
  */
 object LiveTicker {
-    private const val INTERVAL_MS = 60_000L
+    private const val MINUTE_MS = 60_000L
 
     private fun intent(context: Context) = PendingIntent.getBroadcast(
         context,
@@ -39,9 +39,15 @@ object LiveTicker {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    fun schedule(context: Context) {
-        context.getSystemService(AlarmManager::class.java)
-            .set(AlarmManager.RTC, System.currentTimeMillis() + INTERVAL_MS, intent(context))
+    /** [onTheMinute] fires as the minute turns, for bitmaps that show the time; otherwise the system may batch it. */
+    fun schedule(context: Context, onTheMinute: Boolean) {
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        val now = System.currentTimeMillis()
+        if (onTheMinute && Access.EXACT_ALARM.granted(context)) {
+            alarms.setExact(AlarmManager.RTC, now - now % MINUTE_MS + MINUTE_MS, intent(context))
+        } else {
+            alarms.set(AlarmManager.RTC, now + MINUTE_MS, intent(context))
+        }
     }
 
     fun cancel(context: Context) {
@@ -85,8 +91,10 @@ class PinReceiver : BroadcastReceiver() {
         Instances.put(
             context,
             id,
-            checkNotNull(intent.getStringExtra(EXTRA_DESIGN)),
-            Style.parse(JSONObject(checkNotNull(intent.getStringExtra(EXTRA_STYLE)))),
+            Binding(
+                checkNotNull(intent.getStringExtra(EXTRA_DESIGN)),
+                Style.parse(JSONObject(checkNotNull(intent.getStringExtra(EXTRA_STYLE)))),
+            ),
         )
         Engine.render(context, id)
         Engine.onPlacementChanged(context)

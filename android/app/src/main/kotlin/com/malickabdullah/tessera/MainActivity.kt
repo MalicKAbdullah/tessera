@@ -5,7 +5,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
@@ -13,8 +12,11 @@ import android.os.Bundle
 import android.os.ext.SdkExtensions
 import android.provider.MediaStore
 import com.malickabdullah.tessera.data.WeatherFetch
+import com.malickabdullah.tessera.engine.Binding
 import com.malickabdullah.tessera.engine.Engine
 import com.malickabdullah.tessera.engine.Instances
+import com.malickabdullah.tessera.engine.LiveService
+import com.malickabdullah.tessera.engine.PickerPreviews
 import com.malickabdullah.tessera.engine.Slots
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetTap
@@ -58,6 +60,8 @@ open class MainActivity : FlutterActivity() {
         channel?.claimDataChanged()
         Slots.syncEnabled(this)
         Work.ensureScheduled(this)
+        PickerPreviews.sync(this)
+        LiveService.onAppOpened()
         if (WeatherFetch.isStale(this)) Work.fetchWeatherNow(this)
         Engine.renderAll(this)
         registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -71,9 +75,7 @@ open class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == EngineChannel.CALENDAR_REQUEST) {
-            channel?.onCalendarPermission(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
-        }
+        if (requestCode == EngineChannel.ACCESS_REQUEST) channel?.onAccessAnswered()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -147,7 +149,7 @@ class ConfigureActivity : MainActivity() {
     override fun launchTarget(): Map<String, Any> = mapOf("mode" to "configure", "id" to widgetId)
 
     fun complete(designId: String, style: Style) {
-        Instances.put(this, widgetId, designId, style)
+        Instances.put(this, widgetId, Binding(designId, style))
         Engine.render(this, widgetId)
         Engine.onPlacementChanged(this)
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))

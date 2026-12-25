@@ -81,6 +81,30 @@ class PlacedTarget extends EditTarget {
   int get hashCode => Object.hash(design, widgetId, configuring);
 }
 
+/// The One Light colour. Choosing one recolours every widget and draft that
+/// wore the previous one; those given their own colour keep it.
+final lightProvider = NotifierProvider<LightNotifier, Color>(LightNotifier.new);
+
+class LightNotifier extends Notifier<Color> {
+  @override
+  Color build() => ref.read(catalogProvider).light;
+
+  Future<void> choose(Color color) async {
+    final previous = state;
+    if (color == previous) return;
+    final store = ref.read(storeProvider);
+    for (final d in ref.read(catalogProvider).designs.where((d) => d.isLight)) {
+      final draft = store.draft(d.id);
+      if (draft?.accent == previous) {
+        await store.saveDraft(d.id, draft!.copyWith(accent: color));
+      }
+    }
+    state = color;
+    await ref.read(engineProvider).setLight(color);
+    ref.invalidate(placedProvider);
+  }
+}
+
 /// Disposed with the screens editing it, so a placed widget's editor always
 /// opens on that widget's current binding.
 final styleProvider = NotifierProvider.autoDispose
@@ -101,14 +125,24 @@ class StyleNotifier extends AutoDisposeFamilyNotifier<WidgetStyle, EditTarget> {
         engine.bind(placed.widgetId, placed.design, _pending!);
       }
     });
-    final defaults = ref.read(catalogProvider).design(target.design).defaults;
-    return switch (target) {
-      DraftTarget() || PlacedTarget(configuring: true) =>
-        ref.read(storeProvider).draft(target.design) ?? defaults,
-      // The placed editor is built only once its widget has loaded.
-      PlacedTarget(:final widgetId) =>
-        ref.read(placedWidgetProvider(widgetId)).requireValue!.style,
-    };
+    // The placed editor is built only once its widget has loaded.
+    PlacedWidget placed(int id) =>
+        ref.read(placedWidgetProvider(id)).requireValue!;
+    WidgetStyle draft() =>
+        ref.read(storeProvider).draft(target.design) ?? _defaults(target);
+    switch (target) {
+      case DraftTarget():
+        ref.watch(lightProvider);
+        return draft();
+      case PlacedTarget(:final widgetId, configuring: true):
+        // Reconfiguring a widget that already shows this design keeps its look.
+        final widget = placed(widgetId);
+        return widget.bound && widget.design == target.design
+            ? widget.style
+            : draft();
+      case PlacedTarget(:final widgetId):
+        return placed(widgetId).style;
+    }
   }
 
   /// The style waiting in [_push] to be bound.
@@ -137,8 +171,15 @@ class StyleNotifier extends AutoDisposeFamilyNotifier<WidgetStyle, EditTarget> {
     }
   }
 
-  void reset() =>
-      update((_) => ref.read(catalogProvider).design(arg.design).defaults);
+  void reset() => update((_) => _defaults(arg));
+
+  /// The design as shipped, in the user's light if it is a One Light one.
+  WidgetStyle _defaults(EditTarget target) {
+    final design = ref.read(catalogProvider).design(target.design);
+    return design.isLight
+        ? design.defaults.copyWith(accent: ref.read(lightProvider))
+        : design.defaults;
+  }
 }
 
 final contentProvider = NotifierProvider<ContentNotifier, WidgetContent>(
@@ -174,6 +215,10 @@ Future<void> reloadContent(ProviderContainer container) async {
   await container.read(storeProvider).reload();
   container.invalidate(contentProvider);
 }
+
+final accessProvider = FutureProvider.autoDispose.family<AccessState, String>(
+  (ref, id) => ref.read(engineProvider).access(id),
+);
 
 /// An album photo's JPEG, decrypted by the engine.
 final photoBytesProvider = FutureProvider.autoDispose.family<Uint8List, String>(

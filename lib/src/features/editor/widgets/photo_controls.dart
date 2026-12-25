@@ -101,7 +101,7 @@ class _PhotoControlsState extends ConsumerState<PhotoControls> {
                       ? 'Choose up to ${album.max} photos. Tessera keeps a '
                             'small private copy of each; nothing else on your '
                             'phone is read.'
-                      : '${album.photos.length} of ${album.max} · shared by '
+                      : '${album.photos.length} of ${album.max}, shared by '
                             'every photo widget',
                   style: theme.textTheme.bodySmall,
                 ),

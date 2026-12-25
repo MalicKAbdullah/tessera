@@ -1,3 +1,5 @@
+import 'package:flutter/painting.dart';
+
 import 'widget_style.dart';
 
 /// The design catalog, served by the native registry (engine/Registry.kt) so
@@ -5,11 +7,23 @@ import 'widget_style.dart';
 class Catalog {
   const Catalog({
     required this.fonts,
+    required this.collections,
+    required this.lights,
+    required this.light,
     required this.categories,
     required this.designs,
   });
 
   final List<FontInfo> fonts;
+
+  /// In gallery order; the first is where a new user starts.
+  final List<CollectionInfo> collections;
+
+  /// The named colours offered for the One Light collection.
+  final List<LightInfo> lights;
+
+  /// The collection's colour when the catalog was read (see lightProvider).
+  final Color light;
   final List<CategoryInfo> categories;
   final List<DesignInfo> designs;
 
@@ -23,6 +37,21 @@ class Catalog {
       for (final f in json['fonts'] as List<dynamic>)
         FontInfo.fromJson(f as Map<String, dynamic>),
     ],
+    collections: [
+      for (final c in json['collections'] as List<dynamic>)
+        CollectionInfo(
+          (c as Map<String, dynamic>)['id'] as String,
+          c['label'] as String,
+        ),
+    ],
+    lights: [
+      for (final l in json['lights'] as List<dynamic>)
+        LightInfo(
+          (l as Map<String, dynamic>)['label'] as String,
+          Color(l['color'] as int),
+        ),
+    ],
+    light: Color(json['light'] as int),
     categories: [
       for (final c in json['categories'] as List<dynamic>)
         CategoryInfo(
@@ -35,6 +64,54 @@ class Catalog {
         DesignInfo.fromJson(d as Map<String, dynamic>),
     ],
   );
+}
+
+class CollectionInfo {
+  const CollectionInfo(this.id, this.label);
+  final String id;
+  final String label;
+}
+
+class LightInfo {
+  const LightInfo(this.label, this.color);
+  final String label;
+  final Color color;
+}
+
+/// Something the user must allow before a design or option can work, with the
+/// words that explain it (engine/Access.kt).
+class AccessInfo {
+  const AccessInfo({
+    required this.id,
+    required this.title,
+    required this.on,
+    required this.off,
+    required this.blocked,
+    required this.pitch,
+    required this.points,
+  });
+
+  final String id;
+  final String title;
+
+  /// Shown while it is allowed; null when there is nothing to say then.
+  final String? on;
+  final String off;
+  final String blocked;
+  final String pitch;
+  final List<String> points;
+
+  static AccessInfo? fromJson(Map<String, dynamic>? json) => json == null
+      ? null
+      : AccessInfo(
+          id: json['id'] as String,
+          title: json['title'] as String,
+          on: json['on'] as String?,
+          off: json['off'] as String,
+          blocked: json['blocked'] as String,
+          pitch: json['pitch'] as String,
+          points: (json['points'] as List<dynamic>).cast<String>(),
+        );
 }
 
 class CategoryInfo {
@@ -86,6 +163,8 @@ sealed class ToggleInfo {
       json['key'] as String,
       json['label'] as String,
       json['default'] as bool,
+      note: json['note'] as String?,
+      access: AccessInfo.fromJson(json['access'] as Map<String, dynamic>?),
     ),
     'choice' => ChoiceToggle(json['key'] as String, json['label'] as String, {
       for (final o in json['options'] as List<dynamic>)
@@ -96,8 +175,20 @@ sealed class ToggleInfo {
 }
 
 class SwitchToggle extends ToggleInfo {
-  const SwitchToggle(super.key, super.label, this.defaultValue);
+  const SwitchToggle(
+    super.key,
+    super.label,
+    this.defaultValue, {
+    this.note,
+    this.access,
+  });
   final bool defaultValue;
+
+  /// What switching it on costs.
+  final String? note;
+
+  /// Asked for when the user switches it on.
+  final AccessInfo? access;
 }
 
 class ChoiceToggle extends ToggleInfo {
@@ -112,28 +203,40 @@ class DesignInfo {
   const DesignInfo({
     required this.id,
     required this.category,
+    required this.collection,
     required this.name,
     required this.blurb,
     required this.motion,
     required this.sizes,
     required this.defaults,
     required this.toggles,
+    this.access,
   });
+
+  /// The collection whose colour, theme and text colour belong to the
+  /// collection rather than to each widget (engine/Model.kt).
+  static const lightCollection = 'light';
 
   final String id;
   final String category;
+  final String collection;
   final String name;
   final String blurb;
   final String? motion;
   final List<SizeInfo> sizes;
   final WidgetStyle defaults;
   final List<ToggleInfo> toggles;
+  final AccessInfo? access;
+
+  bool get isLight => collection == lightCollection;
 
   SizeInfo size(String id) => sizes.firstWhere((s) => s.id == id);
 
   factory DesignInfo.fromJson(Map<String, dynamic> json) => DesignInfo(
     id: json['id'] as String,
     category: json['category'] as String,
+    collection: json['collection'] as String,
+    access: AccessInfo.fromJson(json['access'] as Map<String, dynamic>?),
     name: json['name'] as String,
     blurb: json['blurb'] as String,
     motion: json['motion'] as String?,
@@ -164,7 +267,8 @@ class PlacedWidget {
   final String category;
   final String size;
 
-  /// False until the pin callback, configure screen or migration binds it.
+  /// False while it shows its slot's default because the user has not
+  /// chosen a design for it.
   final bool bound;
   final String design;
   final WidgetStyle style;

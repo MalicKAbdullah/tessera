@@ -120,6 +120,14 @@ void main() {
           'weights': [300, 700],
         },
       ],
+      'collections': [
+        {'id': 'light', 'label': 'One Light'},
+        {'id': 'classic', 'label': 'Classic'},
+      ],
+      'lights': [
+        {'label': 'Amber', 'color': 0xFFFFA62B},
+      ],
+      'light': 0xFFFFA62B,
       'categories': [
         {'id': 'clock', 'label': 'Clock'},
       ],
@@ -127,6 +135,8 @@ void main() {
         {
           'id': 'clock.matrix',
           'category': 'clock',
+          'collection': 'classic',
+          'access': null,
           'name': 'Dot Matrix',
           'blurb': 'b',
           'motion': null,
@@ -146,6 +156,8 @@ void main() {
               'label': 'Pulse',
               'type': 'switch',
               'default': true,
+              'note': null,
+              'access': null,
             },
             {
               'key': 'hours',

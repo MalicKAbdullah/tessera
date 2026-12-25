@@ -2,6 +2,7 @@ package com.malickabdullah.tessera.designs.calendar
 
 import android.graphics.Paint
 import android.graphics.RectF
+import com.malickabdullah.tessera.engine.Access
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
@@ -19,6 +20,7 @@ import kotlin.math.min
 object CalendarMonth : WidgetDesign {
     override val id = "calendar.month"
     override val category = Category.CALENDAR
+    override val access = Access.CALENDAR
     override val name = "Month Grid"
     override val blurb = "The whole month with today ringed and a dot under every day that has events."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)

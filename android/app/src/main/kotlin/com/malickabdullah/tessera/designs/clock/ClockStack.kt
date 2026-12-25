@@ -53,8 +53,9 @@ object ClockStack : WidgetDesign {
 
         val area = RectF(b.left - 2f, b.top + metaH + 2f, b.right - rulerW - 4f, b.bottom)
         val rowH = area.height() / 2f
-        val size = s.fit(Kit.widest(s, "88"), area.width(), rowH) * s.hero
-        s.textClock(RectF(area.left, area.top, area.right, area.top + rowH), s.timeFormats("hh", "HH"), size, gravity = Gravity.START or Gravity.CENTER_VERTICAL)
+        val hours = s.timeFormats("hh", "HH")
+        val size = s.clockSize(hours.toList() + "mm", area.width(), rowH, s.fit(Kit.widest(s, "88"), area.width(), rowH) * s.hero)
+        s.textClock(RectF(area.left, area.top, area.right, area.top + rowH), hours, size, gravity = Gravity.START or Gravity.CENTER_VERTICAL)
         s.textClock(RectF(area.left, area.top + rowH, area.right, area.bottom), "mm" to "mm", size, s.accent, gravity = Gravity.START or Gravity.CENTER_VERTICAL)
         s.canvas.drawLine(b.left, area.top + rowH, area.right, area.top + rowH, s.stroke(s.ink(0.1f), 1f))
 

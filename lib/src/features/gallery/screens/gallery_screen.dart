@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/design/tokens.dart';
 import '../../../core/motion/motion.dart';
+import '../../editor/widgets/controls.dart';
 import '../../intro/intro_overlay.dart';
 import '../../settings/settings_providers.dart';
 import '../../widgets/models/catalog.dart';
@@ -18,11 +19,16 @@ import '../../widgets/widgets/native_preview.dart';
 String designHeroTag(String design) => 'design-$design';
 String placedHeroTag(int widgetId) => 'placed-$widgetId';
 
-/// Every design, by category. With [configuring] set, the launcher is
-/// placing that widget and only designs that fit its slot are offered.
+/// Every design, one collection at a time, by category. With [configuring]
+/// set, the launcher is placing that widget and only designs that fit its
+/// slot are offered; with [changing] set, the same for a widget already
+/// placed, which takes the design tapped.
 class GalleryScreen extends ConsumerStatefulWidget {
-  const GalleryScreen({super.key, this.configuring});
+  const GalleryScreen({super.key, this.configuring, this.changing});
   final int? configuring;
+  final int? changing;
+
+  int? get slotOf => configuring ?? changing;
 
   @override
   ConsumerState<GalleryScreen> createState() => _GalleryScreenState();
@@ -33,7 +39,9 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
   /// Pull distance past the top that refreshes previews.
   static const _pullRefresh = 90.0;
 
-  late final TabController _tabs;
+  late String _collection = ref.read(catalogProvider).collections.first.id;
+  late List<CategoryInfo> _categories;
+  late TabController _tabs;
 
   /// Header and home-screen strip, once per visit.
   late final _enter = AnimationController(
@@ -54,12 +62,51 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
   @override
   void initState() {
     super.initState();
-    final catalog = ref.read(catalogProvider);
-    _tabs = TabController(length: catalog.categories.length + 1, vsync: this)
-      ..addListener(_onTab);
-    _intro = widget.configuring == null && !ref.read(storeProvider).introSeen;
+    _openCollection();
+    _intro = widget.slotOf == null && !ref.read(storeProvider).introSeen;
     if (!_intro) _reveal();
     _scroll.addListener(_onScroll);
+  }
+
+  /// Tabs for the categories the collection has designs in.
+  void _openCollection() {
+    final catalog = ref.read(catalogProvider);
+    _categories = [
+      for (final c in catalog.categories)
+        if (catalog.designs.any(
+          (d) => d.collection == _collection && d.category == c.id,
+        ))
+          c,
+    ];
+    _tabs = TabController(length: _categories.length + 1, vsync: this)
+      ..addListener(_onTab);
+  }
+
+  /// Keeps the open category where the other collection has it too.
+  void _switchCollection(String collection) {
+    final category = _category;
+    final old = _tabs;
+    setState(() {
+      _collection = collection;
+      _openCollection();
+      _tabs.index = 1 + _categories.indexWhere((c) => c.id == category);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    _grid.forward(from: 0);
+  }
+
+  Future<void> _take(int widgetId, DesignInfo design) async {
+    await ref
+        .read(engineProvider)
+        .bind(
+          widgetId,
+          design.id,
+          ref.read(styleProvider(DraftTarget(design.id))),
+        );
+    ref
+      ..invalidate(placedProvider)
+      ..invalidate(placedWidgetProvider(widgetId));
+    if (mounted) context.go('/widget/$widgetId');
   }
 
   void _reveal() {
@@ -76,9 +123,8 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
     super.dispose();
   }
 
-  String? get _category => _tabs.index == 0
-      ? null
-      : ref.read(catalogProvider).categories[_tabs.index - 1].id;
+  String? get _category =>
+      _tabs.index == 0 ? null : _categories[_tabs.index - 1].id;
 
   void _onTab() {
     if (_tabs.indexIsChanging) return;
@@ -105,18 +151,24 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
   @override
   Widget build(BuildContext context) {
     final catalog = ref.watch(catalogProvider);
-    final placed = ref.watch(placedProvider).valueOrNull ?? const [];
-    final slot = widget.configuring == null
+    final loaded = ref.watch(placedProvider).valueOrNull;
+    // Which designs fit is unknown until the widget being configured is read.
+    if (widget.slotOf != null && loaded == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final placed = loaded ?? const [];
+    final slot = widget.slotOf == null
         ? null
-        : placed.where((p) => p.id == widget.configuring).firstOrNull;
+        : placed.where((p) => p.id == widget.slotOf).firstOrNull;
     final category = slot?.category ?? _category;
     final designs = [
       for (final d in catalog.designs)
-        if ((category == null || d.category == category) &&
+        if (d.collection == _collection &&
+            (category == null || d.category == category) &&
             (slot == null || d.sizes.any((s) => s.id == slot.size)))
           d,
     ];
-    final configuring = widget.configuring != null;
+    final configuring = widget.slotOf != null;
     final gallery = Scaffold(
       body: SafeArea(
         bottom: false,
@@ -133,11 +185,12 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
                 markKey: _markKey,
                 markVisible: !_intro,
                 showSettings: !configuring,
+                showBack: widget.changing != null,
                 title: configuring
                     ? 'Choose a design'
                     : 'Widgets,\nquietly yours.',
                 subtitle: slot == null
-                    ? '${catalog.designs.length} DESIGNS'
+                    ? '${designs.length} ${designs.length == 1 ? 'DESIGN' : 'DESIGNS'}'
                     : 'FOR YOUR ${slot.category.toUpperCase()} WIDGET',
               ),
             ),
@@ -151,15 +204,23 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
                     child: _PlacedStrip(placed: placed),
                   ),
                 ),
+            ],
+            SliverToBoxAdapter(
+              child: _Collections(
+                collections: catalog.collections,
+                selected: _collection,
+                onSelected: _switchCollection,
+              ),
+            ),
+            if (!configuring)
               SliverPersistentHeader(
                 pinned: true,
                 delegate: _TabsHeader(
                   tabs: _tabs,
-                  labels: ['All', for (final c in catalog.categories) c.label],
+                  labels: ['All', for (final c in _categories) c.label],
                   canvas: SuiteColors.of(context).background,
                 ),
               ),
-            ],
             if (designs.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
@@ -190,11 +251,13 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
                       child: _DesignCard(
                         design: d,
                         size: slot == null ? d.sizes.first : d.size(slot.size),
-                        onTap: () => context.go(
-                          slot == null
-                              ? '/design/${d.id}'
-                              : '/configure/${slot.id}/${d.id}',
-                        ),
+                        onTap: () => switch (widget) {
+                          GalleryScreen(changing: final id?) => _take(id, d),
+                          GalleryScreen(configuring: final id?) => context.go(
+                            '/configure/$id/${d.id}',
+                          ),
+                          _ => context.go('/design/${d.id}'),
+                        },
                       ),
                     );
                   },
@@ -229,6 +292,7 @@ class _Header extends StatelessWidget {
     required this.markKey,
     required this.markVisible,
     required this.showSettings,
+    required this.showBack,
     required this.title,
     required this.subtitle,
   });
@@ -238,6 +302,7 @@ class _Header extends StatelessWidget {
   final GlobalKey markKey;
   final bool markVisible;
   final bool showSettings;
+  final bool showBack;
   final String title;
   final String subtitle;
 
@@ -252,7 +317,6 @@ class _Header extends StatelessWidget {
         builder: (context, _) {
           final offset = scroll.hasClients ? scroll.offset : 0.0;
           final pull = reduced ? 0.0 : (-offset / 140).clamp(0.0, 1.0);
-          final lift = reduced ? 0.0 : offset.clamp(0.0, 200.0);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -260,6 +324,12 @@ class _Header extends StatelessWidget {
                 height: AppSpacing.tapTarget,
                 child: Row(
                   children: [
+                    if (showBack)
+                      IconButton(
+                        tooltip: 'Back',
+                        onPressed: () => context.pop(),
+                        icon: const Icon(Icons.arrow_back),
+                      ),
                     Opacity(
                       opacity: markVisible ? 1 : 0,
                       child: SuiteAppIcon(
@@ -270,8 +340,15 @@ class _Header extends StatelessWidget {
                     ),
                     const SizedBox(width: Gap.m),
                     Text('Tessera', style: theme.textTheme.titleLarge),
-                    const Spacer(),
-                    Text(subtitle, style: theme.textTheme.labelSmall),
+                    const SizedBox(width: Gap.m),
+                    // Wraps rather than overflowing at large text sizes.
+                    Expanded(
+                      child: Text(
+                        subtitle,
+                        textAlign: TextAlign.end,
+                        style: theme.textTheme.labelSmall,
+                      ),
+                    ),
                     if (showSettings)
                       IconButton(
                         tooltip: 'Settings',
@@ -286,9 +363,11 @@ class _Header extends StatelessWidget {
                 animation: enter,
                 index: 0,
                 child: Transform.translate(
-                  offset: Offset(0, lift * 0.35 + pull * 18),
+                  // Only the overscroll moves the title: any shift while
+                  // scrolling would push it into the content below.
+                  offset: Offset(0, pull * 18),
                   child: Opacity(
-                    opacity: (1 - lift / 180).clamp(0.0, 1.0),
+                    opacity: (1 - offset / 180).clamp(0.0, 1.0),
                     child: Text(title, style: theme.textTheme.displaySmall),
                   ),
                 ),
@@ -299,6 +378,48 @@ class _Header extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Which collection the gallery shows, and the colour One Light is lit in.
+class _Collections extends ConsumerWidget {
+  const _Collections({
+    required this.collections,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<CollectionInfo> collections;
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Padding(
+    padding: const EdgeInsets.fromLTRB(Gap.l, Gap.s, Gap.l, Gap.m),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        PillSelector(
+          options: {for (final c in collections) c.id: c.label},
+          selected: selected,
+          onSelected: onSelected,
+        ),
+        AnimatedSize(
+          duration: Motion.of(context, Motion.base),
+          curve: Motion.ease,
+          alignment: Alignment.topCenter,
+          child: selected == DesignInfo.lightCollection
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(Gap.xs, Gap.l, 0, 0),
+                  child: LightRow(
+                    selected: ref.watch(lightProvider),
+                    onSelected: ref.read(lightProvider.notifier).choose,
+                  ),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Category tabs; the ink pill glides between them with the controller.

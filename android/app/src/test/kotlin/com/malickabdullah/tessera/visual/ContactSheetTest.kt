@@ -7,6 +7,8 @@ import android.graphics.Paint
 import android.graphics.RectF
 import androidx.test.core.app.ApplicationProvider
 import com.malickabdullah.tessera.engine.Category
+import com.malickabdullah.tessera.engine.SizeClass
+import com.malickabdullah.tessera.engine.WidgetCollection
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,7 +33,27 @@ class ContactSheetTest {
         val context: Context = ApplicationProvider.getApplicationContext()
         ScreenshotEnv.apply(context)
         File(out).mkdirs()
-        Category.entries.forEach { sheet(context, it, File(out, "${it.id}.png")) }
+        Category.entries.filter { Shots.of(it).isNotEmpty() }.forEach { sheet(context, it, File(out, "${it.id}.png")) }
+        lightSheet(context, File(out, "one-light.png"))
+    }
+
+    /** Every One Light picture close together, to judge whether they are one family. */
+    private fun lightSheet(context: Context, file: File) {
+        val px = 1.5f
+        val gap = 14f
+        val columns = 8
+        val shots = Category.entries.flatMap(Shots::of).filter { it.design.collection == WidgetCollection.LIGHT && it.size == SizeClass.SMALL }
+        val side = SizeClass.SMALL.widthDp * px
+        val rows = (shots.size + columns - 1) / columns
+        val sheet = Bitmap.createBitmap((gap + columns * (side + gap)).toInt(), (gap + rows * (side + gap)).toInt(), Bitmap.Config.ARGB_8888)
+        val c = Canvas(sheet).apply { drawColor(0xFF7A7F87.toInt()) }
+        shots.forEachIndexed { i, shot ->
+            val bitmap = Shots.render(context, shot, ScreenshotEnv.photoDir, px)
+            c.drawBitmap(bitmap, gap + i % columns * (side + gap), gap + i / columns * (side + gap), null)
+            bitmap.recycle()
+        }
+        file.outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        sheet.recycle()
     }
 
     private fun sheet(context: Context, category: Category, file: File) {
@@ -40,7 +62,7 @@ class ContactSheetTest {
         val label = 22f
         val shots = Shots.of(category)
         val rows = shots.groupBy { it.design.id to it.size }.values.toList()
-        val columns = Theme.entries.flatMap { t -> Shots.states(category).map { t to it } }
+        val columns = shots.map { it.theme to it.state }.distinct()
         val colW = 350f * px
         val rowH = rows.map { it.first().size.heightDp * px }
         val headerH = 48f

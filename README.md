@@ -54,8 +54,11 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the engine works and ho
 | --- | --- |
 | **Internet** | City search and weather from Open-Meteo, and the optional update check, which contacts GitHub only, sends nothing about you and can be switched off in Settings. Nothing else is sent. |
 | **Run at startup** | Redraws your widgets and restarts their refresh after the phone reboots. |
+| **Calendar** | Asked for only when you add a calendar widget. Events are read on the phone and never leave it. |
+| **Exact alarms** | Turns the minute on clocks drawn in your font. It never wakes the phone. |
+| **Foreground service, notifications** | Only for live network speed, only after you switch Live on. Android requires a notification while it runs. |
 
-That's it. Weather uses the city you type, not your location — **no location permission**.
+Weather uses the city you type, not your location — **no location permission**.
 
 ## 🚀 Getting Started
 

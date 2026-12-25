@@ -2,9 +2,11 @@ import 'package:core_theme/core_theme.dart';
 import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design/tokens.dart';
 import '../../../core/motion/motion.dart';
+import '../../widgets/providers/widget_providers.dart';
 
 /// A titled group of controls, separated from the previous one by a hairline.
 class Section extends StatelessWidget {
@@ -32,6 +34,24 @@ class Section extends StatelessWidget {
           child,
         ],
       ),
+    );
+  }
+}
+
+/// The One Light colours by name, and a custom one.
+class LightRow extends ConsumerWidget {
+  const LightRow({super.key, required this.selected, required this.onSelected});
+  final Color selected;
+  final ValueChanged<Color> onSelected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lights = ref.watch(catalogProvider).lights;
+    return SwatchRow(
+      colors: [for (final l in lights) l.color],
+      labels: [for (final l in lights) l.label],
+      selected: selected,
+      onSelected: onSelected,
     );
   }
 }
@@ -292,9 +312,13 @@ class SwitchRow extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    this.note,
   });
 
   final String label;
+
+  /// A sentence under the label.
+  final String? note;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -302,12 +326,20 @@ class SwitchRow extends StatelessWidget {
   Widget build(BuildContext context) => Pressable(
     scale: 0.99,
     onTap: () => onChanged(!value),
-    child: SizedBox(
-      height: 48,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
       child: Row(
         children: [
           Expanded(
-            child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: Theme.of(context).textTheme.bodyMedium),
+                if (note != null)
+                  Text(note!, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
           ),
           ExcludeSemantics(
             child: Switch(
@@ -331,9 +363,13 @@ class SwatchRow extends StatelessWidget {
     required this.colors,
     required this.selected,
     required this.onSelected,
+    this.labels,
   });
 
   final List<Color> colors;
+
+  /// A name for each of [colors], read by screen readers.
+  final List<String>? labels;
   final Color selected;
   final ValueChanged<Color> onSelected;
 
@@ -344,9 +380,10 @@ class SwatchRow extends StatelessWidget {
       spacing: 10,
       runSpacing: 10,
       children: [
-        for (final c in colors)
+        for (final (i, c) in colors.indexed)
           ColorDot(
             color: c,
+            label: labels?[i],
             selected: c == selected,
             onTap: () => onSelected(c),
           ),
@@ -369,10 +406,12 @@ class ColorDot extends StatelessWidget {
     required this.color,
     required this.selected,
     required this.onTap,
+    this.label,
   });
 
   /// Null draws the "custom colour" dot.
   final Color? color;
+  final String? label;
   final bool selected;
   final VoidCallback onTap;
 
@@ -382,10 +421,11 @@ class ColorDot extends StatelessWidget {
     return Pressable(
       scale: 0.9,
       onTap: onTap,
-      semanticLabel: color == null ? 'Custom colour' : 'Colour',
+      semanticLabel: label ?? (color == null ? 'Custom colour' : 'Colour'),
       child: AnimatedContainer(
         duration: Motion.of(context, Motion.base),
-        curve: AppMotion.settle,
+        // The padding may not overshoot below zero.
+        curve: Motion.ease,
         width: 34,
         height: 34,
         padding: EdgeInsets.all(selected ? 4 : 0),

@@ -1,6 +1,7 @@
 package com.malickabdullah.tessera.data
 
 import android.content.Context
+import com.malickabdullah.tessera.engine.Access
 
 /**
  * A source of live data a design can draw. Sources read at render time so a
@@ -27,6 +28,9 @@ open class Data(private val context: Context) {
     open val storage: StorageState by lazy { StorageSource.read(context) }
     open val memory: MemoryState by lazy { MemorySource.read(context) }
     open val network: NetworkState by lazy { NetworkSource.read(context) }
+    open val dataUsage: UsageHistory? by lazy { DataUsage.read(context) }
+    open val speed: SpeedState? by lazy { SpeedSource.read(context) }
+    open val exactAlarms: Boolean by lazy { Access.EXACT_ALARM.granted(context) }
     open val uptimeMs: Long by lazy { UptimeSource.read(context) }
 
     /** A photo's JPEG, read when a design draws it rather than with the album. */

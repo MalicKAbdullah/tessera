@@ -33,6 +33,15 @@ object WidgetSizes {
                 .orEmpty().filter { it.width > 0f && it.height > 0f }.distinct()
             if (reported.isNotEmpty()) return reported
         }
+        return ranged(options, nominal, landscape, sdk)
+    }
+
+    /** The one box the launcher shows the widget in while the phone is held as it is. */
+    fun current(options: Bundle, nominal: SizeClass, landscape: Boolean): SizeF =
+        ranged(options, nominal, landscape, Build.VERSION_CODES.R).single()
+
+    /** The boxes the min/max range stands for: both orientations where [sdk] can take them, else the current one. */
+    private fun ranged(options: Bundle, nominal: SizeClass, landscape: Boolean, sdk: Int): List<SizeF> {
         val minW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
         val maxW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
         val minH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)

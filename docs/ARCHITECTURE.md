@@ -39,7 +39,8 @@ widgets placed on v0.1 survive the update. They hold no logic.
 ### How a widget is drawn
 
 1. `Engine.render(id)` finds the slot (from the provider class), the binding
-   (or the slot's default design when unbound) and every box the launcher
+   (a widget placed without choosing is bound to its slot's default at its
+   first draw) and every box the launcher
    lays the widget out in (`WidgetSizes`). Android 12+ launchers report each
    size (portrait, landscape, each display of a foldable or tablet) in
    `OPTION_APPWIDGET_SIZES`; Tessera draws one RemoteViews per size and hands
@@ -61,6 +62,9 @@ widgets placed on v0.1 survive the update. They hold no logic.
    Rectangular designs share a 30 dp corner (`Style.CORNER`) and 16 dp
    padding by default; dials, the sticky note and the boarding pass choose
    their own shape, and photo designs and the month grid pad tighter.
+   One Light designs that follow the phone's theme are drawn twice, sharing
+   the budget, and the launcher shows the bitmap for its own theme
+   (`RemoteViews.setIcon`, Android 12+); see [one-light.md](one-light.md).
 4. Overlays the design declared are added as nested RemoteViews in
    `widget_frame.xml`'s overlay container, positioned by padding in px.
    Each overlay fills the frame, so each carries the widget's tap as well as
@@ -93,11 +97,12 @@ The engine stores the key per instance and redraws only when it changes.
 
 | Trigger | What happens |
 | --- | --- |
-| **Live ticker** (`LiveTicker`, ~1 min, `AlarmManager.RTC`) | Non-wakeup: never wakes the device, fires as soon as it wakes. Runs only while some placed widget has a live key. Replaces `ACTION_SCREEN_ON`, which manifest receivers cannot get. |
+| **Live ticker** (`LiveTicker`, ~1 min, `AlarmManager.RTC`) | Non-wakeup: never wakes the device, fires as soon as it wakes. Runs only while some placed widget has a live key. Exact, on the minute, while a placed design has `Cadence.MINUTE`. Replaces `ACTION_SCREEN_ON`, which manifest receivers cannot get. |
 | **Charging trigger** (WorkManager, `requiresCharging`) | Armed whenever a battery design renders unplugged; runs the moment power connects. `ACTION_POWER_CONNECTED`/`DISCONNECTED`/`BATTERY_LOW`/`OKAY` are not delivered to manifest receivers since Android 8. |
 | **Periodic refresh** (WorkManager, 15 min) | `Engine.tick`: redraws anything whose key moved. |
 | **Weather** (WorkManager, 60 min, network; scheduled only while a placed widget shows the forecast) | Fetches Open-Meteo into the cache, then redraws `Signal.WEATHER` designs. Also runs once when the city changes, when the app opens, and from the live ticker and 15-minute refresh whenever a weather widget is placed and the cache is stale (>30 min, another city, or an older `CACHE_VERSION`). A failed fetch (network, non-200, unparseable body) retries and keeps the last good forecast. |
 | **Calendar changes** (WorkManager content-URI trigger on `CalendarContract.CONTENT_URI`) | Runs a few seconds after any event is added, edited or removed, even with the app closed; redraws `Signal.CALENDAR` designs and re-arms itself (triggers are one-shot). Armed only while READ_CALENDAR is granted. |
+| **Live service** (`LiveService`, 2 s, foreground service) | Runs only while a placed widget has the Live option on, and ticks only while the screen is on and unlocked; see [one-light.md](one-light.md). |
 | **App foreground** (`MainActivity.onResume`) | Redraws everything; a runtime battery receiver redraws on every level/plug change while the app is open. |
 | **System events** (`SystemEventsReceiver`) | Boot, package update, time set, time zone and locale changes run `Engine.restore` on a worker thread (`goAsync`): enable slots, schedule the jobs, redraw every widget and re-arm the ticker, without the app being opened. |
 
@@ -115,10 +120,11 @@ query over the next 14 days (visible calendars, declined invitations dropped,
 all-day events re-anchored to local midnight); calendar live keys include an
 event fingerprint, so the live ticker also catches changes within a minute.
 
-**Calendar permission.** READ_CALENDAR is requested from the editor's Calendar
-section: a rationale sheet first, then the system dialog (`requestCalendar`),
-or system settings once it is denied for good (`calendarAccess` reports
-`granted`, `ask` or `blocked`). Without it every calendar design draws its
+**Access.** `engine/Access.kt` lists everything the user must allow, with the
+words that explain it. A design names one in `access`, or an option in
+`Toggle.Switch.access`; the editor then shows a rationale sheet, the system
+dialog (`requestAccess`), or the settings page once the system no longer asks
+(`access` reports `granted`, `ask` or `blocked`). Without READ_CALENDAR every calendar design draws its
 date-only state with a small "connect calendar" hint.
 
 Sun & Moon is computed offline in `data/Astronomy.kt` (NOAA solar equations;
@@ -193,10 +199,12 @@ screen therefore show the same pixels.
   chosen size with a mutable callback to `PinReceiver`, which binds the new id
   to the design and style.
 - **From the launcher picker:** providers declare `ConfigureActivity` with
-  `reconfigurable|configuration_optional`. On Android 12+ the widget appears
-  immediately with the slot's default design and can be reconfigured by
-  long-press; earlier, the configure screen opens first. The configure screen
-  is the Flutter gallery filtered to the slot.
+  `reconfigurable`, so the configure screen opens as the widget is added and
+  again from the launcher's long-press menu. It is the Flutter gallery
+  filtered to the slot.
+- **Changing the design** of a placed widget: its editor's "Change design"
+  opens the same filtered gallery (`/widget/<id>/designs`) and binds the
+  design tapped.
 - **Editing a placed widget:** tapping a widget fires `WidgetTap`'s
   PendingIntent: explicit to `MainActivity`, the widget id as request code
   and extra, immutable, `CLEAR_TOP|SINGLE_TOP` so a running app gets it in
@@ -349,6 +357,10 @@ category therefore touches only `designs/<category>/` and tests.
 
 ## How to add a design
 
+New designs belong to the One Light collection and follow
+[one-light.md](one-light.md). The steps below apply to both collections;
+only the drawing differs.
+
 Work only inside `designs/<category>/` (plus a test file). Steps:
 
 1. **Create** `designs/<category>/<Category><Name>.kt`, package
@@ -367,7 +379,7 @@ Work only inside `designs/<category>/` (plus a test file). Steps:
    - `toggles`: `Toggle.Switch` / `Toggle.Choice` (reuse `hourFormatToggle`
      for clocks); read with `s.flag(key)` / `s.choice(key)`. The editor shows
      them automatically.
-   - `signals`: data it depends on (`BATTERY`, `WEATHER`, `CONTENT`, `ALARM`, `CALENDAR`).
+   - `signals`: data it depends on (`BATTERY`, `WEATHER`, `CONTENT`, `ALARM`, `CALENDAR`, `NETWORK`).
    - `liveKey`: only if the bitmap shows something time- or data-varying that
      no TextClock covers.
    - `motion`: one sentence if it uses `s.flipper`; shown in the gallery.
@@ -378,8 +390,9 @@ Work only inside `designs/<category>/` (plus a test file). Steps:
      permission, first run) must draw something meaningful.
 2. **Register** it: add the object to `<category>Designs` in
    `designs/<category>/<Category>Designs.kt`, in gallery order. The first
-   design that fits a size is that slot's default for widgets placed from the
-   launcher picker.
+   design of a collection that fits a size is its default there, and One
+   Light comes before Classic. Changing the order never changes a widget
+   already placed: its default was stored when it was placed.
 3. **Preview**: nothing to do. The gallery and editor render the catalog
    through `EngineChannel.render`; check the design at every size it lists in
    the gallery and after resizing on a home screen.
@@ -399,8 +412,8 @@ Changes outside a category folder (shared files, one owner at a time):
 - **New data**: a `DataSource<T>` in `data/`, exposed lazily on `Data`, a
   `Signal` if something outside a render changes it, and
   `Engine.refresh(context, signal)` from whatever observes the change.
-  Runtime permissions (e.g. calendar) are requested from Flutter; the design
-  draws a "grant access" state when denied.
+  A permission it needs is an `Access` entry; the design draws a state that
+  says so while it is missing.
 - **Content shape**: `WidgetContent` (Dart) and `Content` (`data/Content.kt`) carry the countdown date and its start day, extra countdown events and checklist items; the editor's list controls live in `editor/widgets/content_controls.dart`.
 - **Content controls** for a category's user content (a city, a note, a
   date) go in `lib/src/features/editor/widgets/content_controls.dart`: one
@@ -418,6 +431,10 @@ Changes outside a category folder (shared files, one owner at a time):
 
 | Category | Design | Sizes | Motion / live parts |
 | --- | --- | --- | --- |
+| Clock | Clock `clock.light` (One Light) | 2×2 4×2 | Bitmap digits in the chosen font, redrawn as the minute turns |
+| Battery | Battery `battery.light` (One Light) | 2×2 | Light as high as the level; time to full or empty |
+| Weather | Weather now `weather.light` (One Light) | 2×2 | Sun or tonight's moon behind the weather; next change |
+| Network | Network speed `network.speed` (One Light) | 2×2 | Data used today by hour; speed every 2 s with Live on |
 | Clock | Dot Matrix `clock.matrix` | 2×2 4×2 4×4 | Hour and minute TextClocks in Doto with a drawn dot colon (stacked on 2×2); LED pulse flipper; hourly day track |
 | Clock | Bold Stack `clock.stack` | 2×2 4×4 | Stacked TextClocks; hourly ruler |
 | Clock | Chronograph `clock.dial` | 2×2 4×4 | AnalogClock hands over bitmap dial; TextClock date window |

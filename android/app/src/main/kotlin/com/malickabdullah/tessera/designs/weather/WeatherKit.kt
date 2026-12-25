@@ -22,7 +22,7 @@ import kotlin.math.sin
 internal enum class Layer { ALL, STILL, MOVING }
 
 internal object WeatherKit {
-    val unitsToggle = Toggle.Choice("units", "Units", listOf("c" to "°C · km/h", "f" to "°F · mph"), "c")
+    val unitsToggle = Toggle.Choice("units", "Units", listOf("c" to "°C and km/h", "f" to "°F and mph"), "c")
     val motionToggle = Toggle.Switch("motion", "Animated sky", true)
 
     const val MOTION = "Rain falls, snow drifts, sun rays turn and lightning flickers in the condition glyph."

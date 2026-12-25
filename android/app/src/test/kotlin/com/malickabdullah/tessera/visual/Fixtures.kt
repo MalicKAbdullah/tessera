@@ -19,6 +19,7 @@ import com.malickabdullah.tessera.data.CountdownEvent
 import com.malickabdullah.tessera.data.Data
 import com.malickabdullah.tessera.data.DayForecast
 import com.malickabdullah.tessera.data.HourForecast
+import com.malickabdullah.tessera.data.HourUsage
 import com.malickabdullah.tessera.data.MemoryState
 import com.malickabdullah.tessera.data.NetworkState
 import com.malickabdullah.tessera.data.NextAlarm
@@ -26,8 +27,12 @@ import com.malickabdullah.tessera.data.Photo
 import com.malickabdullah.tessera.data.PhotoAlbum
 import com.malickabdullah.tessera.data.PlugType
 import com.malickabdullah.tessera.data.SkyPlace
+import com.malickabdullah.tessera.data.Speed
+import com.malickabdullah.tessera.data.SpeedMeter
+import com.malickabdullah.tessera.data.SpeedState
 import com.malickabdullah.tessera.data.StorageState
 import com.malickabdullah.tessera.data.Transport
+import com.malickabdullah.tessera.data.UsageHistory
 import com.malickabdullah.tessera.data.WeatherState
 import java.io.File
 import java.time.Duration
@@ -36,6 +41,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sin
 import kotlin.random.Random
@@ -49,6 +55,24 @@ enum class DataState(val id: String) {
     /** Weather fetched hours ago (offline); device network offline. */
     STALE("stale"),
     CHARGING("charging"),
+    /** Live updates on, with half a minute of speeds measured. */
+    LIVE("live"),
+    /** Live updates on, before the first speed. */
+    MEASURING("measuring"),
+    /** The longest content each category can meet, late on a Wednesday in September. */
+    LONG("long"),
+    /** [LONG] on a 12-hour clock. */
+    LONG12("long12"),
+    ;
+
+    val long: Boolean get() = this == LONG || this == LONG12
+    val live: Boolean get() = this == LIVE || this == MEASURING
+    val now: ZonedDateTime
+        get() = when (this) {
+            LONG -> Fixed.now.withHour(23).withMinute(58)
+            LONG12 -> Fixed.now.withHour(22).withMinute(8)
+            else -> Fixed.now
+        }
 }
 
 /** Every screenshot is taken at this instant: a Wednesday morning in Berlin. */
@@ -130,6 +154,53 @@ object Fixed {
 
     val emptyContent = Content("", "", "", null, null, emptyList(), emptyList(), null)
 
+    private const val LONG_CITY = "Llanfairpwllgwyngyll"
+    private const val LONG_TITLE = "Grandmother Wilhelmina's ninetieth birthday weekend"
+
+    val longContent = Content(
+        note = "Wednesday: collect the dry cleaning, water the tomatoes, and ring Wilhelmina about the ninetieth birthday arrangements.",
+        noteAuthor = "Wolfgang Amadeus Mozart",
+        countdownTitle = LONG_TITLE,
+        countdownDate = LocalDate.of(2029, 9, 30),
+        countdownStart = LocalDate.of(2026, 8, 1),
+        events = listOf(
+            CountdownEvent(LONG_TITLE, LocalDate.of(2029, 9, 30)),
+            CountdownEvent("International Mathematics Symposium", LocalDate.of(2028, 12, 28)),
+            CountdownEvent("Wednesday pottery workshop", LocalDate.of(2027, 9, 30)),
+        ),
+        checklist = listOf(
+            ChecklistItem("Collect the dry cleaning on Wednesday", false),
+            ChecklistItem("Water the tomatoes and the strawberries", false),
+            ChecklistItem("Ring Wilhelmina about the arrangements", true),
+            ChecklistItem("Renew the international driving permit", false),
+            ChecklistItem("Book the accommodation for September", false),
+        ),
+        city = City(LONG_CITY, "United Kingdom", 53.22, -4.2),
+    )
+
+    val longEvents = events.map { it.copy(title = "Quarterly ${it.title} with the Wednesday working group", location = "Conference Room Wolfgang") }
+
+    fun freezingWeather(at: ZonedDateTime): WeatherState {
+        val base = weather(Duration.ofMinutes(12))
+        return base.copy(
+            city = LONG_CITY, fetchedAt = at.toInstant().minus(Duration.ofMinutes(12)), temperature = -28.4f, feelsLike = -38.2f,
+            humidity = 100, windKmh = 118f, gustsKmh = 188f, pressureHpa = 1084f, uv = 11.4f,
+            hourly = base.hourly.map { it.copy(temperature = -28f, precipitationChance = 100) },
+            daily = base.daily.map { it.copy(high = -18f, low = -28f, precipitationChance = 100) },
+        )
+    }
+
+    /** Traffic in every hour of today up to [last], at most [peak] bytes in one. */
+    fun traffic(last: Int, peak: Long): List<HourUsage> = (0..last).map { hour ->
+        val share = 0.08 + 0.92 * abs(sin(hour * 0.9 + 0.4))
+        HourUsage(today.atTime(hour, 0), (peak * share).toLong(), (peak * share * 0.2).toLong())
+    }
+
+    /** Half a minute of a large download with a steady upload. */
+    val speeds: List<Speed> = (0 until SpeedMeter.WINDOW).map { i ->
+        Speed((82e6 * (0.25 + 0.75 * abs(sin(i * 0.52 + 0.3)))).toLong(), (14e6 * (0.4 + 0.6 * abs(sin(i * 0.7)))).toLong())
+    }.dropLast(1) + Speed(82_400_000, 14_200_000)
+
     /** A day of samples every 15 minutes: charged overnight, draining since 7:00. */
     val history: List<BatterySample> = run {
         val end = now.toEpochSecond() / 60
@@ -148,24 +219,27 @@ object Fixed {
 }
 
 /** Data with every source fixed; nothing reads the device. */
-class FixedData(context: Context, state: DataState, private val photoDir: File) : Data(context) {
+open class FixedData(context: Context, state: DataState, private val photoDir: File) : Data(context) {
     private val empty = state == DataState.EMPTY
 
     override fun photo(photo: Photo): ByteArray = File(photoDir, "${photo.id}.jpg").readBytes()
 
     override val battery = when (state) {
         DataState.CHARGING -> BatteryState(82, true, false, PlugType.AC, 33.4f, 4210, "Good", 38L * 60_000)
+        DataState.LONG, DataState.LONG12 -> BatteryState(100, true, false, PlugType.WIRELESS, 48.8f, 4488, "Overheating", 888L * 60_000)
         DataState.EMPTY -> BatteryState(9, false, false, PlugType.NONE, 29.0f, 3610, "Good", null)
         else -> BatteryState(64, false, false, PlugType.NONE, 31.5f, 3920, "Good", null)
     }
     override val batteryHistory = if (empty) emptyList() else Fixed.history
     override val content = when {
         empty -> Fixed.emptyContent
+        state.long -> Fixed.longContent
         else -> Fixed.fullContent
     }
     override val weather: WeatherState? = when (state) {
         DataState.FULL -> Fixed.weather(Duration.ofMinutes(12))
         DataState.STALE -> Fixed.weather(Duration.ofHours(5))
+        DataState.LONG, DataState.LONG12 -> Fixed.freezingWeather(state.now)
         else -> null
     }
     override val nextAlarm = if (empty) null else NextAlarm(Fixed.today.plusDays(1).atTime(7, 0).atZone(Fixed.zone).toInstant())
@@ -173,6 +247,7 @@ class FixedData(context: Context, state: DataState, private val photoDir: File) 
     override val calendar = when (state) {
         DataState.DENIED -> CalendarState(false, emptyList())
         DataState.EMPTY -> CalendarState(true, emptyList())
+        DataState.LONG, DataState.LONG12 -> CalendarState(true, Fixed.longEvents)
         else -> CalendarState(true, Fixed.events)
     }
     override val skyPlace = if (empty) null else SkyPlace(Fixed.berlin.name, Fixed.berlin.latitude, Fixed.berlin.longitude)
@@ -182,6 +257,17 @@ class FixedData(context: Context, state: DataState, private val photoDir: File) 
         NetworkState(Transport.NONE, null, false, false, 0, 0)
     } else {
         NetworkState(Transport.WIFI, -58, true, false, 180_000, 42_000)
+    }
+    override val exactAlarms = true
+    override val dataUsage = when {
+        empty -> UsageHistory(state.now.minusMinutes(2).toInstant(), emptyList())
+        state.long -> UsageHistory(state.now.withHour(1).withMinute(8).toInstant(), Fixed.traffic(23, 9_300_000_000))
+        else -> UsageHistory(state.now.minusDays(3).toInstant(), Fixed.traffic(9, 110_000_000))
+    }
+    override val speed = when (state) {
+        DataState.LIVE -> SpeedState(Fixed.speeds)
+        DataState.MEASURING -> SpeedState(emptyList())
+        else -> null
     }
     override val uptimeMs = Duration.ofDays(3).plusHours(7).plusMinutes(12).toMillis()
 }

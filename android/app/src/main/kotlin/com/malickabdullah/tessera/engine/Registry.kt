@@ -1,13 +1,19 @@
 package com.malickabdullah.tessera.engine
 
+import android.content.Context
 import com.malickabdullah.tessera.designs.battery.batteryDesigns
 import com.malickabdullah.tessera.designs.calendar.calendarDesigns
 import com.malickabdullah.tessera.designs.clock.clockDesigns
 import com.malickabdullah.tessera.designs.countdown.countdownDesigns
 import com.malickabdullah.tessera.designs.device.deviceDesigns
+import com.malickabdullah.tessera.designs.habits.habitsDesigns
+import com.malickabdullah.tessera.designs.light.LightColour
+import com.malickabdullah.tessera.designs.music.musicDesigns
+import com.malickabdullah.tessera.designs.network.networkDesigns
 import com.malickabdullah.tessera.designs.note.noteDesigns
 import com.malickabdullah.tessera.designs.photo.photoDesigns
 import com.malickabdullah.tessera.designs.sky.skyDesigns
+import com.malickabdullah.tessera.designs.usage.usageDesigns
 import com.malickabdullah.tessera.designs.weather.weatherDesigns
 import org.json.JSONArray
 import org.json.JSONObject
@@ -19,7 +25,8 @@ import org.json.JSONObject
 object Registry {
     val designs: List<WidgetDesign> =
         clockDesigns + batteryDesigns + calendarDesigns + weatherDesigns + countdownDesigns + noteDesigns +
-            photoDesigns + skyDesigns + deviceDesigns
+            photoDesigns + skyDesigns + deviceDesigns + networkDesigns + usageDesigns + musicDesigns +
+            habitsDesigns
 
     init {
         check(designs.map { it.id }.toSet().size == designs.size) { "Duplicate design id" }
@@ -35,11 +42,22 @@ object Registry {
 
     fun design(id: String): WidgetDesign = designs.first { it.id == id }
 
-    fun defaultFor(slot: Slot): WidgetDesign =
-        designs.first { it.category == slot.category && slot.size in it.sizes }
+    private fun fitting(slot: Slot) = designs.filter { it.category == slot.category && slot.size in it.sizes }
 
-    fun catalog(): JSONObject = JSONObject()
+    /** What a new widget shows until the user picks: the first design of the first collection that fills the slot. */
+    fun defaultFor(slot: Slot): WidgetDesign = fitting(slot).minBy { it.collection.ordinal }
+
+    /** What a widget placed before the One Light collection shows while the user has not picked a design for it. */
+    fun classicDefaultFor(slot: Slot): WidgetDesign = fitting(slot).first { it.collection == WidgetCollection.CLASSIC }
+
+    fun catalog(context: Context): JSONObject = JSONObject()
         .put("fonts", Fonts.catalog())
+        .put("light", LightChoice.get(context).toLong() and 0xFFFFFFFFL)
+        .put(
+            "lights",
+            JSONArray(LightColour.entries.map { JSONObject().put("label", it.label).put("color", it.argb.toLong() and 0xFFFFFFFFL) }),
+        )
+        .put("collections", JSONArray(WidgetCollection.entries.map { JSONObject().put("id", it.id).put("label", it.label) }))
         .put(
             "categories",
             JSONArray(
@@ -55,6 +73,8 @@ object Registry {
                     JSONObject()
                         .put("id", d.id)
                         .put("category", d.category.id)
+                        .put("collection", d.collection.id)
+                        .put("access", d.access?.toJson() ?: JSONObject.NULL)
                         .put("name", d.name)
                         .put("blurb", d.blurb)
                         .put("motion", d.motion ?: JSONObject.NULL)

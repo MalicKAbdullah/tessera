@@ -9,7 +9,6 @@ import '../../../core/design/tokens.dart';
 import '../../../core/motion/motion.dart';
 import '../../widgets/models/widget_content.dart';
 import '../../widgets/providers/widget_providers.dart';
-import 'calendar_access.dart';
 import 'controls.dart';
 import 'photo_controls.dart';
 
@@ -18,7 +17,6 @@ import 'photo_controls.dart';
 /// [Section]. A category with content adds one arm here and its widgets in
 /// this file.
 List<Widget> contentControls(String category) => switch (category) {
-  'calendar' => const [CalendarAccessControls()],
   'weather' || 'sky' => const [WeatherControls()],
   'countdown' => const [CountdownControls(), EventsControls()],
   'note' => const [NoteControls(), ChecklistControls()],

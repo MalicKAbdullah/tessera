@@ -30,14 +30,14 @@ class LaunchConfigure extends LaunchTarget {
   const LaunchConfigure(super.widgetId);
 }
 
-/// Whether widgets can read the device calendar (READ_CALENDAR).
-enum CalendarAccess {
+/// Whether the user has allowed something a widget needs (engine/Access.kt).
+enum AccessState {
   granted,
 
   /// The system permission dialog will show when requested.
   ask,
 
-  /// Denied for good; only the app's system settings can grant it.
+  /// Only a system settings page can grant it.
   blocked,
 }
 
@@ -162,15 +162,23 @@ class Engine {
 
   Future<void> refreshWeather() => _channel.invokeMethod('refreshWeather');
 
-  Future<CalendarAccess> calendarAccess() async => CalendarAccess.values.byName(
-    (await _channel.invokeMethod<String>('calendarAccess'))!,
+  Future<AccessState> access(String id) async => AccessState.values.byName(
+    (await _channel.invokeMethod<String>('access', {'id': id}))!,
   );
 
   /// Shows the system dialog; resolves to the access after the user answers.
-  Future<CalendarAccess> requestCalendar() async => CalendarAccess.values
-      .byName((await _channel.invokeMethod<String>('requestCalendar'))!);
+  Future<AccessState> requestAccess(String id) async =>
+      AccessState.values.byName(
+        (await _channel.invokeMethod<String>('requestAccess', {'id': id}))!,
+      );
 
-  Future<void> openAppSettings() => _channel.invokeMethod('openAppSettings');
+  Future<void> openAccessSettings(String id) =>
+      _channel.invokeMethod('openAccessSettings', {'id': id});
+
+  /// Makes [color] the One Light colour, on every placed widget that wore
+  /// the previous one too.
+  Future<void> setLight(Color color) =>
+      _channel.invokeMethod('setLight', {'color': color.toARGB32()});
 
   Future<LaunchTarget?> launchTarget() async => LaunchTarget.fromMap(
     await _channel.invokeMethod<Map<Object?, Object?>>('launchTarget'),

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.provider.Settings
 import android.text.format.DateFormat
 import android.view.Gravity
 import com.malickabdullah.tessera.engine.BgKind
@@ -14,8 +15,12 @@ import com.malickabdullah.tessera.engine.Registry
 import com.malickabdullah.tessera.engine.Renderer
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
+import com.malickabdullah.tessera.engine.WidgetCollection
 import com.malickabdullah.tessera.engine.WidgetDesign
+import com.malickabdullah.tessera.engine.liveToggle
 import com.malickabdullah.tessera.engine.luminance
+import com.malickabdullah.tessera.engine.themeToggle
+import org.json.JSONObject
 import java.io.File
 import java.util.Calendar
 import java.util.TimeZone
@@ -43,10 +48,15 @@ object Shots {
         Category.WEATHER -> listOf(DataState.FULL, DataState.STALE, DataState.DENIED, DataState.EMPTY)
         Category.COUNTDOWN, Category.NOTE, Category.PHOTO, Category.SKY -> listOf(DataState.FULL, DataState.EMPTY)
         Category.DEVICE -> listOf(DataState.FULL, DataState.STALE)
+        Category.NETWORK -> listOf(DataState.FULL, DataState.STALE, DataState.EMPTY, DataState.LIVE, DataState.MEASURING)
+        Category.USAGE, Category.MUSIC, Category.HABITS -> listOf(DataState.FULL, DataState.EMPTY, DataState.DENIED)
     }
 
     fun of(category: Category): List<Shot> = Registry.designs.filter { it.category == category }.flatMap { d ->
-        d.sizes.flatMap { size -> Theme.entries.flatMap { theme -> states(category).map { Shot(d, size, theme, it) } } }
+        d.sizes.flatMap { size ->
+            Theme.entries.flatMap { theme -> states(category).map { Shot(d, size, theme, it) } } +
+                listOf(DataState.LONG, DataState.LONG12).map { Shot(d, size, Theme.DARK, it) }
+        }
     }
 
     fun isLight(style: Style) = style.bg.kind != BgKind.TRANSPARENT && luminance(style.bg.color) > 0.5f
@@ -58,6 +68,7 @@ object Shots {
      */
     fun style(design: WidgetDesign, theme: Theme): Style {
         val d = design.defaults
+        if (design.collection == WidgetCollection.LIGHT) return d.with(themeToggle.key, theme.id)
         if (isLight(d) == (theme == Theme.LIGHT)) return d
         return when (theme) {
             Theme.DARK -> d.copy(
@@ -73,6 +84,9 @@ object Shots {
         }
     }
 
+    /** [this] with option [key] set to [value]. */
+    fun Style.with(key: String, value: Any) = copy(toggles = JSONObject(toggles.toString()).put(key, value))
+
     /** Problems a render reveals that a picture might hide, e.g. clock text wider than its overlay. */
     val warnings = mutableListOf<String>()
 
@@ -81,13 +95,19 @@ object Shots {
         val w = shot.size.widthDp.toFloat()
         val h = shot.size.heightDp.toFloat()
         val scale = pxPerDp ?: Renderer.bitmapScale(w, h, DENSITY)
+        Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, if (shot.state == DataState.LONG12) "12" else "24")
+        var style = style(shot.design, shot.theme)
+        // The longest second-city label Dual Time offers.
+        if (shot.state.long) style = style.with("zone", "America/Los_Angeles")
+        if (shot.state.live) style = style.with(liveToggle.key, true)
         val (bitmap, scene) = Renderer.draw(
-            context, shot.design, style(shot.design, shot.theme), w, h, scale, Fixed.now, FixedData(context, shot.state, photoDir), Renderer.budget(context),
+            context, shot.design, style, w, h, scale, shot.state.now, FixedData(context, shot.state, photoDir), Renderer.budget(context),
         )
         val canvas = Canvas(bitmap)
         canvas.scale(scale, scale)
         val use24h = DateFormat.is24HourFormat(context)
         scene.overlays.forEach { composite(context, canvas, it, use24h, shot) }
+        Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, "24")
         return bitmap
     }
 
@@ -101,7 +121,7 @@ object Shots {
         when (o) {
             is Overlay.Clock -> {
                 val zone = TimeZone.getTimeZone(o.zone ?: Fixed.zone.id)
-                val cal = Calendar.getInstance(zone).apply { timeInMillis = Fixed.now.toInstant().toEpochMilli() }
+                val cal = Calendar.getInstance(zone).apply { timeInMillis = shot.state.now.toInstant().toEpochMilli() }
                 var text = DateFormat.format(if (use24h) o.format24 else o.format12, cal).toString()
                 if (o.caps) text = text.uppercase()
                 val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
@@ -134,8 +154,8 @@ object Shots {
                 val cx = o.rect.centerX()
                 val cy = o.rect.centerY()
                 val r = min(o.rect.width(), o.rect.height()) / 2f
-                val minute = Fixed.now.minute
-                val hour = Fixed.now.hour % 12 + minute / 60f
+                val minute = shot.state.now.minute
+                val hour = shot.state.now.hour % 12 + minute / 60f
                 hand(c, cx, cy, hour / 12f, r * 0.5f, r * 0.07f, o.hour)
                 hand(c, cx, cy, minute / 60f, r * 0.78f, r * 0.045f, o.minute)
             }

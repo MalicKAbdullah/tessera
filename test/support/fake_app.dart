@@ -37,16 +37,52 @@ const style = WidgetStyle(
   padding: 16,
 );
 
+const access = AccessInfo(
+  id: 'notifications',
+  title: 'Notifications',
+  on: null,
+  off: 'Allow notifications.',
+  blocked: 'Notifications are off.',
+  pitch: 'Show when live speed is running',
+  points: ['It is silent.'],
+);
+
 const catalog = Catalog(
   fonts: [
     FontInfo('sans', 'Inter Tight', [100, 400, 700]),
     FontInfo('mono', 'JetBrains Mono', [400, 700]),
   ],
+  collections: [
+    CollectionInfo('light', 'One Light'),
+    CollectionInfo('classic', 'Classic'),
+  ],
+  lights: [
+    LightInfo('Amber', Color(0xFFFFA62B)),
+    LightInfo('Sky', Color(0xFF3AA0FF)),
+  ],
+  light: Color(0xFFFFA62B),
   categories: [CategoryInfo('clock', 'Clock'), CategoryInfo('note', 'Note')],
   designs: [
     DesignInfo(
+      id: 'clock.light',
+      category: 'clock',
+      collection: 'light',
+      name: 'Clock',
+      blurb: 'The time lit from behind.',
+      motion: null,
+      sizes: [
+        SizeInfo('small', 2, 2, 170, 170),
+        SizeInfo('wide', 4, 2, 350, 170),
+      ],
+      defaults: style,
+      toggles: [
+        SwitchToggle('live', 'Live', false, note: 'Costs.', access: access),
+      ],
+    ),
+    DesignInfo(
       id: 'clock.minimal',
       category: 'clock',
+      collection: 'classic',
       name: 'Minimal',
       blurb: 'Time and date.',
       motion: null,
@@ -60,10 +96,14 @@ const catalog = Catalog(
     DesignInfo(
       id: 'note.classic',
       category: 'note',
+      collection: 'classic',
       name: 'Note',
       blurb: 'A line worth keeping.',
       motion: null,
-      sizes: [SizeInfo('wide', 4, 2, 350, 170)],
+      sizes: [
+        SizeInfo('wide', 4, 2, 350, 170),
+        SizeInfo('small', 2, 2, 170, 170),
+      ],
       defaults: style,
       toggles: [],
     ),
@@ -105,6 +145,22 @@ class FakeEngine extends Engine {
     binds.add((id, design, style));
     return true;
   }
+
+  /// What the user has allowed, and what they answer when asked.
+  AccessState accessState = AccessState.ask;
+  AccessState answer = AccessState.granted;
+
+  @override
+  Future<AccessState> access(String id) => Future.value(accessState);
+
+  @override
+  Future<AccessState> requestAccess(String id) =>
+      Future.value(accessState = answer);
+
+  Color? light;
+
+  @override
+  Future<void> setLight(Color color) async => light = color;
 
   /// What the photo picker returns; null is a cancelled pick.
   String? pickedBackground;
