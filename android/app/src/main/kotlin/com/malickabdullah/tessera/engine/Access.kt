@@ -2,11 +2,14 @@ package com.malickabdullah.tessera.engine
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.AppOpsManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Process
 import android.provider.Settings
 import androidx.work.ExistingWorkPolicy
 import com.malickabdullah.tessera.data.CalendarSource
@@ -95,7 +98,107 @@ enum class Access(
         /** A notification posted while access was off is not shown until it is posted again. */
         override fun onGranted(context: Context) = LiveService.sync(context)
     },
+
+    /** A special access, granted on its own settings page. */
+    USAGE(
+        "usage", "Usage access",
+        on = "Connected. Figures are read from this phone and stay on it.",
+        off = "Allow usage access in settings so this widget has something true to show.",
+        blocked = "Allow Tessera under usage access in settings. It reads how long apps are on screen and how much data and space they take, on this phone only.",
+        pitch = "Show how the phone is used",
+        points = listOf("Android's own figures, read on this phone and never uploaded.", "You can turn access off at any time."),
+        permission = null,
+    ) {
+        override fun granted(context: Context): Boolean {
+            val ops = context.getSystemService(AppOpsManager::class.java)
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
+            } else {
+                @Suppress("DEPRECATION")
+                ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
+            }
+            return mode == AppOpsManager.MODE_ALLOWED
+        }
+
+        override fun onGranted(context: Context) = Engine.renderAll(context)
+
+        override fun settings(context: Context) = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+    },
+
+    /** Lets Tessera count notifications and see what is playing. */
+    NOTIFICATION_ACCESS(
+        "notification_access", "Notification access",
+        on = "Connected. Nothing a notification says is kept or leaves this phone.",
+        off = "Allow notification access in settings so this widget has something true to show.",
+        blocked = "Allow Tessera under notification access in settings. It counts notifications and reads the name of what is playing, and keeps none of their words. " +
+            "If Android says the setting is restricted, first allow restricted settings from Tessera's app info.",
+        pitch = "Count notifications and show what is playing",
+        points = listOf("Android gives this through notification access.", "Tessera never stores or sends what a notification says."),
+        permission = null,
+    ) {
+        override fun granted(context: Context): Boolean {
+            val component = ComponentName(context, NotificationWatch::class.java)
+            val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty()
+            return enabled.split(':').any { ComponentName.unflattenFromString(it) == component }
+        }
+
+        override fun onGranted(context: Context) = Engine.renderAll(context)
+
+        override fun settings(context: Context): Intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                ComponentName(context, NotificationWatch::class.java).flattenToString(),
+            )
+        } else {
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        }
+    },
+
+    /** Health Connect. Background reading, which a widget needs, exists from Android 15. */
+    STEPS(
+        "steps", "Steps",
+        on = "Connected. Steps come from Health Connect on this phone.",
+        off = "Allow Tessera to read steps from Health Connect.",
+        blocked = "Steps need Android 15 or later, with Tessera allowed to read steps, in the background too, in Health Connect.",
+        pitch = "Show your steps",
+        points = listOf(
+            "Tessera reads today's step count from Health Connect, also while the app is closed, to keep the widget current.",
+            "Read-only, and nothing leaves this phone.",
+        ),
+        permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) "android.permission.health.READ_STEPS" else null,
+    ) {
+        override val permissions: List<String>
+            get() = listOfNotNull(permission) +
+                if (permission == null) emptyList() else listOf("android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND")
+
+        override fun granted(context: Context) = permission != null &&
+            permissions.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+        override fun onGranted(context: Context) = Engine.renderAll(context)
+    },
+
+    /** Nearby devices, for the battery of connected accessories. Granted at install before Android 12. */
+    BLUETOOTH(
+        "bluetooth", "Nearby devices",
+        on = "Connected. Accessories that report a battery are listed.",
+        off = "Allow nearby devices to list the batteries of connected accessories.",
+        blocked = "Nearby devices is off. Turn it on in settings to list connected accessories.",
+        pitch = "Show the batteries of your accessories",
+        points = listOf(
+            "Tessera asks connected Bluetooth devices for their battery level. It does not scan for devices or read your location.",
+            "Only devices that offer the standard battery service answer; Android gives apps no level for the others.",
+        ),
+        permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Manifest.permission.BLUETOOTH_CONNECT else null,
+    ) {
+        override fun granted(context: Context) = permission == null ||
+            context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+        override fun onGranted(context: Context) = Engine.refresh(context, Signal.LINKS)
+    },
     ;
+
+    /** Every runtime permission the system dialog asks for. */
+    open val permissions: List<String> get() = listOfNotNull(permission)
 
     abstract fun granted(context: Context): Boolean
 

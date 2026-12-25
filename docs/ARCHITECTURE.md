@@ -335,6 +335,13 @@ Doto's colon and full stop are crosses of dots that read as "‡" and "+";
 dot-matrix designs draw text containing them with `DotText`, and a live
 clock splits into hour and minute TextClocks around a drawn colon.
 
+## Taps inside a widget
+
+A design marks a rectangle with `LightKit.tap`; `Renderer` lays a clickable
+view over it, above the widget's own tap, and `WidgetAction` carries the action
+out. Android lets an app switch the torch and control a media session, but not
+toggle Wi-Fi or Bluetooth, so those zones open the system's control.
+
 ## Designs are self-contained per category
 
 ```
@@ -435,6 +442,20 @@ Changes outside a category folder (shared files, one owner at a time):
 | Battery | Battery `battery.light` (One Light) | 2×2 | Light as high as the level; time to full or empty |
 | Weather | Weather now `weather.light` (One Light) | 2×2 | Sun or tonight's moon behind the weather; next change |
 | Network | Network speed `network.speed` (One Light) | 2×2 | Data used today by hour; speed every 2 s with Live on |
+| Battery | Battery day `battery.day_light` (One Light) | 4×2 | The last day's level as a curve, with when it was full and how long it lasts |
+| Battery | Batteries `battery.all_light` (One Light) | 4×2 | Phone, Bluetooth devices with the Battery Service and input devices that report a level |
+| Network | Wi-Fi `network.wifi_light` (One Light) | 2×2 | Signal arcs in words, with band and link speed |
+| Network | Data today `network.today_light` (One Light) | 2×2 | Mobile or all data by hour |
+| Network | Data this month `network.month_light` (One Light) | 4×2 | Mobile data since a chosen day, against an optional limit; needs usage access |
+| Device | Storage `device.storage_light`, Memory `device.memory_light`, Uptime `device.uptime_light` (One Light) | 2×2 | Space, RAM and days since restart; storage shares need usage access |
+| Device | Switches `device.switches_light` (One Light) | 4×2 | Torch switches in place; Wi-Fi, Bluetooth and sound open the system control |
+| Usage | Screen time `usage.screen_light` (One Light) | 2×2 4×2 | Today against an optional goal, or by hour with the top apps; needs usage access |
+| Usage | Top apps `usage.apps_light`, Unlocks `usage.unlocks_light`, Screen time week `usage.week_light` (One Light) | 2×2 2×2 4×2 | Read from Android's usage log; needs usage access |
+| Usage | Notifications `usage.notifications_light` (One Light) | 2×2 | Arrivals counted while placed; needs notification access |
+| Music | Music `music.light` (One Light) | 2×2 4×2 | The playing session with play, pause and skip; position while paused or Live |
+| Habits | Habit `habits.habit_light`, Water `habits.water_light` (One Light) | 2×2 4×2, 2×2 | Ticked by tapping the widget |
+| Habits | Steps `habits.steps_light` (One Light) | 2×2 | Health Connect, Android 15 and up |
+| Photo | Photo `photo.light` (One Light) | 2×2 4×2 4×4 | The chosen photo with a caption |
 | Clock | Dot Matrix `clock.matrix` | 2×2 4×2 4×4 | Hour and minute TextClocks in Doto with a drawn dot colon (stacked on 2×2); LED pulse flipper; hourly day track |
 | Clock | Bold Stack `clock.stack` | 2×2 4×4 | Stacked TextClocks; hourly ruler |
 | Clock | Chronograph `clock.dial` | 2×2 4×4 | AnalogClock hands over bitmap dial; TextClock date window |

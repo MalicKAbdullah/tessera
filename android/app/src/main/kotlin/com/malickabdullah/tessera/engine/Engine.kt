@@ -10,6 +10,7 @@ import android.util.SizeF
 import android.widget.RemoteViews
 import com.malickabdullah.tessera.data.Data
 import com.malickabdullah.tessera.data.DataUsage
+import com.malickabdullah.tessera.data.NotificationLog
 import java.time.ZonedDateTime
 
 /** Resolves what each placed widget shows and pushes fresh RemoteViews to the launcher. */
@@ -188,8 +189,14 @@ object Engine {
     fun onPlacementChanged(context: Context) {
         onInstancesChanged(context)
         Work.syncWeather(context)
-        if (Signal.NETWORK !in placedSignals(context)) DataUsage.forget(context)
+        val shown = placedSignals(context)
+        if (Signal.NETWORK !in shown) DataUsage.forget(context)
+        if (Signal.NOTIFICATIONS !in shown) NotificationLog.forget(context)
+        NotificationWatch.sync(context)
     }
+
+    /** Whether some placed widget shows [signal]. */
+    fun shows(context: Context, signal: Signal): Boolean = signal in placedSignals(context)
 
     /** Whether some placed widget shows the forecast. */
     fun showsWeather(context: Context): Boolean = Signal.WEATHER in placedSignals(context)

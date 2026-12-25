@@ -8,6 +8,20 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
+import com.malickabdullah.tessera.data.AppUse
+import com.malickabdullah.tessera.data.DayUse
+import com.malickabdullah.tessera.data.DeviceKind
+import com.malickabdullah.tessera.data.LinkedBattery
+import com.malickabdullah.tessera.data.Marks
+import com.malickabdullah.tessera.data.MediaState
+import com.malickabdullah.tessera.data.MonthData
+import com.malickabdullah.tessera.data.NotificationDay
+import com.malickabdullah.tessera.data.Ringer
+import com.malickabdullah.tessera.data.ScreenUse
+import com.malickabdullah.tessera.data.StepsDay
+import com.malickabdullah.tessera.data.StorageShares
+import com.malickabdullah.tessera.data.SwitchState
+import com.malickabdullah.tessera.data.Track
 import com.malickabdullah.tessera.data.BatterySample
 import com.malickabdullah.tessera.data.BatteryState
 import com.malickabdullah.tessera.data.CalendarEvent
@@ -197,6 +211,24 @@ object Fixed {
     }
 
     /** Half a minute of a large download with a steady upload. */
+    const val LONG_TRACK = "Symphony number forty in G minor, the Wednesday rehearsal recording"
+
+    /** A morning with a busy half hour, a week of earlier days, and four apps. */
+    fun screenUse(today: LocalDate, long: Boolean): ScreenUse {
+        val hourly = listOf(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.12, 0.5, 0.92, 0.4)
+        fun day(date: LocalDate, share: Double, unlocks: Int) = DayUse(
+            date,
+            List(96) { (900 * (hourly.getOrElse(it / 4) { if (date == today) 0.0 else 0.3 }) * share).toInt().coerceAtMost(900) },
+            List(unlocks) { 360 + it * 220 / unlocks.coerceAtLeast(1) },
+        )
+        val past = (1L..13L).map { day(today.minusDays(it), 0.7 + 0.5 * abs(sin(it * 1.3)), 43) }
+        val now = if (long) DayUse(today, List(96) { 900 }, List(188) { it * 7 }) else day(today, 0.9, 34)
+        val names = if (long) listOf("Wolfgang's Wednesday Planner", "Grandmother's Recipe Book", "International Messenger", "Navigation") else
+            listOf("Chrome", "WhatsApp", "YouTube", "Maps")
+        val minutes = if (long) listOf(888, 488, 188, 88) else listOf(41, 28, 22, 9)
+        return ScreenUse(now, past, names.zip(minutes).map { AppUse(it.first, it.second) })
+    }
+
     val speeds: List<Speed> = (0 until SpeedMeter.WINDOW).map { i ->
         Speed((82e6 * (0.25 + 0.75 * abs(sin(i * 0.52 + 0.3)))).toLong(), (14e6 * (0.4 + 0.6 * abs(sin(i * 0.7)))).toLong())
     }.dropLast(1) + Speed(82_400_000, 14_200_000)
@@ -254,9 +286,9 @@ open class FixedData(context: Context, state: DataState, private val photoDir: F
     override val storage = StorageState(256_000_000_000, 81_400_000_000)
     override val memory = MemoryState(12_000_000_000, 4_600_000_000, false, 900_000_000)
     override val network = if (state == DataState.STALE) {
-        NetworkState(Transport.NONE, null, false, false, 0, 0)
+        NetworkState(Transport.NONE, null, null, null, false, false, 0, 0)
     } else {
-        NetworkState(Transport.WIFI, -58, true, false, 180_000, 42_000)
+        NetworkState(Transport.WIFI, -58, 433, 5180, true, false, 180_000, 42_000)
     }
     override val exactAlarms = true
     override val dataUsage = when {
@@ -270,6 +302,63 @@ open class FixedData(context: Context, state: DataState, private val photoDir: F
         else -> null
     }
     override val uptimeMs = Duration.ofDays(3).plusHours(7).plusMinutes(12).toMillis()
+
+    // Phone, phone use, music and habits.
+    private val denied = state == DataState.DENIED
+    private val long = state.long
+    private val today = state.now.toLocalDate()
+
+    override val screenUse: ScreenUse? = when {
+        denied -> null
+        empty -> ScreenUse(DayUse(today, List(96) { 0 }, emptyList()), emptyList(), emptyList())
+        else -> Fixed.screenUse(today, long)
+    }
+    override val notifications: NotificationDay? = when {
+        denied -> null
+        empty -> NotificationDay(0, 0, state.now.minusMinutes(2).toInstant())
+        long -> NotificationDay(1488, 188, state.now.withHour(1).withMinute(8).toInstant())
+        else -> NotificationDay(27, 6, today.atStartOfDay(Fixed.zone).toInstant())
+    }
+    override val media: MediaState? = when {
+        denied -> null
+        empty -> MediaState(null)
+        long -> MediaState(Track(Fixed.LONG_TRACK, "Wolfgang Amadeus Mozart and the Wednesday Orchestra", true, 5_888_000, 7_199_000))
+        else -> MediaState(Track("Clair de lune", "Debussy", state != DataState.STALE, 124_000, 301_000))
+    }
+    override val steps: StepsDay? = when {
+        denied -> null
+        empty -> StepsDay(today, null)
+        long -> StepsDay(today, 88_888)
+        else -> StepsDay(today, 6_240)
+    }
+    override val linkedBatteries = when {
+        empty -> emptyList()
+        long -> listOf(
+            LinkedBattery("Wolfgang's noise cancelling earbuds", DeviceKind.EARBUDS, 100),
+            LinkedBattery("Wednesday mechanical keyboard", DeviceKind.KEYBOARD, 100),
+            LinkedBattery("Grandmother's stylus", DeviceKind.PEN, 100),
+            LinkedBattery("Controller", DeviceKind.GAMEPAD, 100),
+        )
+        else -> listOf(LinkedBattery("Buds", DeviceKind.EARBUDS, 85), LinkedBattery("Watch", DeviceKind.WATCH, 34))
+    }
+    override val switches = SwitchState(wifi = !empty, bluetooth = !empty, torch = long, ringer = if (long) Ringer.VIBRATE else Ringer.RING)
+    override val marks: Marks = when {
+        empty -> Marks(emptyMap(), emptyMap())
+        else -> Marks(
+            mapOf("read" to (0L..27L).filter { it !in setOf(9L, 11L, 17L, 18L) && it < (if (long) 28 else 21) }.map { today.minusDays(it) }.toSet()),
+            mapOf(today to if (long) 12 else 5),
+        )
+    }
+    override val storageShares: StorageShares? =
+        if (denied) null else StorageShares(62_000_000_000, 71_000_000_000, 22_000_000_000, 9_000_000_000)
+
+    override fun monthData(startDay: Int): MonthData? {
+        if (denied || empty) return null
+        val start = today.withDayOfMonth(startDay).let { if (it > today) it.minusMonths(1) else it }
+        val days = java.time.temporal.ChronoUnit.DAYS.between(start, today).toInt() + 1
+        val scale = if (long) 40 else 1
+        return MonthData(start, List(days) { scale * (250_000_000L + (330_000_000 * abs(sin(it * 1.7))).toLong()) })
+    }
 }
 
 /**
@@ -279,7 +368,8 @@ open class FixedData(context: Context, state: DataState, private val photoDir: F
 object TestPhotos {
     private var cached: PhotoAlbum? = null
 
-    fun album(dir: File): PhotoAlbum = cached ?: run {
+    /** Robolectric clears the temporary folder between test classes, so the files are checked, not only the album. */
+    fun album(dir: File): PhotoAlbum = cached?.takeIf { album -> album.photos.all { File(dir, "${it.id}.jpg").exists() } } ?: run {
         dir.mkdirs()
         val photos = listOf(
             write(dir, "ridge", 1200, 1600, LocalDate.of(2026, 8, 14), ::ridge),

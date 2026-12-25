@@ -2,6 +2,7 @@ package com.malickabdullah.tessera.data
 
 import android.content.Context
 import com.malickabdullah.tessera.engine.Access
+import java.time.ZonedDateTime
 
 /**
  * A source of live data a design can draw. Sources read at render time so a
@@ -38,4 +39,20 @@ open class Data(private val context: Context) {
 
     /** The JPEG of the photo surface with id [id]. */
     open fun background(id: String): ByteArray = PhotoStore.background(context, id)
+
+    // Phone, phone use, music and habits.
+    open val screenUse: ScreenUse? by lazy { ScreenUseSource.read(context, ZonedDateTime.now()) }
+    open val notifications: NotificationDay? by lazy { NotificationLog.read(context, ZonedDateTime.now()) }
+    open val media: MediaState? by lazy { MediaSource.read(context) }
+    open val steps: StepsDay? by lazy { StepsSource.read(context, ZonedDateTime.now()) }
+    open val linkedBatteries: List<LinkedBattery> by lazy { LinkedBatteries.read(context) }
+    open val switches: SwitchState by lazy { SwitchSource.read(context) }
+    open val marks: Marks by lazy { MarkStore.read(context) }
+    open val storageShares: StorageShares? by lazy { StorageSharesSource.read(context) }
+
+    private val months = HashMap<Int, MonthData?>()
+
+    /** Mobile data of the plan month that renews on [startDay]. */
+    open fun monthData(startDay: Int): MonthData? =
+        months.getOrPut(startDay) { MonthDataSource.read(context, startDay, ZonedDateTime.now()) }
 }

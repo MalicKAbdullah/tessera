@@ -74,7 +74,7 @@ class LightTest {
         for (design in designs) for ((w, h) in boxes) for (state in Shots.states(design.category) + DataState.LONG + DataState.LONG12) {
             for (font in Fonts.families) for (weight in listOf(font.faces.minOf { it.weight }, font.faces.maxOf { it.weight })) for (scale in listOf(0.8f, 1.3f)) {
                 for (tracking in listOf(-0.05f, 0.2f)) for (hours in listOf("12", "24")) for (city in if (design.id.startsWith("weather")) cities else cities.take(1)) {
-                    val style = design.defaults.copy(font = font.key, weight = weight, scale = scale, tracking = tracking).with("hours", hours)
+                    val style = Shots.chosen(design, design.defaults.copy(font = font.key, weight = weight, scale = scale, tracking = tracking).with("hours", hours))
                     val at = "${design.id} ${w.toInt()}x${h.toInt()} ${state.id} ${font.key}$weight x$scale $tracking $hours"
                     val texts = scene(design, style, w, h, state, city).texts
                     if (texts.isEmpty()) failures += "$at: says nothing"
@@ -106,7 +106,7 @@ class LightTest {
             val canvas = Canvas(sheet).apply { drawColor(0xFF7C8088.toInt()) }
             fonts.forEachIndexed { row, (font, weight) ->
                 listOf("dark" to 0.8f, "dark" to 1.3f, "light" to 0.8f, "light" to 1.3f).forEachIndexed { column, (theme, scale) ->
-                    val style = design.defaults.copy(font = font, weight = weight, scale = scale, accent = lights[row].argb).with(themeToggle.key, theme)
+                    val style = Shots.chosen(design, design.defaults.copy(font = font, weight = weight, scale = scale, accent = lights[row].argb)).with(themeToggle.key, theme)
                     val data = FixedData(context, DataState.FULL, ScreenshotEnv.photoDir)
                     val (bitmap, _) = Renderer.draw(
                         context, design, style, size.widthDp.toFloat(), size.heightDp.toFloat(), Shots.DENSITY, Fixed.now, data, Long.MAX_VALUE,

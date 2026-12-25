@@ -81,6 +81,7 @@ object Renderer {
         views.setContentDescription(R.id.bg, (listOf(design.name) + scene.texts.map { it.text }).joinToString(", "))
         views.removeAllViews(R.id.overlay)
         scene.overlays.forEachIndexed { i, it -> views.addInPlace(R.id.overlay, overlay(context, it, wDp, hDp, density, click), i) }
+        scene.taps.forEachIndexed { i, tap -> views.addInPlace(R.id.overlay, zone(context, tap, wDp, hDp, density), scene.overlays.size + i) }
         if (click != null) views.setOnClickPendingIntent(R.id.root, click)
         return views
     }
@@ -163,6 +164,17 @@ object Renderer {
         if (click != null) views.setOnClickPendingIntent(root, click)
         return views
     }
+
+    private fun zone(context: Context, tap: TapZone, wDp: Float, hDp: Float, density: Float) =
+        RemoteViews(context.packageName, R.layout.ov_tap).apply {
+            setViewPadding(
+                R.id.tap_box,
+                floor(tap.rect.left * density).toInt(), floor(tap.rect.top * density).toInt(),
+                floor((wDp - tap.rect.right) * density).toInt(), floor((hDp - tap.rect.bottom) * density).toInt(),
+            )
+            setContentDescription(R.id.tap, tap.label)
+            setOnClickPendingIntent(R.id.tap, tap.action)
+        }
 
     /** Paints the style's surface, then clips so designs never draw outside the rounded corners. */
     private fun drawSurface(s: Scene) {

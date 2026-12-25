@@ -1,5 +1,6 @@
 package com.malickabdullah.tessera.designs.light
 
+import android.app.PendingIntent
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -15,6 +16,7 @@ import android.graphics.SweepGradient
 import com.malickabdullah.tessera.designs.DotText
 import com.malickabdullah.tessera.designs.TextFit
 import com.malickabdullah.tessera.engine.Scene
+import com.malickabdullah.tessera.engine.TapZone
 import com.malickabdullah.tessera.engine.TextMark
 import com.malickabdullah.tessera.engine.withAlpha
 import java.time.LocalTime
@@ -137,7 +139,7 @@ class LightKit(val s: Scene) {
      * shrinks to three fifths, the text at [cut] is shortened, and at last
      * the headline takes what room there is.
      */
-    private fun line(y: Float, lead: List<Run>, tail: Run?, cut: Run?) {
+    private fun line(y: Float, lead: List<Run>, tail: Run?, cut: Run?, brief: String? = null) {
         val runs = lead + listOfNotNull(tail)
         fun width(r: Run) = measure(r.text, paint(r.size, role = r.role))
         val room = right - MARGIN - GAP * (lead.size - 1) - if (tail == null) 0f else 2 * GAP
@@ -153,6 +155,11 @@ class LightKit(val s: Scene) {
             if (over > 0f) hero.size = max(least, hero.size * (width(hero) - over) / width(hero))
         }
         if (cut !== hero) yieldHero(hero.size * HERO_YIELD)
+        // A note that has a brief form is worth more than the headline's size.
+        if (cut != null && brief != null && total() > room) {
+            cut.text = brief
+            yieldHero(hero.size * HERO_YIELD)
+        }
         if (cut != null && total() > room) {
             val left = room - (total() - width(cut))
             val shortened = TextFit.ellipsize(cut.text, left) { measure(it, paint(cut.size, role = cut.role)) }
@@ -171,11 +178,11 @@ class LightKit(val s: Scene) {
         line(labelBase, listOf(lead), state?.let { Run(it, type(SMALL), soft, TextRole.SMALL) }, cut = lead)
     }
 
-    /** The one number the widget is about, its [unit], and a [note] against the right margin. */
-    fun value(number: String, unit: String? = null, note: String? = null, size: Float = VALUE) {
+    /** The one number the widget is about, its [unit], and a [note] against the right margin. [brief] replaces a note with no room. */
+    fun value(number: String, unit: String? = null, note: String? = null, size: Float = VALUE, brief: String? = null) {
         val tail = note?.let { Run(it, type(SMALL), soft, TextRole.SMALL) }
         val lead = listOfNotNull(Run(number, type(size), ink, TextRole.HERO), unit?.let { Run(it, type(SMALL), soft, TextRole.SMALL) })
-        line(baseline, lead, tail, cut = tail)
+        line(baseline, lead, tail, cut = tail, brief = brief)
     }
 
     /**
@@ -208,6 +215,11 @@ class LightKit(val s: Scene) {
 
     /** [t] on the user's clock. */
     fun time(t: LocalTime): String = t.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH:mm" else "h:mm a"))
+
+    /** Makes [rect], in units, do [action] when tapped. */
+    fun tap(rect: RectF, action: PendingIntent, label: String) {
+        s.taps += TapZone(RectF(rect.left * unit, rect.top * unit, rect.right * unit, rect.bottom * unit), action, label)
+    }
 
     // ---- Bands -----------------------------------------------------------
 
