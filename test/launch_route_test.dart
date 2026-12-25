@@ -118,6 +118,32 @@ void main() {
     expect(engine.binds.single.$3.radius, 12);
   });
 
+  testWidgets('an open editor follows a change made elsewhere, but not over '
+      'an edit on its way', (tester) async {
+    final engine = FakeEngine()..placedWidgets.add(_placed(5, style));
+    final container = await _open(tester, engine, const LaunchEdit(5));
+    Future<void> changeElsewhere(double radius) async {
+      engine.placedWidgets[0] = _placed(5, style.copyWith(radius: radius));
+      container.read(dataRevisionProvider.notifier).state++;
+      await tester.pump(const Duration(milliseconds: 10));
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+
+    double shown() => container.read(styleProvider(_target)).radius;
+
+    await changeElsewhere(3);
+    expect(shown(), 3);
+
+    container
+        .read(styleProvider(_target).notifier)
+        .update((s) => s.copyWith(radius: 17));
+    await changeElsewhere(9);
+    expect(shown(), 17);
+
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(engine.binds.single.$3.radius, 17);
+  });
+
   testWidgets('leaving the editor right after an edit still applies it', (
     tester,
   ) async {

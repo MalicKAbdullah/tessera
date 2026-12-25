@@ -141,11 +141,18 @@ class StyleNotifier extends AutoDisposeFamilyNotifier<WidgetStyle, EditTarget> {
             ? widget.style
             : draft();
       case PlacedTarget(:final widgetId):
+        // The widget can be restyled behind an open editor, as by Turn off in
+        // the live notification. An edit still on its way there is newer.
+        ref.listen(placedWidgetProvider(widgetId), (_, next) {
+          if (next.isLoading || _pending != null) return;
+          final style = next.valueOrNull?.style;
+          if (style != null) state = style;
+        });
         return placed(widgetId).style;
     }
   }
 
-  /// The style waiting in [_push] to be bound.
+  /// The style waiting in [_push] or being bound; null once the widget has it.
   WidgetStyle? _pending;
 
   void update(WidgetStyle Function(WidgetStyle) change) {
@@ -159,9 +166,11 @@ class StyleNotifier extends AutoDisposeFamilyNotifier<WidgetStyle, EditTarget> {
         _push?.cancel();
         _pending = state;
         _push = Timer(const Duration(milliseconds: 350), () async {
+          final sent = _pending!;
           final kept = await ref
               .read(engineProvider)
-              .bind(widgetId, design, _pending!);
+              .bind(widgetId, design, sent);
+          if (identical(_pending, sent)) _pending = null;
           ref.invalidate(placedProvider);
           // Removed while its editor was open: the editor shows that.
           if (!kept) ref.invalidate(placedWidgetProvider(widgetId));
