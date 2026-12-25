@@ -19,7 +19,7 @@ object LightChoice {
         Vault.writeText(context, DOC, "$color")
         Slots.placed(context).forEach { (id, slot) ->
             val binding = Engine.resolve(context, id, slot)
-            if (Registry.design(binding.designId).collection == WidgetCollection.LIGHT && binding.style.accent == previous) {
+            if (Registry.design(binding.designId).collection.themed && binding.style.accent == previous) {
                 Instances.put(context, id, binding.copy(style = binding.style.copy(accent = color)))
             }
         }

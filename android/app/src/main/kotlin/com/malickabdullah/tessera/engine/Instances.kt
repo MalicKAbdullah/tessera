@@ -81,7 +81,7 @@ object Instances {
     /** An unchosen binding: [design] as it comes, in the user's light if it is a One Light one. */
     fun default(context: Context, design: WidgetDesign): Binding {
         val style = design.defaults
-        val lit = if (design.collection == WidgetCollection.LIGHT) style.copy(accent = LightChoice.get(context)) else style
+        val lit = if (design.collection.themed) style.copy(accent = LightChoice.get(context)) else style
         return Binding(design.id, lit, chosen = false)
     }
 

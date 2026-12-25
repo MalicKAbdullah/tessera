@@ -26,13 +26,13 @@ class LightPalette private constructor(
     companion object {
         val DARK = LightPalette(
             dark = true, tileTop = 0xFF18191E.toInt(), tileBottom = 0xFF0F1013.toInt(), body = 0xFF0A0B0D.toInt(),
-            ink = 0xFFF6F7F9.toInt(), soft = 0xFFA4A8B4.toInt(), line = 0xFF2B2D35.toInt(), mute = 0xFF555965.toInt(),
-            shade = 0xFF22242B.toInt(),
+            ink = 0xFFF6F7F9.toInt(), soft = 0xFFC0C4CF.toInt(), line = 0xFF383B45.toInt(), mute = 0xFF737887.toInt(),
+            shade = 0xFF2A2D36.toInt(),
         )
         val LIGHT = LightPalette(
             dark = false, tileTop = 0xFFFFFFFF.toInt(), tileBottom = 0xFFF5F6F9.toInt(), body = 0xFFFFFFFF.toInt(),
-            ink = 0xFF14151A.toInt(), soft = 0xFF5A5E69.toInt(), line = 0xFFE0E3EA.toInt(), mute = 0xFFAEB3BF.toInt(),
-            shade = 0xFFE6E8EE.toInt(),
+            ink = 0xFF14151A.toInt(), soft = 0xFF474B55.toInt(), line = 0xFFD5D9E2.toInt(), mute = 0xFF969CAA.toInt(),
+            shade = 0xFFDFE2EA.toInt(),
         )
 
         fun of(night: Boolean) = if (night) DARK else LIGHT

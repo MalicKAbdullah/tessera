@@ -34,6 +34,9 @@ open class Data(private val context: Context) {
     open val exactAlarms: Boolean by lazy { Access.EXACT_ALARM.granted(context) }
     open val uptimeMs: Long by lazy { UptimeSource.read(context) }
 
+    open val media: MediaState? by lazy { MediaSource.read(context) }
+    open val marks: Marks by lazy { MarkStore.read(context) }
+
     /** A photo's JPEG, read when a design draws it rather than with the album. */
     open fun photo(photo: Photo): ByteArray = PhotoStore.bytes(context, photo.id)
 

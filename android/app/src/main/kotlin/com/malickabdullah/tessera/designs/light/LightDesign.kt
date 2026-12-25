@@ -30,7 +30,7 @@ abstract class LightDesign : WidgetDesign {
     private companion object {
         /** Surface and text colour are the theme's (see [LightPalette.applyTo]). */
         val STYLE = Style.of(
-            font = "sans", weight = 300, text = 0xFFF6F7F9, accent = LightColour.AMBER.argb.toLong() and 0xFFFFFFFFL,
+            font = "sans", weight = 500, text = 0xFFF6F7F9, accent = LightColour.AMBER.argb.toLong() and 0xFFFFFFFFL,
             background = 0xFF18191E, background2 = 0xFF0F1013, radius = 22f,
         )
     }

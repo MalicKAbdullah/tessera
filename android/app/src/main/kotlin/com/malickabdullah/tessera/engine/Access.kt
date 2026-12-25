@@ -2,6 +2,7 @@ package com.malickabdullah.tessera.engine
 
 import android.Manifest
 import android.app.AlarmManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -95,6 +96,35 @@ enum class Access(
         /** A notification posted while access was off is not shown until it is posted again. */
         override fun onGranted(context: Context) = LiveService.sync(context)
     },
+    /** Lets Tessera count notifications and see what is playing. */
+    NOTIFICATION_ACCESS(
+        "notification_access", "Notification access",
+        on = "Connected. Nothing a notification says is kept or leaves this phone.",
+        off = "Allow notification access in settings so this widget has something true to show.",
+        blocked = "Allow Tessera under notification access in settings. It counts notifications and reads the name of what is playing, and keeps none of their words. " +
+            "If Android says the setting is restricted, first allow restricted settings from Tessera's app info.",
+        pitch = "Count notifications and show what is playing",
+        points = listOf("Android gives this through notification access.", "Tessera never stores or sends what a notification says."),
+        permission = null,
+    ) {
+        override fun granted(context: Context): Boolean {
+            val component = ComponentName(context, NotificationWatch::class.java)
+            val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty()
+            return enabled.split(':').any { ComponentName.unflattenFromString(it) == component }
+        }
+
+        override fun onGranted(context: Context) = Engine.renderAll(context)
+
+        override fun settings(context: Context): Intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                ComponentName(context, NotificationWatch::class.java).flattenToString(),
+            )
+        } else {
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        }
+    },
+
     ;
 
     abstract fun granted(context: Context): Boolean

@@ -6,6 +6,8 @@ import com.malickabdullah.tessera.engine.WidgetDesign
 val countdownDesigns: List<WidgetDesign> = listOf(
     CountdownLight,
     CountdownListLight,
+    CountdownCounterInstrument,
+    CountdownBoardInstrument,
     CountdownRing,
     CountdownMatrix,
     CountdownDots,

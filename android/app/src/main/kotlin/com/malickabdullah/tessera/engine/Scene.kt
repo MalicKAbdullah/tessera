@@ -1,5 +1,6 @@
 package com.malickabdullah.tessera.engine
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -75,6 +76,9 @@ class Scene(
     val bitmapBudget: Long,
 ) : SceneInputs(inputs.context, inputs.design, inputs.style, inputs.data, inputs.now, inputs.phoneNight) {
     val overlays = mutableListOf<Overlay>()
+
+    /** Parts of the widget with their own tap, over the tap that opens the editor. */
+    val taps = mutableListOf<TapZone>()
 
     /** Every string a [com.malickabdullah.tessera.designs.light.LightKit] design set, in dp, in drawing order. */
     val texts = mutableListOf<TextMark>()
@@ -218,6 +222,9 @@ class Scene(
         overlays += Overlay.Flipper(RectF(rect), intervalMs, frames)
     }
 }
+
+/** [rect] in widget dp; [label] is read out by screen readers. */
+class TapZone(val rect: RectF, val action: PendingIntent, val label: String)
 
 /** A string on the bitmap: [box] spans its width from cap height to baseline, and descenders reach [bottom]. */
 class TextMark(val text: String, val box: RectF, val bottom: Float)

@@ -22,6 +22,8 @@ import com.malickabdullah.tessera.data.Data
 import com.malickabdullah.tessera.data.DayForecast
 import com.malickabdullah.tessera.data.HourForecast
 import com.malickabdullah.tessera.data.HourUsage
+import com.malickabdullah.tessera.data.Marks
+import com.malickabdullah.tessera.data.MediaState
 import com.malickabdullah.tessera.data.MemoryState
 import com.malickabdullah.tessera.data.NetworkState
 import com.malickabdullah.tessera.data.NextAlarm
@@ -33,6 +35,7 @@ import com.malickabdullah.tessera.data.Speed
 import com.malickabdullah.tessera.data.SpeedMeter
 import com.malickabdullah.tessera.data.SpeedState
 import com.malickabdullah.tessera.data.StorageState
+import com.malickabdullah.tessera.data.Track
 import com.malickabdullah.tessera.data.Transport
 import com.malickabdullah.tessera.data.UsageHistory
 import com.malickabdullah.tessera.data.WeatherState
@@ -82,6 +85,7 @@ object Fixed {
     val zone: ZoneId = ZoneId.of("Europe/Berlin")
     val now: ZonedDateTime = ZonedDateTime.of(2026, 9, 30, 9, 41, 0, 0, zone)
     val today: LocalDate = now.toLocalDate()
+    const val LONG_TRACK = "Symphony number forty in G minor, the Wednesday rehearsal recording"
     val berlin = City("Berlin", "Germany", 52.52, 13.405)
 
     private fun at(day: Long, h: Int, m: Int) = today.plusDays(day).atTime(h, m).atZone(zone).toInstant()
@@ -231,6 +235,19 @@ object Fixed {
 open class FixedData(context: Context, state: DataState, private val photoDir: File) : Data(context) {
     private val empty = state == DataState.EMPTY
 
+    override val media: MediaState? = when {
+        state == DataState.DENIED -> null
+        empty -> MediaState(null)
+        state.long -> MediaState(Track(Fixed.LONG_TRACK, "Wolfgang Amadeus Mozart and the Wednesday Orchestra", true, 5_888_000, 7_199_000))
+        else -> MediaState(Track("Clair de lune", "Debussy", state != DataState.STALE, 124_000, 301_000))
+    }
+    override val marks: Marks = when {
+        empty -> Marks(emptyMap(), emptyMap())
+        else -> Marks(
+            mapOf("read" to (0L..27L).filter { it !in setOf(9L, 11L, 17L, 18L) && it < (if (state.long) 28 else 21) }.map { Fixed.today.minusDays(it) }.toSet()),
+            mapOf(Fixed.today to if (state.long) 12 else 5),
+        )
+    }
     override fun photo(photo: Photo): ByteArray = File(photoDir, "${photo.id}.jpg").readBytes()
 
     override val battery = when (state) {

@@ -32,11 +32,11 @@ enum class TextRole(val step: Int) {
     /** Numbers and headlines: the user's weight. */
     HERO(0),
 
-    /** Labels and notes: a step heavier, so small text holds up beside a thin headline. */
-    SMALL(200),
+    /** Labels and notes: one step heavier; their quieter colour does the rest. */
+    SMALL(100),
 
     /** The one emphasised label in a row, such as today. */
-    STRONG(400),
+    STRONG(300),
 }
 
 /**
@@ -231,7 +231,7 @@ class LightKit(val s: Scene) {
      * In a very low widget it can be empty; see [RectF.isEmpty].
      */
     fun picture(bottomSize: Float = VALUE, label: Boolean = true): RectF {
-        val top = if (label) labelBase + type(SMALL) else TOP
+        val top = if (label) labelBase + type(SMALL) * 0.7f else TOP
         val bottom = when (bottomSize) {
             0f -> h - TOP
             else -> baseline - capHeight(type(bottomSize), if (bottomSize < 27f) TextRole.SMALL else TextRole.HERO) - PICTURE_GAP
@@ -457,14 +457,14 @@ class LightKit(val s: Scene) {
         const val BOTTOM = 28f
 
         /** Type sizes. */
-        const val SMALL = 19f
-        const val VALUE = 62f
+        const val SMALL = 22f
+        const val VALUE = 72f
 
-        const val LINE_WIDTH = 4f
-        const val HEAD = 7f
+        const val LINE_WIDTH = 7f
+        const val HEAD = 11f
 
         private const val GLOW_STOPS = 24
-        private const val PICTURE_GAP = 21f
+        private const val PICTURE_GAP = 16f
         private const val GAP = 7f
         private const val LINE = 1.22f
         private const val TEXT_CLEAR = 7f
