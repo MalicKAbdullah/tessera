@@ -1,94 +1,146 @@
 <div align="center">
 
-# ◼️ Tessera: customizable home-screen widgets for Android
+<img src="assets/icon/icon.png" alt="Tessera icon" width="96">
 
-### Widgets, quietly yours.
+# Tessera
 
-Tessera, by Offlyne.
+Beautiful widgets for your home screen, from clocks and weather to battery and calendar, styled the way you like.
 
-A growing library of home-screen widgets — dot-matrix and analog clocks, word and world time, live battery gauges and history — each drawn natively, alive where Android allows, and styled exactly the way you like.
-
-[![Get it on Offlyne](https://img.shields.io/badge/Get_it_on-Offlyne-4D7C0F?style=for-the-badge)](https://offlyne-store.vercel.app/tessera)
-[![Download APK](https://img.shields.io/github/v/release/MalicKAbdullah/tessera?label=Download%20APK&style=for-the-badge&color=4D7C0F)](https://github.com/MalicKAbdullah/tessera/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/MalicKAbdullah/tessera)](https://github.com/MalicKAbdullah/tessera/releases/latest)
+[![MIT licence](https://img.shields.io/github/license/MalicKAbdullah/tessera)](LICENSE)
+[Tessera on the Offlyne store](https://offlyne-store.vercel.app/tessera)
 
 </div>
 
-> ### ◼️ Simple, but effective
-> No accounts, no ads, no tracking. Tessera keeps your notes, photos and styles encrypted on your phone, never in a cloud backup, and only talks to the network for the weather for the city **you** type in, and an update check you can switch off.
+<table>
+  <tr>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/1-dark.webp"><img src="docs/screenshots/1-light.webp" alt="An Android home screen with Tessera clock, battery and calendar widgets." width="100%"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/2-dark.webp"><img src="docs/screenshots/2-light.webp" alt="The Tessera gallery of widget designs grouped by category." width="100%"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/3-dark.webp"><img src="docs/screenshots/3-light.webp" alt="The editor with a widget preview above font, colour and background controls." width="100%"></picture></td>
+  </tr>
+  <tr>
+    <td align="center">Home screen</td>
+    <td align="center">Widget gallery</td>
+    <td align="center">Widget editor</td>
+  </tr>
+</table>
 
-Every widget is drawn by a native Kotlin engine at the widget's real size, and the app's previews are that same rendering — what you tune is what lands on your home screen.
+Tessera is a free, open-source set of home screen widgets for Android. Put a clock, the weather, your calendar or a photo on your home screen, then choose fonts and colours so they match. It has no ads and needs no account.
 
-## ✨ Features
+## Features
 
-**Clock** — Dot Matrix · Bold Stack · Chronograph (live analog hands) · Word Clock · Dual Time · Minimal with next alarm
+- **Clocks**: dot matrix, analog, word clock, two time zones and next alarm.
+- **Battery**: level, time to full, temperature and the last day.
+- **Calendar and countdown**: your next events, a month view and days left to a date.
+- **Weather**: the forecast for a city you type.
+- **Sun and moon**: moon phase, sunrise, sunset and golden hour.
+- **Phone**: storage, memory, network and time since restart.
+- **Notes and photos**: a note, a checklist or your own photos.
+- **Your style**: choose the typeface, colours and background.
+- **Tap to edit**: each widget on the home screen keeps its own design.
+- **Three sizes**: small, wide and large.
 
-**Battery** — Dot Cell · Ring Gauge with time to full · Segments with temperature, health and voltage · Big Numeric · 24-hour History
+<table>
+  <tr>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/4-dark.webp"><img src="docs/screenshots/4-light.webp" alt="A home screen with Tessera widgets in a different font and colour." width="100%"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/5-dark.webp"><img src="docs/screenshots/5-light.webp" alt="Battery, storage and memory widgets on a home screen." width="100%"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/6-dark.webp"><img src="docs/screenshots/6-light.webp" alt="Sun, moon phase and weather widgets on a home screen." width="100%"></picture></td>
+  </tr>
+  <tr>
+    <td align="center">A second style</td>
+    <td align="center">Battery and device</td>
+    <td align="center">Sun, moon and weather</td>
+  </tr>
+</table>
 
-**Sun & Moon** — Moon Phase with a true terminator · Sun Arc · Sky Clock (24-hour day/night dial) · Golden Hour timeline · Day Length through the year — computed on the phone, no network
+## Install
 
-**Device** — System dashboard · Storage · Memory · Network with Wi-Fi signal · Uptime — no permissions to grant
+1. On your phone, open the [latest release](https://github.com/MalicKAbdullah/tessera/releases/latest).
+2. Under Assets, download the file named `app-arm64-v8a-release.apk`. It fits most phones made since 2017. If Android says the app is not compatible, download `app-release.apk`.
+3. Open the downloaded file. Android says your browser is not allowed to install unknown apps. Tap Settings, allow it, go back and tap Install.
+4. Google Play Protect may warn about an app it has not seen or ask to scan it. The source for this app is in this repository if you want to check it first.
+5. Open Tessera, pick a design and tap Add to home screen. You can also long-press the home screen, tap Widgets and choose Tessera.
+6. Tessera tells you when a new version is out. Tap the card to download it, then confirm the install. You can switch the check off in Settings.
 
-**Also** — Calendar, Weather, Countdown and Note tiles
+## Privacy and permissions
 
-**Live, without draining you**
-- Time and dates are Android `TextClock`s in Tessera's own typefaces — always on the minute, no alarms
-- Battery reads the system's state at every draw and refreshes the moment you plug in and as soon as the screen wakes
-- Subtle motion where Android supports it: pulsing LEDs, charging fills, a rippling level
-- Weather from [Open-Meteo](https://open-meteo.com), with how fresh the reading is
+Your widget designs, notes, dates, city, photos, last forecast and battery history stay on the phone, encrypted with AES-256-GCM. Android cloud backup and device transfer are switched off. Calendar events are read when a widget is drawn and are not saved. 
 
-**Make it yours**
-- Six bundled families — Doto (dot matrix), Space Grotesk, Inter Tight, JetBrains Mono, Instrument Serif, Oswald — with a weight slider from 100 to 900
-- Size, letter spacing, text and accent colours
-- Solid, gradient, dot-grid, grain or clear surfaces; opacity, corners and padding
-- Per-design options: 12/24-hour, seconds, numerals, second city, and more
-- Every widget on your home screen keeps its own design and style; tap one to edit it in place
+Network requests:
 
-**Place it**
-- **Add to home screen** from the editor at the size you picked, or long-press your home screen → Widgets → Tessera
+- When you search for a city, the text you type goes to Open-Meteo.
+- While a weather widget is on your home screen, Tessera asks Open-Meteo for that city's forecast about once an hour. It sends the city's coordinates, not yours.
+- Tessera asks `api.github.com` for the latest version when the app opens. You can switch this off.
+- It downloads an update only when you tap to update.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the engine works and how to add a design.
+There are no accounts, ads, analytics or crash reporting.
 
-## 🔑 Permissions — and why
+| Permission | Why | Optional |
+| --- | --- | --- |
+| Internet | Weather and updates | Used only for those |
+| Network state | Show your connection on network widgets | No |
+| Run at boot | Redraw widgets after a restart | No |
+| Wake lock, foreground service | Added by Android's background work library to refresh widgets | No |
+| Install packages | Hand a downloaded update to Android's installer | Used only when you update |
+| Calendar | Show events on calendar widgets | Yes |
+| Shared storage | Declared by a file-opening library. Tessera never asks for it | Not requested |
 
-| Permission | Why |
-| --- | --- |
-| **Internet** | City search and weather from Open-Meteo, and the optional update check, which contacts GitHub only, sends nothing about you and can be switched off in Settings. Nothing else is sent. |
-| **Run at startup** | Redraws your widgets and restarts their refresh after the phone reboots. |
+## Limits
 
-That's it. Weather uses the city you type, not your location — **no location permission**.
+- Widgets are Android only. There are no iOS widgets.
+- Weather needs a connection. Offline, the last forecast stays.
+- There is no backup or export of your widgets.
+- Android does not let widgets animate freely, so motion is limited to a few short loops.
+- Letter spacing does not apply to live clock text.
 
-## 🚀 Getting Started
+## Questions
 
-**Prerequisites:** [Flutter SDK](https://docs.flutter.dev/get-started/install) and Android Studio.
+### Is Tessera free?
+
+Yes. It is free, open source under the MIT licence, and has no ads or paid tier.
+
+### Does Tessera need my location?
+
+No. For weather you type a city name. Tessera has no location permission.
+
+### Do the widgets work offline?
+
+Yes, except weather. The forecast comes from Open-Meteo and the last one stays on screen when you are offline.
+
+### How do I add a widget?
+
+Choose a design in Tessera and tap Add to home screen. You can also long-press the home screen, tap Widgets and pick Tessera.
+
+### Can I back up my widgets?
+
+No. Tessera has no backup or export.
+
+## Build from source
+
+You need Flutter 3.41.3 and the Android SDK.
 
 ```sh
+git clone https://github.com/MalicKAbdullah/tessera.git
+cd tessera
 flutter pub get
-flutter run
-```
-
-**Build a debug/release APK:**
-
-```sh
-flutter build apk --debug
+flutter test
 flutter build apk --release
 ```
 
-Run the checks:
+Without `android/key.properties` the release build is signed with your debug key, so it cannot update an installed copy from GitHub.
 
-```sh
-flutter analyze
-flutter test
-```
+[How it works](docs/how-it-works.md) describes the design.
 
-> Home-screen widgets are **Android-only** for now. The app runs on iOS, but there are no iOS widget extensions yet.
+## More from Offlyne
 
-## 🧱 Built With
+- [OpenLock](https://offlyne-store.vercel.app/openlock): Keeps your private apps private. Lock any app with a PIN or fingerprint, keep its notifications private and choose when it locks.
+- [Vaultly](https://offlyne-store.vercel.app/vaultly): One safe place for your passwords, passkeys, cards and two-factor codes, ready to fill in when you sign in.
+- [Aithra](https://offlyne-store.vercel.app/aithra): A private AI assistant that lives on your phone. Talk to it, ask about your photos and documents, and let it help with everyday tasks.
+- [Budgetly](https://offlyne-store.vercel.app/budgetly): A complete picture of your money: spending, budgets, accounts and what you share with friends, all in one place.
+- [Reflect](https://offlyne-store.vercel.app/reflect): A private journal for your thoughts, photos and moods over time.
+- [Ledgerly](https://offlyne-store.vercel.app/ledgerly): Helps freelancers send invoices, follow payments and see what they earn.
+- [DoseWise](https://offlyne-store.vercel.app/dosewise): Medication reminders for you and the people you care for.
 
-- **Kotlin** — the widget engine: Canvas rendering, RemoteViews overlays, WorkManager refresh
-- **Flutter** & **Dart** — the gallery and editor, on the Offlyne design system ([secure-suite-core](https://github.com/MalicKAbdullah/secure-suite-core))
-- **Riverpod** (state) · **go_router** (navigation) · **Open-Meteo** (weather & geocoding)
-- Fonts under the SIL Open Font License — see `android/app/src/main/assets/licenses/`
+## Licence
 
-## 📄 License
-
-[MIT](LICENSE) © 2026 Abdullah Malik — part of the [Secure Suite](https://github.com/MalicKAbdullah/secure-suite-core).
+[MIT](LICENSE), copyright 2026 Abdullah Malik.
