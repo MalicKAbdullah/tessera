@@ -143,8 +143,11 @@ class PlacedWidgetsTest {
     @Test
     fun removingTheLastNetworkWidgetEndsItsCount() {
         installedAt(1_000, 1_000)
+        // Robolectric's phone counts no traffic, so the count to end is written here.
+        Vault.writeText(context, DataUsage.DOC, "{}")
         val id = place(NetworkSmallWidget::class.java)
-        Engine.render(context, id)
+        val speed = Registry.design("network.speed")
+        Instances.put(context, id, Binding(speed.id, speed.defaults))
         assertTrue(Vault.exists(context, DataUsage.DOC))
         Engine.onPlacementChanged(context)
         assertTrue(Vault.exists(context, DataUsage.DOC))
