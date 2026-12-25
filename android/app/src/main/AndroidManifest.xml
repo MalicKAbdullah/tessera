@@ -21,6 +21,16 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove" />
+    <!-- One Light phone widgets, each asked for only when a placed widget needs it.
+         Screen time, unlocks, monthly data and what takes storage: usage access. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <!-- Steps from Health Connect, also while the app is closed. -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+    <!-- Accessory batteries, and whether Wi-Fi and Bluetooth are on. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <application
         android:label="Tessera"
         android:name="${applicationName}"
@@ -538,6 +548,32 @@
                 android:resource="@xml/widget_habits_large" />
         </receiver>
 
+        <receiver android:name=".engine.WidgetAction" android:exported="false" />
+        <!-- Notification count and now playing; bound only once the user allows notification access. -->
+        <service
+            android:name=".engine.NotificationWatch"
+            android:label="Tessera widgets"
+            android:exported="false"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+        <!-- Health Connect shows this when the user asks why Tessera reads steps. -->
+        <activity
+            android:name=".StepsRationaleActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.Dialog" />
+        <activity-alias
+            android:name=".StepsUsageActivity"
+            android:exported="true"
+            android:targetActivity=".StepsRationaleActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
         <receiver android:name=".engine.TickReceiver" android:exported="false" />
         <receiver android:name=".engine.PinReceiver" android:exported="false" />
         <receiver android:name=".engine.SystemEventsReceiver" android:exported="false">
@@ -564,6 +600,15 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- Names of the apps in screen time, and the home screens to leave out of it. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.HOME"/>
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

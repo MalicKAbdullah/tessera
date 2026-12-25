@@ -19,6 +19,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.malickabdullah.tessera.data.CalendarSource
+import com.malickabdullah.tessera.data.AirFetch
 import com.malickabdullah.tessera.data.City
 import com.malickabdullah.tessera.data.ContentKind
 import com.malickabdullah.tessera.data.ContentOwner
@@ -148,7 +149,7 @@ object Work {
     /** The hourly forecast job exists exactly while some placed widget shows the forecast. */
     fun syncWeather(context: Context) {
         val wm = WorkManager.getInstance(context)
-        if (Engine.showsWeather(context)) {
+        if (Engine.shows(context, Signal.WEATHER)) {
             wm.enqueueUniquePeriodicWork(
                 WEATHER,
                 ExistingPeriodicWorkPolicy.KEEP,
@@ -188,7 +189,7 @@ object Work {
      * a fetch already waiting for the network is not restarted.
      */
     fun fetchWeatherIfStale(context: Context) {
-        if (!Engine.showsWeather(context) || WeatherWorker.due(context).isEmpty()) return
+        if (!WeatherWorker.isDue(context)) return
         WorkManager.getInstance(context).enqueueUniqueWork(
             WEATHER_NOW,
             ExistingWorkPolicy.KEEP,
@@ -241,27 +242,37 @@ class CalendarWorker(context: Context, params: WorkerParameters) : Worker(contex
 }
 
 class WeatherWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
+    /** One of Open-Meteo's forecasts, fetched per city while a placed widget shows it. */
+    private enum class Feed(val signal: Signal, val isStale: (Context, City) -> Boolean, val fetch: (Context, City) -> Unit) {
+        WEATHER(Signal.WEATHER, WeatherFetch::isStale, WeatherFetch::fetch),
+        AIR(Signal.AIR, AirFetch::isStale, AirFetch::fetch),
+    }
+
     override fun doWork(): Result {
         val context = applicationContext
-        val asked = inputData.getString(CITY)?.let { City.parse(JSONObject(it)) }
-        val cities = (listOfNotNull(asked) + due(context)).distinctBy { it.key }
+        val asked = inputData.getString(CITY)?.let { Feed.WEATHER to City.parse(JSONObject(it)) }
+        val wanted = (listOfNotNull(asked) + due(context)).distinctBy { (feed, city) -> feed to city.key }
         // One city failing must not keep the others from their forecast.
-        val failed = cities.filterNot { city ->
+        val (fetched, failed) = wanted.partition { (feed, city) ->
             try {
-                WeatherFetch.fetch(context, city)
+                feed.fetch(context, city)
                 true
             } catch (e: IOException) {
-                Log.i("TesseraWeather", "A forecast could not be fetched", e)
+                Log.i("TesseraWeather", "$feed could not be fetched", e)
                 false
             }
         }
-        if (failed.size < cities.size) Engine.refresh(context, Signal.WEATHER)
+        fetched.map { (feed, _) -> feed.signal }.distinct().forEach { Engine.refresh(context, it) }
         return if (failed.isEmpty()) Result.success() else Result.retry()
     }
 
     companion object {
         const val CITY = "city"
 
-        fun due(context: Context): List<City> = Engine.cities(context, Signal.WEATHER).filter { WeatherFetch.isStale(context, it) }
+        fun isDue(context: Context) = due(context).isNotEmpty()
+
+        private fun due(context: Context): List<Pair<Feed, City>> = Feed.entries.filter { Engine.shows(context, it.signal) }.flatMap { feed ->
+            Engine.cities(context, feed.signal).filter { feed.isStale(context, it) }.map { feed to it }
+        }
     }
 }

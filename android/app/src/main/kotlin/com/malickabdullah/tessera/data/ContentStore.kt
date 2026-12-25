@@ -92,8 +92,9 @@ object ContentStore {
         val all = all(context)
         val photos = all.flatMap { it.photos.photos }.map { PhotoStore.photoName(it.id) }.toSet()
         (Vault.list(context, PhotoStore.PHOTOS) - photos).forEach { Vault.delete(context, it) }
-        val forecasts = all.mapNotNull { it.content.city }.map(WeatherSource::doc).toSet()
-        (Vault.list(context, WeatherSource.DIR) - forecasts).forEach { Vault.delete(context, it) }
+        val cities = all.mapNotNull { it.content.city }
+        (Vault.list(context, WeatherSource.DIR) - cities.map(WeatherSource::doc).toSet()).forEach { Vault.delete(context, it) }
+        (Vault.list(context, AirSource.DIR) - cities.map(AirSource::doc).toSet()).forEach { Vault.delete(context, it) }
         SharedContent.DOCS.forEach { Vault.delete(context, it) }
     }
 

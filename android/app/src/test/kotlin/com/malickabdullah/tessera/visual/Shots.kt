@@ -49,7 +49,17 @@ object Shots {
         Category.COUNTDOWN, Category.NOTE, Category.PHOTO, Category.SKY -> listOf(DataState.FULL, DataState.EMPTY)
         Category.DEVICE -> listOf(DataState.FULL, DataState.STALE)
         Category.NETWORK -> listOf(DataState.FULL, DataState.STALE, DataState.EMPTY, DataState.LIVE, DataState.MEASURING)
-        Category.USAGE, Category.MUSIC, Category.HABITS -> listOf(DataState.FULL, DataState.EMPTY, DataState.DENIED)
+        Category.USAGE, Category.HABITS -> listOf(DataState.FULL, DataState.EMPTY, DataState.DENIED)
+        // Stale is a paused track.
+        Category.MUSIC -> listOf(DataState.FULL, DataState.STALE, DataState.LIVE, DataState.EMPTY, DataState.DENIED)
+    }
+
+    /** [style] with the choices that show all a design can draw: a goal, a limit, the storage shares. */
+    fun chosen(design: WidgetDesign, style: Style): Style = when (design.id) {
+        "usage.screen_light" -> style.with("goal", "4")
+        "network.month_light" -> style.with("limit", "20")
+        "device.storage_light" -> style.with("shares", true)
+        else -> style
     }
 
     fun of(category: Category): List<Shot> = Registry.designs.filter { it.category == category }.flatMap { d ->
@@ -96,7 +106,7 @@ object Shots {
         val h = shot.size.heightDp.toFloat()
         val scale = pxPerDp ?: Renderer.bitmapScale(w, h, DENSITY)
         Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, if (shot.state == DataState.LONG12) "12" else "24")
-        var style = style(shot.design, shot.theme)
+        var style = chosen(shot.design, style(shot.design, shot.theme))
         // The longest second-city label Dual Time offers.
         if (shot.state.long) style = style.with("zone", "America/Los_Angeles")
         if (shot.state.live) style = style.with(liveToggle.key, true)

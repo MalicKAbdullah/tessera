@@ -42,8 +42,7 @@ to add a widget to it. The engine underneath is described in
 Nothing else is needed. The gallery, the editor, the theme choice, the light
 colour, fonts, sizes, the provider and its slot all follow from the list.
 `LightDesign` supplies the defaults and the Theme option; `options` holds the
-design's own. Categories `usage`, `music` and `habits` have providers and an
-empty list waiting.
+design's own. Every category has providers at all three sizes.
 
 ## Rules
 
@@ -77,7 +76,7 @@ layout. `s` is the scene: data, time, options.
 | Function | Draws |
 | --- | --- |
 | `label(name, state)` | Top line: the name, and a short state on the right |
-| `value(number, unit, note, size)` | Bottom line: the one number |
+| `value(number, unit, note, size, before, brief)` | Bottom line: the one number; `before` is a word ahead of it, `brief` a shorter note for when there is no room |
 | `foot(lead, tail)` | Bottom line as text; `lead` may be a list from longest to shortest |
 | `notice(name, message, action)` | The whole tile when there is nothing true to draw |
 | `text(...)` | Any other single line; needs its `maxWidth` |
@@ -89,6 +88,9 @@ layout. `s` is the scene: data, time, options.
 | `ring`, `track`, `bars` | Gauges and charts |
 | `curve`, `under`, `stroke`, `fill`, `ramp`, `line`, `dot` | Lines, areas, gradients |
 | `clip`, `aroundText` | Clipping; lines that break around the text already set |
+| `tap(rect, action, label)` | A part of the tile with its own tap, through `WidgetAction` |
+| `paragraph`, `entry` (`Paragraph.kt`) | Text over several lines; a title shortened at a word |
+| `art` (`Art.kt`), `icon` (`Icons.kt`) | A picture scaled into its room; small line icons |
 
 Colours: `ink`, `soft`, `palette.line`, `palette.mute`, `palette.shade` for
 neutrals; `tone.core` for lit lines, `tone.head` for lit points, `tone.glow`
@@ -104,8 +106,11 @@ without getting brighter behind text. So:
   setting misses it. A fill that shows a value is not a falloff and stays.
 - The picture must say the same thing with no glow at all: the lit line or
   point carries the meaning.
-- Text keeps 3:1 against what is behind it at 0, 1 and 2, in all ten colours
-  on both tiles (`LightTest.textReadsOverAnyGlow`).
+- What the light falls on, such as numbers near it, is lit over a distance
+  multiplied by `reach`.
+- At the strongest glow text keeps 3:1 against what is behind it, in all ten
+  colours on both tiles. Text a design sets fainter than that on purpose loses
+  at most a tenth (`LightTest.textReadsOverTheStrongestGlow`).
 
 The gallery sets the light colour and the glow of the whole collection. Both
 follow one rule (`engine/LightChoice.kt`): widgets that wear the last choice

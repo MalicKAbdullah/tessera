@@ -100,7 +100,7 @@ The engine stores the key per instance and redraws only when it changes.
 | **Live ticker** (`LiveTicker`, ~1 min, `AlarmManager.RTC`) | Non-wakeup: never wakes the device, fires as soon as it wakes. Runs only while some placed widget has a live key. Exact, on the minute, while a placed design has `Cadence.MINUTE`. Replaces `ACTION_SCREEN_ON`, which manifest receivers cannot get. |
 | **Charging trigger** (WorkManager, `requiresCharging`) | Armed whenever a battery design renders unplugged; runs the moment power connects. `ACTION_POWER_CONNECTED`/`DISCONNECTED`/`BATTERY_LOW`/`OKAY` are not delivered to manifest receivers since Android 8. |
 | **Periodic refresh** (WorkManager, 15 min) | `Engine.tick`: redraws anything whose key moved. |
-| **Weather** (WorkManager, 60 min, network; scheduled only while a placed widget shows the forecast) | Fetches Open-Meteo for every city a placed widget shows, one cached forecast per city, then redraws `Signal.WEATHER` designs. Also runs when a city is chosen, when the app opens, and from the live ticker and 15-minute refresh whenever a weather widget is placed and a city's cache is stale (>30 min or an older `CACHE_VERSION`). A failed fetch (network, non-200, unparseable body) retries, keeps the last good forecast and does not hold up the other cities. |
+| **Weather** (WorkManager, 60 min, network; scheduled only while a placed widget shows the forecast) | Fetches Open-Meteo for every city a placed widget shows, one cached forecast per city, then redraws `Signal.WEATHER` designs. For the cities of widgets with `Signal.AIR` the same worker fetches the air quality forecast (`data/Air.kt`). Also runs when a city is chosen, when the app opens, and from the live ticker and 15-minute refresh whenever a weather widget is placed and a city's cache is stale (>30 min or an older `CACHE_VERSION`). A failed fetch (network, non-200, unparseable body) retries, keeps the last good forecast and does not hold up the other cities. |
 | **Calendar changes** (WorkManager content-URI trigger on `CalendarContract.CONTENT_URI`) | Runs a few seconds after any event is added, edited or removed, even with the app closed; redraws `Signal.CALENDAR` designs and re-arms itself (triggers are one-shot). Armed only while READ_CALENDAR is granted. |
 | **Live service** (`LiveService`, 2 s, foreground service) | Runs only while a placed widget has the Live option on, and ticks only while the screen is on and unlocked; see [one-light.md](one-light.md). |
 | **App foreground** (`MainActivity.onResume`) | Redraws everything; a runtime battery receiver redraws on every level/plug change while the app is open. |
@@ -361,6 +361,13 @@ Doto's colon and full stop are crosses of dots that read as "‡" and "+";
 dot-matrix designs draw text containing them with `DotText`, and a live
 clock splits into hour and minute TextClocks around a drawn colon.
 
+## Taps inside a widget
+
+A design marks a rectangle with `LightKit.tap`; `Renderer` lays a clickable
+view over it, above the widget's own tap, and `WidgetAction` carries the action
+out. Android lets an app switch the torch and control a media session, but not
+toggle Wi-Fi or Bluetooth, so those zones open the system's control.
+
 ## Designs are self-contained per category
 
 ```
@@ -405,7 +412,7 @@ Work only inside `designs/<category>/` (plus a test file). Steps:
    - `toggles`: `Toggle.Switch` / `Toggle.Choice` (reuse `hourFormatToggle`
      for clocks); read with `s.flag(key)` / `s.choice(key)`. The editor shows
      them automatically.
-   - `signals`: data it depends on (`BATTERY`, `WEATHER`, `CONTENT`, `ALARM`, `CALENDAR`, `NETWORK`).
+   - `signals`: data it depends on (`Signal` in `engine/Model.kt`).
    - `liveKey`: only if the bitmap shows something time- or data-varying that
      no TextClock covers.
    - `motion`: one sentence if it uses `s.flipper`; shown in the gallery.
@@ -461,6 +468,46 @@ Changes outside a category folder (shared files, one owner at a time):
 | Battery | Battery `battery.light` (One Light) | 2×2 | Light as high as the level; time to full or empty |
 | Weather | Weather now `weather.light` (One Light) | 2×2 | Sun or tonight's moon behind the weather; next change |
 | Network | Network speed `network.speed` (One Light) | 2×2 | Data used today by hour; speed every 2 s with Live on |
+| Clock | Eclipse `clock.eclipse` (One Light) | 2×2 | Light breaking round a dark disc at the hour; minute hand |
+| Clock | Hands `clock.hands` (One Light) | 2×2 | Analog face, lit minute |
+| Clock | Words `clock.spoken` (One Light) | 2×2 | The time said to the nearest five minutes |
+| Clock | World clock `clock.world` (One Light) | 4×2 | Three chosen cities, discs lit by their sun's height |
+| Clock | Alarm `clock.alarm` (One Light) | 2×2 | Next alarm, time left on a one-day half dial |
+| Calendar | Date `calendar.date` (One Light) | 2×2 | Day number, weekday, month, week |
+| Calendar | Month `calendar.month_light` (One Light) | 2×2 | Month grid, today lit |
+| Calendar | Next event `calendar.next_light` (One Light) | 4×2 | The hour before the next event, then its progress |
+| Calendar | Agenda `calendar.agenda_light` (One Light) | 4×2 | Next events down a rail |
+| Calendar | Week `calendar.week_light` (One Light) | 4×2 | Seven days, marks for events from today on |
+| Calendar | Year `calendar.year_light` (One Light) | 4×2 | A dot per day of the year |
+| Countdown | Countdown `countdown.light` (One Light) | 2×2 | Disc waxing towards the date |
+| Countdown | Countdowns `countdown.list_light` (One Light) | 4×2 | Every date, soonest first |
+| Note | Note `note.light` (One Light) | 2×2 | The user's note, large |
+| Note | Tasks `note.tasks_light` (One Light) | 2×2 | Checklist and how many are done |
+| Note | Quote `note.quote_light` (One Light) | 4×2 | Daily public-domain quotation |
+| Weather | Rain `weather.rain_light` (One Light) | 2×2 | 12 hours of precipitation, when it starts or ends |
+| Weather | Temperature today `weather.today_light` (One Light) | 4×2 | Hourly curve from midnight to midnight |
+| Weather | This week `weather.week_light` (One Light) | 4×2 | Days with low-to-high bars |
+| Weather | Wind `weather.wind_light` (One Light) | 2×2 | Speed, direction, gusts |
+| Weather | UV index `weather.uv_light` (One Light) | 2×2 | Dial and until when the band lasts |
+| Weather | Air quality `weather.air_light` (One Light) | 2×2 | US or European index this hour |
+| Weather | Humidity `weather.humidity_light` (One Light) | 2×2 | Humidity and feels-like |
+| Sun & Moon | Moon `sky.moon_light` (One Light) | 2×2 | Phase as seen from the city |
+| Sun & Moon | Daylight `sky.daylight_light` (One Light) | 2×2 | Sun on today's path, light left |
+| Sun & Moon | Golden hour `sky.golden_light` (One Light) | 2×2 | Next golden hour, start to end |
+| Battery | Battery day `battery.day_light` (One Light) | 4×2 | The last day's level as a curve, with when it was full and how long it lasts |
+| Battery | Batteries `battery.all_light` (One Light) | 4×2 | Phone, Bluetooth devices with the Battery Service and input devices that report a level |
+| Network | Wi-Fi `network.wifi_light` (One Light) | 2×2 | Signal arcs in words, with band and link speed |
+| Network | Data today `network.today_light` (One Light) | 2×2 | Mobile or all data by hour |
+| Network | Data this month `network.month_light` (One Light) | 4×2 | Mobile data since a chosen day, against an optional limit; needs usage access |
+| Device | Storage `device.storage_light`, Memory `device.memory_light`, Uptime `device.uptime_light` (One Light) | 2×2 | Space, RAM and days since restart; storage shares need usage access |
+| Device | Switches `device.switches_light` (One Light) | 4×2 | Torch switches in place; Wi-Fi, Bluetooth and sound open the system control |
+| Usage | Screen time `usage.screen_light` (One Light) | 2×2 4×2 | Today against an optional goal, or by hour with the top apps; needs usage access |
+| Usage | Top apps `usage.apps_light`, Unlocks `usage.unlocks_light`, Screen time week `usage.week_light` (One Light) | 2×2 2×2 4×2 | Read from Android's usage log; needs usage access |
+| Usage | Notifications `usage.notifications_light` (One Light) | 2×2 | Arrivals counted while placed; needs notification access |
+| Music | Music `music.light` (One Light) | 2×2 4×2 | The playing session with play, pause and skip; position while paused or Live |
+| Habits | Habit `habits.habit_light`, Water `habits.water_light` (One Light) | 2×2 4×2, 2×2 | Ticked by tapping the widget |
+| Habits | Steps `habits.steps_light` (One Light) | 2×2 | Health Connect, Android 15 and up |
+| Photo | Photo `photo.light` (One Light) | 2×2 4×2 4×4 | The chosen photo with a caption |
 | Clock | Dot Matrix `clock.matrix` | 2×2 4×2 4×4 | Hour and minute TextClocks in Doto with a drawn dot colon (stacked on 2×2); LED pulse flipper; hourly day track |
 | Clock | Bold Stack `clock.stack` | 2×2 4×4 | Stacked TextClocks; hourly ruler |
 | Clock | Chronograph `clock.dial` | 2×2 4×4 | AnalogClock hands over bitmap dial; TextClock date window |

@@ -24,7 +24,7 @@ class DeviceFormatTest {
 
     @Test
     fun wifiBarsFollowStatusBarThresholds() {
-        fun bars(rssi: Int?) = NetworkState(Transport.WIFI, rssi, validated = true, metered = false, downKbps = 0, upKbps = 0).wifiBars
+        fun bars(rssi: Int?) = NetworkState(Transport.WIFI, rssi, wifiMbps = null, wifiMhz = null, validated = true, metered = false, downKbps = 0, upKbps = 0).wifiBars
         assertEquals(4, bars(-50))
         assertEquals(3, bars(-60))
         assertEquals(1, bars(-85))

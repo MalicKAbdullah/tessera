@@ -1,5 +1,6 @@
 package com.malickabdullah.tessera.designs.light
 
+import android.app.PendingIntent
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -15,6 +16,7 @@ import android.graphics.SweepGradient
 import com.malickabdullah.tessera.designs.DotText
 import com.malickabdullah.tessera.designs.TextFit
 import com.malickabdullah.tessera.engine.Scene
+import com.malickabdullah.tessera.engine.TapZone
 import com.malickabdullah.tessera.engine.TextMark
 import com.malickabdullah.tessera.engine.withAlpha
 import java.time.LocalTime
@@ -90,8 +92,14 @@ class LightKit(val s: Scene) {
 
     /** The largest size up to [size] at which [text] is at most [maxWidth] wide. */
     fun fit(text: String, size: Float, maxWidth: Float, role: TextRole = TextRole.HERO): Float {
-        val width = measure(text, paint(size, role = role))
-        return if (width <= maxWidth) size else size * maxWidth / width
+        var fitted = size
+        var width = measure(text, paint(fitted, role = role))
+        // Advances are not proportional to the size (hinting, tracking steps), so one scaling can still overshoot.
+        while (width > maxWidth && fitted > 1f) {
+            fitted *= min(maxWidth / width, 0.99f)
+            width = measure(text, paint(fitted, role = role))
+        }
+        return fitted
     }
 
     private fun put(text: String, x: Float, y: Float, p: Paint): Float {
@@ -134,10 +142,11 @@ class LightKit(val s: Scene) {
      * Sets [lead] from the left margin and [tail] against the right one on
      * baseline [y]. When they do not fit side by side, everything shrinks
      * together to four fifths; then a headline that is not itself [cut]
-     * shrinks to three fifths, the text at [cut] is shortened, and at last
+     * shrinks to three fifths, the text at [cut] is shortened (a note against
+     * the right margin is left out instead), and at last
      * the headline takes what room there is.
      */
-    private fun line(y: Float, lead: List<Run>, tail: Run?, cut: Run?) {
+    private fun line(y: Float, lead: List<Run>, tail: Run?, cut: Run?, brief: String? = null) {
         val runs = lead + listOfNotNull(tail)
         fun width(r: Run) = measure(r.text, paint(r.size, role = r.role))
         val room = right - MARGIN - GAP * (lead.size - 1) - if (tail == null) 0f else 2 * GAP
@@ -147,17 +156,22 @@ class LightKit(val s: Scene) {
             val factor = max(MAX_SHRINK, room / wanted)
             runs.forEach { it.size = max(min(it.size, floor), it.size * factor) }
         }
-        val hero = lead.first()
+        val hero = lead.firstOrNull { it.role == TextRole.HERO } ?: lead.first()
         fun yieldHero(least: Float) {
             val over = total() - room
             if (over > 0f) hero.size = max(least, hero.size * (width(hero) - over) / width(hero))
         }
         if (cut !== hero) yieldHero(hero.size * HERO_YIELD)
+        // A note that has a brief form is worth more than the headline's size.
+        if (cut != null && brief != null && total() > room) {
+            cut.text = brief
+            yieldHero(hero.size * HERO_YIELD)
+        }
         if (cut != null && total() > room) {
             val left = room - (total() - width(cut))
             val shortened = TextFit.ellipsize(cut.text, left) { measure(it, paint(cut.size, role = cut.role)) }
-            // An ellipsis alone says nothing.
-            cut.text = if (shortened == TextFit.ELLIPSIS) "" else shortened
+            // An ellipsis alone says nothing, and a cut note can misstate its number.
+            cut.text = if (shortened == TextFit.ELLIPSIS || (cut === tail && shortened != cut.text)) "" else shortened
         }
         yieldHero(0f)
         var x = MARGIN
@@ -171,11 +185,12 @@ class LightKit(val s: Scene) {
         line(labelBase, listOf(lead), state?.let { Run(it, type(SMALL), soft, TextRole.SMALL) }, cut = lead)
     }
 
-    /** The one number the widget is about, its [unit], and a [note] against the right margin. */
-    fun value(number: String, unit: String? = null, note: String? = null, size: Float = VALUE) {
+    /** The one number the widget is about, the word [before] it, its [unit], and a [note] against the right margin. [brief] replaces a note with no room. */
+    fun value(number: String, unit: String? = null, note: String? = null, size: Float = VALUE, before: String? = null, brief: String? = null) {
         val tail = note?.let { Run(it, type(SMALL), soft, TextRole.SMALL) }
-        val lead = listOfNotNull(Run(number, type(size), ink, TextRole.HERO), unit?.let { Run(it, type(SMALL), soft, TextRole.SMALL) })
-        line(baseline, lead, tail, cut = tail)
+        fun small(word: String) = Run(word, type(SMALL), soft, TextRole.SMALL)
+        val lead = listOfNotNull(before?.let(::small), Run(number, type(size), ink, TextRole.HERO), unit?.let(::small))
+        line(baseline, lead, tail, cut = tail, brief = brief)
     }
 
     /**
@@ -208,6 +223,11 @@ class LightKit(val s: Scene) {
 
     /** [t] on the user's clock. */
     fun time(t: LocalTime): String = t.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH:mm" else "h:mm a"))
+
+    /** Makes [rect], in units, do [action] when tapped. */
+    fun tap(rect: RectF, action: PendingIntent, label: String) {
+        s.taps += TapZone(RectF(rect.left * unit, rect.top * unit, rect.right * unit, rect.bottom * unit), action, label)
+    }
 
     // ---- Bands -----------------------------------------------------------
 
@@ -249,6 +269,9 @@ class LightKit(val s: Scene) {
         strokeJoin = Paint.Join.ROUND
     }
 
+    /** How far the user's glow carries, 1 as designed or for any weaker one. What the glow lights up reaches as far. */
+    val reach = max(1f, s.style.glow)
+
     /**
      * The light falling off around (x, y) over [r]; [a] is its strength, [sx]
      * and [sy] stretch it. Below the designed glow the user's setting dims it,
@@ -257,7 +280,6 @@ class LightKit(val s: Scene) {
      */
     fun glow(x: Float, y: Float, r: Float = 110f, a: Float = 1f, sx: Float = 1f, sy: Float = 1f) {
         if (r <= 0f || a <= 0f || s.style.glow <= 0f) return
-        val reach = max(1f, s.style.glow)
         val strength = a * min(1f, s.style.glow) * (1f - REACH_COST * (reach - 1f)) * if (palette.dark) 0.92f else 0.62f
         val fall = GLOW_FALL / reach
         val stops = FloatArray(GLOW_STOPS + 1) { it / GLOW_STOPS.toFloat() }

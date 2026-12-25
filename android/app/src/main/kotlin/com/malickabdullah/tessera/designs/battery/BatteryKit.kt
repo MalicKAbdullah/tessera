@@ -2,6 +2,7 @@ package com.malickabdullah.tessera.designs.battery
 
 import com.malickabdullah.tessera.data.BatteryHistory
 import com.malickabdullah.tessera.data.PlugType
+import java.time.ZonedDateTime
 import com.malickabdullah.tessera.designs.Kit
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
@@ -39,5 +40,18 @@ internal object BatteryKit {
         val rate = BatteryHistory.drainRate(s.data.batteryHistory)
         if (rate != null && rate < -0.2f) return "≈ ${Kit.duration((b.level / -rate * 3_600_000).toLong())} left"
         return "%.1f°C".format(b.temperatureC)
+    }
+
+    /** When the battery is full, by the system's estimate, or empty at the rate it has drained since it was unplugged; to ten minutes. */
+    fun end(s: SceneInputs): ZonedDateTime? {
+        val battery = s.data.battery
+        val minutes = when {
+            battery.full -> null
+            battery.charging -> battery.chargeTimeRemainingMs?.div(60_000)
+            battery.plug != PlugType.NONE -> null
+            else -> BatteryHistory.drainRate(s.data.batteryHistory)?.takeIf { it < 0f }?.let { (battery.level / -it * 60).toLong() }
+        } ?: return null
+        val at = s.now.plusMinutes(minutes)
+        return at.withMinute(at.minute / 10 * 10).withSecond(0).withNano(0)
     }
 }

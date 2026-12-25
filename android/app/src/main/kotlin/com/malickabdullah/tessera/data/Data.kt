@@ -2,6 +2,7 @@ package com.malickabdullah.tessera.data
 
 import android.content.Context
 import com.malickabdullah.tessera.engine.Access
+import java.time.ZonedDateTime
 import kotlin.properties.PropertyDelegateProvider
 
 /**
@@ -40,6 +41,7 @@ open class Data private constructor(
     open val battery: BatteryState by shared { BatterySource.read(context) }
     open val batteryHistory: List<BatterySample> by shared { BatteryHistory.read(context) }
     open val weather: WeatherState? by lazy { content.city?.let { WeatherSource.read(context, it) } }
+    open val air: AirState? by lazy { content.city?.let { AirSource.read(context, it) } }
     open val nextAlarm: NextAlarm? by shared { AlarmSource.read(context) }
     open val calendar: CalendarState by shared { CalendarSource.read(context) }
     open val skyPlace: SkyPlace? by lazy { content.city?.let { SkyPlace(it.name, it.latitude, it.longitude) } }
@@ -56,4 +58,20 @@ open class Data private constructor(
 
     /** The JPEG of the photo surface with id [id]. */
     open fun background(id: String): ByteArray = PhotoStore.background(context, id)
+
+    // Phone, phone use, music and habits.
+    open val screenUse: ScreenUse? by shared { ScreenUseSource.read(context, ZonedDateTime.now()) }
+    open val notifications: NotificationDay? by shared { NotificationLog.read(context, ZonedDateTime.now()) }
+    open val media: MediaState? by shared { MediaSource.read(context) }
+    open val steps: StepsDay? by shared { StepsSource.read(context, ZonedDateTime.now()) }
+    open val linkedBatteries: List<LinkedBattery> by shared { LinkedBatteries.read(context) }
+    open val switches: SwitchState by shared { SwitchSource.read(context) }
+    open val marks: Marks by shared { MarkStore.read(context) }
+    open val storageShares: StorageShares? by shared { StorageSharesSource.read(context) }
+
+    private val months: HashMap<Int, MonthData?> by shared { HashMap() }
+
+    /** Mobile data of the plan month that renews on [startDay]. */
+    open fun monthData(startDay: Int): MonthData? =
+        months.getOrPut(startDay) { MonthDataSource.read(context, startDay, ZonedDateTime.now()) }
 }

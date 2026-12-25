@@ -205,7 +205,8 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
         check(pendingAccess == null) { "A permission is already being requested" }
         pendingAccess = access to result
         activity.getSharedPreferences(PERMISSIONS, Context.MODE_PRIVATE).edit().putBoolean("asked.${access.id}", true).apply()
-        activity.requestPermissions(arrayOf(checkNotNull(access.permission)), ACCESS_REQUEST)
+        check(access.permissions.isNotEmpty()) { "${access.id} is granted in settings" }
+        activity.requestPermissions(access.permissions.toTypedArray(), ACCESS_REQUEST)
     }
 
     fun onAccessAnswered() {

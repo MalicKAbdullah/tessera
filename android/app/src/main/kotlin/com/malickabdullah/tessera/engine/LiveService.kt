@@ -106,6 +106,7 @@ class LiveService : Service() {
             SpeedSource.state = null
             // Behind any tick in flight, so the last thing drawn is the figure that needs no service.
             Engine.refresh(this, Signal.NETWORK)
+            Engine.refresh(this, Signal.MEDIA)
         }
         thread.quitSafely()
         super.onDestroy()
@@ -126,7 +127,10 @@ class LiveService : Service() {
             else -> pause()
         }
         // A widget that went back to its non-live figure may have been drawn over by the last tick.
-        if (before.any { old -> targets.none { it.id == old.id } }) Engine.refresh(this, Signal.NETWORK)
+        if (before.any { old -> targets.none { it.id == old.id } }) {
+            Engine.refresh(this, Signal.NETWORK)
+            Engine.refresh(this, Signal.MEDIA)
+        }
     }
 
     private fun homeCanShow() = getSystemService(PowerManager::class.java).isInteractive &&
@@ -148,7 +152,10 @@ class LiveService : Service() {
     }
 
     private fun show(state: SpeedState) {
-        if (state == SpeedSource.state) return
+        // A playing track moves on although the speed has not changed.
+        val moving = targets.any { Signal.MEDIA in Registry.design(it.binding.designId).signals } &&
+            Data(this).media?.track?.playing == true
+        if (state == SpeedSource.state && !moving) return
         SpeedSource.state = state
         push()
     }

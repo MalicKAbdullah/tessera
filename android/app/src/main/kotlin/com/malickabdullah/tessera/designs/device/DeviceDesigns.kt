@@ -4,6 +4,10 @@ import com.malickabdullah.tessera.engine.WidgetDesign
 
 /** Device designs in gallery order; the first of a collection that fits a slot is its default there. */
 val deviceDesigns: List<WidgetDesign> = listOf(
+    StorageLight,
+    MemoryLight,
+    UptimeLight,
+    QuickSwitches,
     DeviceSystem,
     DeviceStorage,
     DeviceMemory,

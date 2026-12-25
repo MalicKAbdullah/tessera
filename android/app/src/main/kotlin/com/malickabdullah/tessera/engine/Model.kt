@@ -35,7 +35,7 @@ enum class SizeClass(val id: String, val cols: Int, val rows: Int, val widthDp: 
 }
 
 /** Data changes that make a design redraw. */
-enum class Signal { BATTERY, WEATHER, CONTENT, ALARM, CALENDAR, NETWORK }
+enum class Signal { BATTERY, WEATHER, CONTENT, ALARM, CALENDAR, NETWORK, AIR, LINKS, NOTIFICATIONS, MEDIA, STEPS, MARKS }
 
 /** How closely a design's bitmap must follow the clock. */
 enum class Cadence {
