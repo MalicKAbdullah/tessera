@@ -88,6 +88,7 @@ class WidgetStyle {
     required this.opacity,
     required this.radius,
     required this.padding,
+    this.glow = normalGlow,
     this.toggles = const {},
   });
 
@@ -100,6 +101,8 @@ class WidgetStyle {
   static const double maxTracking = 0.2;
   static const double minPadding = 8;
   static const double maxPadding = 28;
+  static const double normalGlow = 1;
+  static const double maxGlow = 2;
 
   final String font;
   final int weight;
@@ -113,6 +116,10 @@ class WidgetStyle {
   final double opacity;
   final double radius;
   final double padding;
+
+  /// How far a One Light widget's light carries: 0 none, [normalGlow] as
+  /// designed.
+  final double glow;
 
   /// Per-design options keyed by the catalog's toggle keys (bool or String).
   final Map<String, Object> toggles;
@@ -128,6 +135,7 @@ class WidgetStyle {
     double? opacity,
     double? radius,
     double? padding,
+    double? glow,
     Map<String, Object>? toggles,
   }) => WidgetStyle(
     font: font ?? this.font,
@@ -140,6 +148,7 @@ class WidgetStyle {
     opacity: opacity ?? this.opacity,
     radius: radius ?? this.radius,
     padding: padding ?? this.padding,
+    glow: glow ?? this.glow,
     toggles: toggles ?? this.toggles,
   );
 
@@ -158,6 +167,7 @@ class WidgetStyle {
     'opacity': opacity,
     'radius': radius,
     'padding': padding,
+    'glow': glow,
     'toggles': toggles,
   };
 
@@ -182,6 +192,10 @@ class WidgetStyle {
         minPadding,
         maxPadding,
       ),
+      // A style stored without one was drawn as designed.
+      glow: json.containsKey('glow')
+          ? (json['glow'] as num).toDouble()
+          : normalGlow,
       toggles: (json['toggles'] as Map<String, dynamic>).cast<String, Object>(),
     );
   }
@@ -227,6 +241,7 @@ class WidgetStyle {
       other.opacity == opacity &&
       other.radius == radius &&
       other.padding == padding &&
+      other.glow == glow &&
       _mapEquals(other.toggles, toggles);
 
   @override
@@ -241,6 +256,7 @@ class WidgetStyle {
     opacity,
     radius,
     padding,
+    glow,
     Object.hashAllUnordered(toggles.entries.map((e) => '${e.key}=${e.value}')),
   );
 }

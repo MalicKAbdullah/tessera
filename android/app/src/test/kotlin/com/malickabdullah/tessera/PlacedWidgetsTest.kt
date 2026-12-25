@@ -21,6 +21,7 @@ import com.malickabdullah.tessera.engine.Instances
 import com.malickabdullah.tessera.engine.LightChoice
 import com.malickabdullah.tessera.engine.LiveService
 import com.malickabdullah.tessera.engine.Registry
+import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Slots
 import com.malickabdullah.tessera.engine.liveToggle
 import com.malickabdullah.tessera.security.Vault
@@ -92,6 +93,27 @@ class PlacedWidgetsTest {
         Engine.restore(context)
         installedAt(1_000, 2_000)
         assertEquals("clock.light", shows(place(ClockSmallWidget::class.java)).designId)
+    }
+
+    @Test
+    fun aNewGlowChangesOnlyWidgetsThatWoreTheLastOne() {
+        installedAt(first = 1_000, last = 1_000)
+        val follows = place(BatterySmallWidget::class.java)
+        val own = place(BatterySmallWidget::class.java)
+        val light = Registry.design("battery.light")
+        Instances.put(context, own, Binding(light.id, light.defaults.copy(glow = 0.4f)))
+
+        LightChoice.setGlow(context, 0f)
+
+        assertEquals(0f, shows(follows).style.glow)
+        assertEquals(0.4f, shows(own).style.glow)
+        assertEquals("a new widget starts with it", 0f, shows(place(ClockSmallWidget::class.java)).style.glow)
+    }
+
+    @Test
+    fun aStyleStoredBeforeTheGlowSettingKeepsTheDesignedGlow() {
+        val stored = Registry.design("battery.light").defaults.toJson().apply { remove("glow") }
+        assertEquals(Style.GLOW, Style.parse(stored).glow)
     }
 
     @Test

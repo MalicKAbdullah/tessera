@@ -4,13 +4,14 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tessera/src/features/widgets/data/tessera_store.dart';
-import 'package:tessera/src/features/widgets/models/widget_content.dart';
 import 'package:tessera/src/features/widgets/models/widget_style.dart';
 import 'package:tessera/src/features/widgets/services/migration.dart';
 
 import 'support/fake_app.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   const photoStyle = WidgetStyle(
     font: 'sans',
     weight: 400,
@@ -35,12 +36,6 @@ void main() {
     'v0.3.0 plaintext moves into the encrypted store and is removed',
     () async {
       SharedPreferences.setMockInitialValues({
-        'content': jsonEncode(
-          const WidgetContent(
-            note: 'Buy milk',
-            countdownTitle: 'Lisbon',
-          ).toJson(),
-        ),
         'draft.clock.minimal': jsonEncode(style.toJson()),
         'draft.photo.full': jsonEncode(photoStyle.toJson()),
         'updateAutoCheck': false,
@@ -54,8 +49,6 @@ void main() {
 
       // A fresh store sees only what reached the documents.
       final store = await TesseraStore.open(prefs, docs);
-      expect(store.content().note, 'Buy milk');
-      expect(store.content().countdownTitle, 'Lisbon');
       expect(store.draft('clock.minimal'), style);
       expect(
         store.draft('photo.full')!.background.photo,
@@ -72,10 +65,31 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final docs = MemoryDocuments();
     final store = await TesseraStore.open(prefs, docs);
-    await store.saveContent(const WidgetContent(note: 'Kept'));
+    await store.saveDraft('clock.minimal', style);
 
     await migratePlaintext(prefs, store);
 
-    expect((await TesseraStore.open(prefs, docs)).content().note, 'Kept');
+    final reopened = await TesseraStore.open(prefs, docs);
+    expect(reopened.draft('clock.minimal'), style);
   });
+
+  for (final sealed in [true, false]) {
+    test('content the app kept is handed to the engine once, '
+        '${sealed ? 'from its document' : 'from plain preferences'}', () async {
+      const content = {'note': 'Buy milk', 'city': null};
+      SharedPreferences.setMockInitialValues({
+        if (!sealed) 'content': jsonEncode(content),
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final docs = MemoryDocuments();
+      if (sealed) await docs.write('content', content);
+      final engine = FakeEngine();
+
+      await migrateContent(prefs, docs, engine);
+      await migrateContent(prefs, docs, engine);
+
+      expect(engine.settled, [content]);
+      expect(prefs.containsKey('content'), isFalse);
+    });
+  }
 }

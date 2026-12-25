@@ -11,9 +11,16 @@ import 'package:tessera/src/features/settings/settings_providers.dart';
 import 'package:tessera/src/features/widgets/data/tessera_store.dart';
 import 'package:tessera/src/features/widgets/data/vault.dart';
 import 'package:tessera/src/features/widgets/models/catalog.dart';
+import 'package:tessera/src/features/widgets/models/photo_album.dart';
+import 'package:tessera/src/features/widgets/models/widget_content.dart';
 import 'package:tessera/src/features/widgets/models/widget_style.dart';
 import 'package:tessera/src/features/widgets/providers/widget_providers.dart';
 import 'package:tessera/src/features/widgets/services/engine.dart';
+
+/// A widget the user has not filled in.
+const empty = WidgetContent(
+  album: PhotoAlbum(photos: [], caption: '', max: 12),
+);
 
 /// A 1×1 transparent PNG.
 final pixel = base64Decode(
@@ -51,6 +58,7 @@ const catalog = Catalog(
   fonts: [
     FontInfo('sans', 'Inter Tight', [100, 400, 700]),
     FontInfo('mono', 'JetBrains Mono', [400, 700]),
+    FontInfo('serif', 'Instrument Serif', [400]),
   ],
   collections: [
     CollectionInfo('light', 'One Light'),
@@ -61,6 +69,7 @@ const catalog = Catalog(
     LightInfo('Sky', Color(0xFF3AA0FF)),
   ],
   light: Color(0xFFFFA62B),
+  glow: 1,
   categories: [CategoryInfo('clock', 'Clock'), CategoryInfo('note', 'Note')],
   designs: [
     DesignInfo(
@@ -121,8 +130,44 @@ class FakeEngine extends Engine {
   final Map<String, Uint8List> specimens = {};
 
   @override
-  Future<Uint8List> render(String design, WidgetStyle style, SizeInfo size) =>
-      Future.value(previews[size.id] ?? pixel);
+  Future<Uint8List> render(
+    String design,
+    WidgetStyle style,
+    SizeInfo size, {
+    WidgetContent? content,
+    int? widgetId,
+  }) => Future.value(previews[size.id] ?? pixel);
+
+  /// Content per placed widget id; null is the next widget's.
+  final Map<int?, WidgetContent> contents = {};
+
+  @override
+  Future<WidgetContent> content(String design, {int? widgetId}) =>
+      Future.value(contents[widgetId] ?? empty);
+
+  @override
+  Future<void> setContent(
+    String design,
+    WidgetContent content, {
+    int? widgetId,
+  }) async => contents[widgetId] = content;
+
+  /// Content handed over from an earlier version.
+  final List<Map<String, dynamic>> settled = [];
+
+  @override
+  Future<void> settleContent(Map<String, dynamic> content) async =>
+      settled.add(content);
+
+  /// What the launcher's configure step placed.
+  WidgetContent? configured;
+
+  @override
+  Future<void> finishConfigure(
+    String design,
+    WidgetStyle style,
+    WidgetContent? content,
+  ) async => configured = content;
 
   @override
   Future<Uint8List> specimen(
@@ -162,6 +207,11 @@ class FakeEngine extends Engine {
   @override
   Future<void> setLight(Color color) async => light = color;
 
+  double? glow;
+
+  @override
+  Future<void> setGlow(double value) async => glow = value;
+
   /// What the photo picker returns; null is a cancelled pick.
   String? pickedBackground;
 
@@ -172,8 +222,12 @@ class FakeEngine extends Engine {
   Future<bool> canPin() => Future.value(true);
 
   @override
-  Future<bool> pin(String design, WidgetStyle style, SizeInfo size) =>
-      Future.value(pinAccepted);
+  Future<bool> pin(
+    String design,
+    WidgetStyle style,
+    SizeInfo size,
+    WidgetContent? content,
+  ) => Future.value(pinAccepted);
 }
 
 /// Documents kept in memory, as JSON round-trips like the encrypted vault.

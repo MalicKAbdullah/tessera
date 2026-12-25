@@ -100,7 +100,7 @@ The engine stores the key per instance and redraws only when it changes.
 | **Live ticker** (`LiveTicker`, ~1 min, `AlarmManager.RTC`) | Non-wakeup: never wakes the device, fires as soon as it wakes. Runs only while some placed widget has a live key. Exact, on the minute, while a placed design has `Cadence.MINUTE`. Replaces `ACTION_SCREEN_ON`, which manifest receivers cannot get. |
 | **Charging trigger** (WorkManager, `requiresCharging`) | Armed whenever a battery design renders unplugged; runs the moment power connects. `ACTION_POWER_CONNECTED`/`DISCONNECTED`/`BATTERY_LOW`/`OKAY` are not delivered to manifest receivers since Android 8. |
 | **Periodic refresh** (WorkManager, 15 min) | `Engine.tick`: redraws anything whose key moved. |
-| **Weather** (WorkManager, 60 min, network; scheduled only while a placed widget shows the forecast) | Fetches Open-Meteo into the cache, then redraws `Signal.WEATHER` designs. Also runs once when the city changes, when the app opens, and from the live ticker and 15-minute refresh whenever a weather widget is placed and the cache is stale (>30 min, another city, or an older `CACHE_VERSION`). A failed fetch (network, non-200, unparseable body) retries and keeps the last good forecast. |
+| **Weather** (WorkManager, 60 min, network; scheduled only while a placed widget shows the forecast) | Fetches Open-Meteo for every city a placed widget shows, one cached forecast per city, then redraws `Signal.WEATHER` designs. Also runs when a city is chosen, when the app opens, and from the live ticker and 15-minute refresh whenever a weather widget is placed and a city's cache is stale (>30 min or an older `CACHE_VERSION`). A failed fetch (network, non-200, unparseable body) retries, keeps the last good forecast and does not hold up the other cities. |
 | **Calendar changes** (WorkManager content-URI trigger on `CalendarContract.CONTENT_URI`) | Runs a few seconds after any event is added, edited or removed, even with the app closed; redraws `Signal.CALENDAR` designs and re-arms itself (triggers are one-shot). Armed only while READ_CALENDAR is granted. |
 | **Live service** (`LiveService`, 2 s, foreground service) | Runs only while a placed widget has the Live option on, and ticks only while the screen is on and unlocked; see [one-light.md](one-light.md). |
 | **App foreground** (`MainActivity.onResume`) | Redraws everything; a runtime battery receiver redraws on every level/plug change while the app is open. |
@@ -143,9 +143,9 @@ The editor's photo controls open the system photo picker (`ACTION_PICK_IMAGES`,
 or the document picker before it), so no storage permission is requested.
 `PhotoStore` (`data/Photos.kt`) decodes each pick once, rotates it upright
 from EXIF, downscales it so its short side is at most the screen's short side
-(`PhotoMath.storedSize`) and seals the JPEG into the vault (see Data at rest)
-with an album index. The album (up to 12 photos and a caption) is shared by every photo
-widget; changing it refreshes `Signal.CONTENT`. At render time a design
+(`PhotoMath.storedSize`) and seals the JPEG into the vault (see Data at rest).
+Each photo widget lists its own album of up to 12 photos and a caption in its
+content; a photo is deleted with the last widget that lists it. At render time a design
 decodes one photo at a time with an `inSampleSize` just large enough for its
 region and recycles it after drawing. A RemoteViews may carry at most 1.5
 screens of ARGB bitmap memory (`PhotoMath.remoteViewsBudget`);
@@ -156,6 +156,28 @@ The editor's Photo surface picks one image through the same pipeline into
 the vault, with an id that is a hash of its content. Styles (drafts and
 placed widgets) refer to it by that id and outlive any album change, so these
 images are never deleted.
+
+### Content per widget
+
+What the user gives a widget (a city, a note or checklist, a countdown, photos)
+belongs to that placed widget. `ContentStore` keeps one vault document per
+owner: `contents/<widget id>`, or `contents/draft.<kind>` for the next widget
+of a `ContentKind`, filled in before it is placed. `Data.of(content)` gives each
+widget its own view while the phone's readings are shared across a pass.
+
+- The editor's `contentProvider` is keyed by what is being edited. A placed
+  widget is saved shortly after each edit; content chosen in the launcher's
+  configure step travels with `finishConfigure`, and a pinned widget's with
+  the pin callback, which also empties the draft.
+- A new widget's main button names what is missing until there is something
+  to show (`ContentKind.isIn`).
+- Previews of a design that belongs to no widget use the newest widget's
+  content of that kind, then the draft, then a sample.
+- Versions up to 0.5.0 shared one set of content. `Instances.settleExisting`
+  runs once and gives every placed widget a copy of what it showed
+  (`data/SharedContent.kt`); content no widget showed becomes the draft.
+  `ContentStore.sweep`, once per process with the first window, removes the
+  shared documents, photos no widget lists and forecasts for unused cities.
 
 ### Data at rest
 
@@ -169,12 +191,12 @@ tag), so either side of the channel opens the other's files.
   `no_backup`. A missing key while sealed data exists throws `DataKeyLost`
   rather than starting an empty store.
 - **The engine's documents** (`security/Vault.kt`, `files/vault/engine`):
-  content, placed-widget bindings, the forecast for the user's city, battery
-  history, the photo album and its JPEGs, and photo surfaces. `Vault.key` is the single entry
+  each widget's content and binding, a forecast per city, battery
+  history, photos, and photo surfaces. `Vault.key` is the single entry
   point, so whichever runs first after an update (the app, a launcher update,
   the boot or package-replaced receiver, a worker) seals v0.3.0's plaintext
   first (`security/LegacyPlaintext.kt`).
-- **The app's documents** (`data/vault.dart`, `files/vault/app`): content,
+- **The app's documents** (`data/vault.dart`, `files/vault/app`):
   style drafts and settings, sealed with core_crypto under the key the
   `vault` channel call returns. `TesseraStore` keeps them in memory for
   synchronous reads; `migratePlaintext` moves v0.3.0's shared preferences in.
@@ -186,6 +208,10 @@ Backup and device-to-device transfer are off (`allowBackup="false"`,
 `data_extraction_rules.xml`), so nothing leaves the phone.
 
 ### Previews are the widget
+
+The launcher's widget picker shows generated previews from Android 15
+(`PickerPreviews`) and each provider's `previewImage` before it, drawn from the
+same designs by `PickerImagesTest` (see [one-light.md](one-light.md)).
 
 `EngineChannel.render` builds the exact `RemoteViews` the launcher receives,
 inflates it with `RemoteViews.apply`, attaches it off-screen (TextClock and

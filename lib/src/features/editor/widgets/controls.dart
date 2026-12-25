@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design/tokens.dart';
 import '../../../core/motion/motion.dart';
+import '../../widgets/models/catalog.dart';
+import '../../widgets/models/widget_style.dart';
 import '../../widgets/providers/widget_providers.dart';
 
 /// A titled group of controls, separated from the previous one by a hairline.
@@ -67,7 +69,9 @@ class LabeledSlider extends StatefulWidget {
     required this.max,
     required this.display,
     required this.onChanged,
+    this.onSettled,
     this.steps = 20,
+    this.snaps = false,
   });
 
   final String label;
@@ -76,7 +80,13 @@ class LabeledSlider extends StatefulWidget {
   final double max;
   final String display;
   final ValueChanged<double> onChanged;
+
+  /// Called with the value the finger leaves the slider on.
+  final ValueChanged<double>? onSettled;
   final int steps;
+
+  /// Whether the thumb rests only on [steps].
+  final bool snaps;
 
   @override
   State<LabeledSlider> createState() => _LabeledSliderState();
@@ -115,8 +125,12 @@ class _LabeledSliderState extends State<LabeledSlider> {
               value: widget.value,
               min: widget.min,
               max: widget.max,
+              divisions: widget.snaps ? widget.steps : null,
               onChangeStart: (_) => setState(() => _dragging = true),
-              onChangeEnd: (_) => setState(() => _dragging = false),
+              onChangeEnd: (v) {
+                setState(() => _dragging = false);
+                widget.onSettled?.call(v);
+              },
               onChanged: _changed,
             ),
           ),
@@ -140,6 +154,85 @@ class _LabeledSliderState extends State<LabeledSlider> {
       ),
     );
   }
+}
+
+/// Steps through the weights [font] ships, and through nothing between them.
+/// A family with a single weight has no slider, only its name for it.
+class WeightSlider extends StatelessWidget {
+  const WeightSlider({
+    super.key,
+    required this.font,
+    required this.weight,
+    required this.onChanged,
+  });
+
+  final FontInfo font;
+  final int weight;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final weights = font.weights;
+    final shown = snapWeight(weight, weights);
+    if (weights.length == 1) {
+      final theme = Theme.of(context);
+      return SizedBox(
+        height: 44,
+        child: Row(
+          children: [
+            SizedBox(
+              width: 76,
+              child: Text('Weight', style: theme.textTheme.bodyMedium),
+            ),
+            Expanded(
+              child: Text(
+                '${font.label} comes in one weight',
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return LabeledSlider(
+      label: 'Weight',
+      value: weights.indexOf(shown).toDouble(),
+      min: 0,
+      max: weights.length - 1,
+      steps: weights.length - 1,
+      snaps: true,
+      display: '$shown',
+      onChanged: (v) => onChanged(weights[v.round()]),
+    );
+  }
+}
+
+/// How far the light carries, from none to strong.
+class GlowSlider extends StatelessWidget {
+  const GlowSlider({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.onSettled,
+  });
+
+  final double value;
+  final ValueChanged<double> onChanged;
+  final ValueChanged<double>? onSettled;
+
+  @override
+  Widget build(BuildContext context) => LabeledSlider(
+    label: 'Glow',
+    value: value,
+    min: 0,
+    max: WidgetStyle.maxGlow,
+    steps: 20,
+    // Whole steps, so the designed look can be found again.
+    snaps: true,
+    display: value == 0 ? 'None' : '${(value * 100).round()}%',
+    onChanged: onChanged,
+    onSettled: onSettled,
+  );
 }
 
 /// Segmented control drawn like the suite's `AppSegmentedControl` (recessed

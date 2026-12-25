@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.CalendarContract
+import android.util.Log
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -16,8 +17,14 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.malickabdullah.tessera.data.CalendarSource
+import com.malickabdullah.tessera.data.City
+import com.malickabdullah.tessera.data.ContentKind
+import com.malickabdullah.tessera.data.ContentOwner
+import com.malickabdullah.tessera.data.ContentStore
 import com.malickabdullah.tessera.data.WeatherFetch
+import com.malickabdullah.tessera.data.WidgetContent
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -83,7 +90,7 @@ class SystemEventsReceiver : BroadcastReceiver() {
     }
 }
 
-/** Binds a widget placed through requestPinAppWidget to the design and style chosen in the app. */
+/** Binds a widget placed through requestPinAppWidget to the design, style and content chosen in the app. */
 class PinReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
@@ -96,7 +103,14 @@ class PinReceiver : BroadcastReceiver() {
                 Style.parse(JSONObject(checkNotNull(intent.getStringExtra(EXTRA_STYLE)))),
             ),
         )
-        Engine.render(context, id)
+        val slot = Slots.forWidget(AppWidgetManager.getInstance(context), id)
+        ContentKind.of(slot.category)?.let { kind ->
+            val content = WidgetContent.parse(JSONObject(checkNotNull(intent.getStringExtra(EXTRA_CONTENT))))
+            ContentStore.write(context, ContentOwner.widget(id), content)
+            // The next widget of the kind asks for its own.
+            ContentStore.remove(context, ContentOwner.draft(kind))
+        }
+        Engine.render(context, id, slot = slot)
         Engine.onPlacementChanged(context)
         Engine.onDataChanged?.invoke()
     }
@@ -104,6 +118,7 @@ class PinReceiver : BroadcastReceiver() {
     companion object {
         const val EXTRA_DESIGN = "tessera.design"
         const val EXTRA_STYLE = "tessera.style"
+        const val EXTRA_CONTENT = "tessera.content"
     }
 }
 
@@ -169,11 +184,11 @@ object Work {
     /**
      * The hourly job can be deferred for hours by Doze and app standby; the
      * live ticker (screen on) and the 15-minute refresh also request a fetch
-     * once the cache is older than [WeatherFetch.isStale] allows. KEEP means
+     * once a city's cache is older than [WeatherFetch.isStale] allows. KEEP means
      * a fetch already waiting for the network is not restarted.
      */
     fun fetchWeatherIfStale(context: Context) {
-        if (!Engine.showsWeather(context) || !WeatherFetch.isStale(context)) return
+        if (!Engine.showsWeather(context) || WeatherWorker.due(context).isEmpty()) return
         WorkManager.getInstance(context).enqueueUniqueWork(
             WEATHER_NOW,
             ExistingWorkPolicy.KEEP,
@@ -181,11 +196,15 @@ object Work {
         )
     }
 
-    fun fetchWeatherNow(context: Context) {
+    /** Fetches [city] whatever the age of its forecast, along with any other that is due. */
+    fun fetchWeatherNow(context: Context, city: City) {
         WorkManager.getInstance(context).enqueueUniqueWork(
             WEATHER_NOW,
             ExistingWorkPolicy.REPLACE,
-            OneTimeWorkRequestBuilder<WeatherWorker>().setConstraints(online).build(),
+            OneTimeWorkRequestBuilder<WeatherWorker>()
+                .setConstraints(online)
+                .setInputData(workDataOf(WeatherWorker.CITY to city.toJson().toString()))
+                .build(),
         )
     }
 
@@ -222,10 +241,27 @@ class CalendarWorker(context: Context, params: WorkerParameters) : Worker(contex
 }
 
 class WeatherWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
-    override fun doWork(): Result = try {
-        if (WeatherFetch.fetch(applicationContext)) Engine.refresh(applicationContext, Signal.WEATHER)
-        Result.success()
-    } catch (e: IOException) {
-        Result.retry()
+    override fun doWork(): Result {
+        val context = applicationContext
+        val asked = inputData.getString(CITY)?.let { City.parse(JSONObject(it)) }
+        val cities = (listOfNotNull(asked) + due(context)).distinctBy { it.key }
+        // One city failing must not keep the others from their forecast.
+        val failed = cities.filterNot { city ->
+            try {
+                WeatherFetch.fetch(context, city)
+                true
+            } catch (e: IOException) {
+                Log.i("TesseraWeather", "A forecast could not be fetched", e)
+                false
+            }
+        }
+        if (failed.size < cities.size) Engine.refresh(context, Signal.WEATHER)
+        return if (failed.isEmpty()) Result.success() else Result.retry()
+    }
+
+    companion object {
+        const val CITY = "city"
+
+        fun due(context: Context): List<City> = Engine.cities(context, Signal.WEATHER).filter { WeatherFetch.isStale(context, it) }
     }
 }

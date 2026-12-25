@@ -53,6 +53,7 @@ object Registry {
     fun catalog(context: Context): JSONObject = JSONObject()
         .put("fonts", Fonts.catalog())
         .put("light", LightChoice.get(context).toLong() and 0xFFFFFFFFL)
+        .put("glow", LightChoice.glow(context).toDouble())
         .put(
             "lights",
             JSONArray(LightColour.entries.map { JSONObject().put("label", it.label).put("color", it.argb.toLong() and 0xFFFFFFFFL) }),

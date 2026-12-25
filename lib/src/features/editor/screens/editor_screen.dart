@@ -11,6 +11,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/motion/motion.dart';
 import '../../gallery/screens/gallery_screen.dart';
 import '../../widgets/models/catalog.dart';
+import '../../widgets/models/widget_content.dart';
 import '../../widgets/models/widget_style.dart';
 import '../../widgets/providers/widget_providers.dart';
 import '../../widgets/widgets/native_preview.dart';
@@ -139,6 +140,9 @@ class _EditorState extends ConsumerState<_Editor>
     final catalog = ref.watch(catalogProvider);
     final design = catalog.design(widget.target.design);
     final style = ref.watch(styleProvider(widget.target));
+    final content = ContentKind.of(design.category) == null
+        ? null
+        : ref.watch(contentProvider(widget.target)).valueOrNull;
     final theme = Theme.of(context);
     final c = SuiteColors.of(context);
     final wide = MediaQuery.sizeOf(context).width >= 840;
@@ -162,6 +166,7 @@ class _EditorState extends ConsumerState<_Editor>
                   child: NativePreview(
                     design: design.id,
                     style: style,
+                    content: content,
                     size: _size,
                     width: width,
                   ),
@@ -219,7 +224,7 @@ class _EditorState extends ConsumerState<_Editor>
           ),
         ),
       if (design.access case final access?) AccessControls(access: access),
-      ...contentControls(design.category),
+      if (content != null) ...contentControls(design.category, widget.target),
       if (design.toggles.isNotEmpty)
         _ToggleControls(target: widget.target, toggles: design.toggles),
       _TypeControls(target: widget.target),
@@ -474,16 +479,10 @@ class _TypeControls extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: Gap.m),
-          LabeledSlider(
-            label: 'Weight',
-            value: style.weight.toDouble(),
-            min: 100,
-            max: 900,
-            steps: 8,
-            display: '${style.weight}',
-            onChanged: (v) => notifier.update(
-              (s) => s.copyWith(weight: snapWeight(v.round(), family.weights)),
-            ),
+          WeightSlider(
+            font: family,
+            weight: style.weight,
+            onChanged: (w) => notifier.update((s) => s.copyWith(weight: w)),
           ),
           LabeledSlider(
             label: 'Size',
@@ -503,6 +502,11 @@ class _TypeControls extends ConsumerWidget {
             display: style.tracking.toStringAsFixed(2),
             onChanged: (v) => notifier.update((s) => s.copyWith(tracking: v)),
           ),
+          if (catalog.design(target.design).isLight)
+            GlowSlider(
+              value: style.glow,
+              onChanged: (v) => notifier.update((s) => s.copyWith(glow: v)),
+            ),
         ],
       ),
     );

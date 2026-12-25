@@ -109,4 +109,31 @@ void main() {
     await container.read(lightProvider.notifier).choose(catalog.light);
     expect(container.read(styleProvider(design)).accent, own);
   });
+
+  testWidgets('the collection glow changes drafts that wore the last one, '
+      'when the finger lifts', (tester) async {
+    final engine = FakeEngine();
+    final container = await fakeContainer(engine, prefs: {'introSeen': true});
+    const design = DraftTarget('clock.light');
+    container.listen(styleProvider(design), (_, _) {});
+    await tester.pumpWidget(themed(container, const GalleryScreen()));
+    await tester.pumpAndSettle();
+
+    final slider = find.byType(Slider);
+    final drag = await tester.startGesture(tester.getCenter(slider));
+    await drag.moveBy(const Offset(-600, 0));
+    await tester.pump();
+    expect(engine.glow, isNull);
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(engine.glow, 0);
+    expect(find.text('None'), findsOneWidget);
+    expect(container.read(styleProvider(design)).glow, 0);
+
+    container
+        .read(styleProvider(design).notifier)
+        .update((s) => s.copyWith(glow: 0.5));
+    await container.read(glowProvider.notifier).choose(2);
+    expect(container.read(styleProvider(design)).glow, 0.5);
+  });
 }

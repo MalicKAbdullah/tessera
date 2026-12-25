@@ -10,6 +10,7 @@ class Catalog {
     required this.collections,
     required this.lights,
     required this.light,
+    required this.glow,
     required this.categories,
     required this.designs,
   });
@@ -24,6 +25,9 @@ class Catalog {
 
   /// The collection's colour when the catalog was read (see lightProvider).
   final Color light;
+
+  /// The collection's glow when the catalog was read (see glowProvider).
+  final double glow;
   final List<CategoryInfo> categories;
   final List<DesignInfo> designs;
 
@@ -52,6 +56,7 @@ class Catalog {
         ),
     ],
     light: Color(json['light'] as int),
+    glow: (json['glow'] as num).toDouble(),
     categories: [
       for (final c in json['categories'] as List<dynamic>)
         CategoryInfo(

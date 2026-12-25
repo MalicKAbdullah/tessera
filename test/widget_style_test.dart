@@ -6,6 +6,8 @@ import 'package:tessera/src/features/widgets/models/catalog.dart';
 import 'package:tessera/src/features/widgets/models/widget_content.dart';
 import 'package:tessera/src/features/widgets/models/widget_style.dart';
 
+import 'support/fake_app.dart' show empty;
+
 const _style = WidgetStyle(
   font: 'dot',
   weight: 700,
@@ -128,6 +130,7 @@ void main() {
         {'label': 'Amber', 'color': 0xFFFFA62B},
       ],
       'light': 0xFFFFA62B,
+      'glow': 1.0,
       'categories': [
         {'id': 'clock', 'label': 'Clock'},
       ],
@@ -183,9 +186,18 @@ void main() {
     ]);
   });
 
+  test('glow round-trips, and a style without one has the designed glow', () {
+    final json = _style.copyWith(glow: 0).toJson();
+    expect(WidgetStyle.fromJson(json).glow, 0);
+    expect(
+      WidgetStyle.fromJson(json..remove('glow')).glow,
+      WidgetStyle.normalGlow,
+    );
+  });
+
   group('WidgetContent', () {
     test('round-trips with city and date', () {
-      final content = WidgetContent(
+      final content = empty.copyWith(
         note: 'Hi',
         noteAuthor: '',
         countdownTitle: 'Trip',

@@ -9,8 +9,27 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/design/tokens.dart';
 import '../../widgets/models/catalog.dart';
+import '../../widgets/models/widget_content.dart';
 import '../../widgets/providers/widget_providers.dart';
 import 'controls.dart';
+
+ContentKind? _kind(WidgetRef ref, EditTarget target) =>
+    ContentKind.of(ref.read(catalogProvider).design(target.design).category);
+
+/// What the user gave the widget; null for one that shows nothing of theirs.
+WidgetContent? _content(WidgetRef ref, EditTarget target) =>
+    _kind(ref, target) == null
+    ? null
+    : ref.read(contentProvider(target)).requireValue;
+
+/// What a new widget still needs from the user before it has anything to
+/// show; null when nothing is missing.
+String? _missing(WidgetRef ref, EditTarget target) {
+  final kind = _kind(ref, target);
+  if (kind == null) return null;
+  final content = ref.watch(contentProvider(target)).valueOrNull;
+  return content != null && kind.isIn(content) ? null : kind.missing;
+}
 
 /// The editor's bottom action: add to the home screen (draft), place
 /// (configuring), or a live "applied" note (placed widget).
@@ -21,10 +40,16 @@ class PrimaryAction extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => switch (target) {
+    PlacedTarget(configuring: true) when _missing(ref, target) != null =>
+      PrimaryButton(onTap: null, child: Text(_missing(ref, target)!)),
     PlacedTarget(configuring: true) => PrimaryButton(
       onTap: () => ref
           .read(engineProvider)
-          .finishConfigure(target.design, ref.read(styleProvider(target))),
+          .finishConfigure(
+            target.design,
+            ref.read(styleProvider(target)),
+            _content(ref, target),
+          ),
       child: const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -149,6 +174,7 @@ class PinActionState extends ConsumerState<PinAction> {
           widget.target.design,
           ref.read(styleProvider(widget.target)),
           widget.size,
+          _content(ref, widget.target),
         );
     if (!mounted) return;
     setState(() => state = accepted ? PinState.confirming : PinState.declined);
@@ -191,7 +217,9 @@ class PinActionState extends ConsumerState<PinAction> {
   Widget _pinBody(BuildContext context) {
     final c = SuiteColors.of(context);
     final theme = Theme.of(context);
+    final missing = _missing(ref, widget.target);
     final label = switch (state) {
+      PinState.idle when missing != null => Text(missing),
       PinState.idle => Text('Add ${widget.size.label} to home screen'),
       PinState.asking => SizedBox(
         width: 18,
@@ -251,6 +279,7 @@ class PinActionState extends ConsumerState<PinAction> {
               ),
             PrimaryButton(
               onTap: switch (state) {
+                _ when missing != null && state == PinState.idle => null,
                 PinState.idle ||
                 PinState.confirming ||
                 PinState.declined => _pin,

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:core_theme/core_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,38 +9,29 @@ import '../../widgets/models/photo_album.dart';
 import '../../widgets/providers/widget_providers.dart';
 import 'controls.dart';
 
-/// The photo album every photo widget draws from: add, remove, caption.
+/// The photos of the widget being edited: add, remove, caption.
 class PhotoControls extends ConsumerStatefulWidget {
-  const PhotoControls({super.key});
+  const PhotoControls({super.key, required this.target});
+  final EditTarget target;
 
   @override
   ConsumerState<PhotoControls> createState() => _PhotoControlsState();
 }
 
 class _PhotoControlsState extends ConsumerState<PhotoControls> {
-  PhotoAlbum? _album;
   bool _busy = false;
-  Timer? _captionDebounce;
 
-  @override
-  void initState() {
-    super.initState();
-    ref.read(engineProvider).photos().then((a) {
-      if (mounted) setState(() => _album = a);
-    });
-  }
+  void _edit(PhotoAlbum Function(PhotoAlbum) change) => ref
+      .read(contentProvider(widget.target).notifier)
+      .edit((c) => c.copyWith(album: change(c.album)));
 
-  @override
-  void dispose() {
-    _captionDebounce?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _run(Future<PhotoAlbum> Function() action) async {
+  Future<void> _add(int free) async {
     setState(() => _busy = true);
     try {
-      final album = await action();
-      if (mounted) setState(() => _album = album);
+      final picked = await ref.read(engineProvider).pickPhotos(free);
+      if (mounted && picked.isNotEmpty) {
+        _edit((a) => a.copyWith(photos: [...picked, ...a.photos]));
+      }
     } on PlatformException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -54,70 +43,64 @@ class _PhotoControlsState extends ConsumerState<PhotoControls> {
     }
   }
 
-  void _caption(String value) {
-    _captionDebounce?.cancel();
-    _captionDebounce = Timer(
-      const Duration(milliseconds: 400),
-      () => ref.read(engineProvider).setPhotoCaption(value),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final album = _album;
+    final album = ref.watch(contentProvider(widget.target)).requireValue.album;
     final theme = Theme.of(context);
-    final engine = ref.read(engineProvider);
     return Section(
       title: 'Photos',
-      child: album == null
-          ? const SizedBox(height: 72)
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 72,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
               children: [
-                SizedBox(
-                  height: 72,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    children: [
-                      if (!album.isFull)
-                        _AddTile(
-                          busy: _busy,
-                          onTap: () => _run(engine.pickPhotos),
-                        ),
-                      for (final p in album.photos)
-                        _Thumb(
-                          photo: p,
-                          onRemove: _busy
-                              ? null
-                              : () => _run(() => engine.removePhoto(p.id)),
-                        ),
-                    ],
+                if (!album.isFull)
+                  _AddTile(
+                    busy: _busy,
+                    onTap: () => _add(album.max - album.photos.length),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  album.photos.isEmpty
-                      ? 'Choose up to ${album.max} photos. Tessera keeps a '
-                            'small private copy of each; nothing else on your '
-                            'phone is read.'
-                      : '${album.photos.length} of ${album.max}, shared by '
-                            'every photo widget',
-                  style: theme.textTheme.bodySmall,
-                ),
-                const SizedBox(height: Gap.m),
-                TextFormField(
-                  initialValue: album.caption,
-                  maxLength: 40,
-                  decoration: const InputDecoration(
-                    labelText: 'Caption (optional)',
-                    helperText:
-                        'Shown when a design’s caption is set to Caption',
+                for (final p in album.photos)
+                  _Thumb(
+                    photo: p,
+                    onRemove: _busy
+                        ? null
+                        : () => _edit(
+                            (a) => a.copyWith(
+                              photos: [
+                                for (final o in a.photos)
+                                  if (o.id != p.id) o,
+                              ],
+                            ),
+                          ),
                   ),
-                  onChanged: _caption,
-                ),
               ],
             ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            album.photos.isEmpty
+                ? 'Choose up to ${album.max} photos. Tessera keeps a '
+                      'small private copy of each; nothing else on your '
+                      'phone is read.'
+                : '${album.photos.length} of ${album.max}',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: Gap.m),
+          TextFormField(
+            initialValue: album.caption,
+            maxLength: 40,
+            decoration: const InputDecoration(
+              labelText: 'Caption (optional)',
+              helperText: 'Shown when a design’s caption is set to Caption',
+            ),
+            onChanged: (v) => _edit((a) => a.copyWith(caption: v.trim())),
+          ),
+        ],
+      ),
     );
   }
 }

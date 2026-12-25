@@ -16,21 +16,29 @@ import 'photo_controls.dart';
 /// The editor places them above the style controls, each as its own
 /// [Section]. A category with content adds one arm here and its widgets in
 /// this file.
-List<Widget> contentControls(String category) => switch (category) {
-  'weather' || 'sky' => const [WeatherControls()],
-  'countdown' => const [CountdownControls(), EventsControls()],
-  'note' => const [NoteControls(), ChecklistControls()],
-  'photo' => const [PhotoControls()],
-  _ => const [],
-};
+List<Widget> contentControls(String category, EditTarget target) =>
+    switch (category) {
+      'weather' || 'sky' => [WeatherControls(target: target)],
+      'countdown' => [
+        CountdownControls(target: target),
+        EventsControls(target: target),
+      ],
+      'note' => [
+        NoteControls(target: target),
+        ChecklistControls(target: target),
+      ],
+      'photo' => [PhotoControls(target: target)],
+      _ => const [],
+    };
 
 class NoteControls extends ConsumerWidget {
-  const NoteControls({super.key});
+  const NoteControls({super.key, required this.target});
+  final EditTarget target;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final content = ref.read(contentProvider);
-    final notifier = ref.read(contentProvider.notifier);
+    final content = ref.read(contentProvider(target)).requireValue;
+    final notifier = ref.read(contentProvider(target).notifier);
     return Section(
       title: 'Note',
       child: Column(
@@ -41,7 +49,7 @@ class NoteControls extends ConsumerWidget {
             maxLines: 3,
             maxLength: 120,
             decoration: const InputDecoration(labelText: 'Text'),
-            onChanged: (v) => notifier.update((c) => c.copyWith(note: v)),
+            onChanged: (v) => notifier.edit((c) => c.copyWith(note: v)),
           ),
           const SizedBox(height: Gap.s),
           TextFormField(
@@ -49,7 +57,7 @@ class NoteControls extends ConsumerWidget {
             decoration: const InputDecoration(
               labelText: 'Attribution (optional)',
             ),
-            onChanged: (v) => notifier.update((c) => c.copyWith(noteAuthor: v)),
+            onChanged: (v) => notifier.edit((c) => c.copyWith(noteAuthor: v)),
           ),
         ],
       ),
@@ -58,16 +66,17 @@ class NoteControls extends ConsumerWidget {
 }
 
 class CountdownControls extends ConsumerWidget {
-  const CountdownControls({super.key});
+  const CountdownControls({super.key, required this.target});
+  final EditTarget target;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final content = ref.watch(contentProvider);
-    final notifier = ref.read(contentProvider.notifier);
+    final content = ref.watch(contentProvider(target)).requireValue;
+    final notifier = ref.read(contentProvider(target).notifier);
     final theme = Theme.of(context);
     final c = SuiteColors.of(context);
     final now = DateTime.now();
-    final target = content.effectiveCountdownDate(now);
+    final date = content.countdownDate;
     return Section(
       title: 'Countdown',
       child: Column(
@@ -77,19 +86,19 @@ class CountdownControls extends ConsumerWidget {
             maxLength: 32,
             decoration: const InputDecoration(labelText: 'Title'),
             onChanged: (v) =>
-                notifier.update((c) => c.copyWith(countdownTitle: v)),
+                notifier.edit((c) => c.copyWith(countdownTitle: v)),
           ),
           const SizedBox(height: Gap.s),
           Pressable(
             onTap: () async {
               final picked = await showDatePicker(
                 context: context,
-                initialDate: target,
+                initialDate: date ?? now,
                 firstDate: DateTime(now.year - 5),
                 lastDate: DateTime(now.year + 50),
               );
               if (picked != null) {
-                notifier.update((c) => c.withCountdownDate(picked, now));
+                notifier.edit((c) => c.withCountdownDate(picked, now));
               }
             },
             child: Container(
@@ -108,8 +117,10 @@ class CountdownControls extends ConsumerWidget {
                   AnimatedSwitcher(
                     duration: Motion.of(context, Motion.base),
                     child: Text(
-                      DateFormat('d MMM y').format(target),
-                      key: ValueKey(target),
+                      date == null
+                          ? 'Choose'
+                          : DateFormat('d MMM y').format(date),
+                      key: ValueKey(date),
                       style: theme.textTheme.labelMedium!.copyWith(
                         color: c.textPrimary,
                       ),
@@ -126,7 +137,8 @@ class CountdownControls extends ConsumerWidget {
 }
 
 class WeatherControls extends ConsumerStatefulWidget {
-  const WeatherControls({super.key});
+  const WeatherControls({super.key, required this.target});
+  final EditTarget target;
 
   @override
   ConsumerState<WeatherControls> createState() => _WeatherControlsState();
@@ -169,7 +181,7 @@ class _WeatherControlsState extends ConsumerState<WeatherControls> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = SuiteColors.of(context);
-    final city = ref.watch(contentProvider).city;
+    final city = ref.watch(contentProvider(widget.target)).requireValue.city;
     return Section(
       title: 'Location',
       child: Column(
@@ -183,7 +195,8 @@ class _WeatherControlsState extends ConsumerState<WeatherControls> {
                   ? null
                   : Pressable(
                       semanticLabel: 'Refresh weather',
-                      onTap: () => ref.read(engineProvider).refreshWeather(),
+                      onTap: () =>
+                          ref.read(engineProvider).refreshWeather(city),
                       child: Icon(
                         Icons.refresh,
                         size: 20,
@@ -214,8 +227,9 @@ class _WeatherControlsState extends ConsumerState<WeatherControls> {
                       FocusScope.of(context).unfocus();
                       setState(() => _results = const []);
                       ref
-                          .read(contentProvider.notifier)
-                          .update((content) => content.copyWith(city: city));
+                          .read(contentProvider(widget.target).notifier)
+                          .edit((content) => content.copyWith(city: city));
+                      ref.read(engineProvider).refreshWeather(city);
                     },
                     child: Container(
                       width: double.infinity,
@@ -288,7 +302,8 @@ class _ListRow extends StatelessWidget {
 
 /// Extra events for the "Up Next" countdown list.
 class EventsControls extends ConsumerStatefulWidget {
-  const EventsControls({super.key});
+  const EventsControls({super.key, required this.target});
+  final EditTarget target;
 
   @override
   ConsumerState<EventsControls> createState() => _EventsControlsState();
@@ -320,8 +335,8 @@ class _EventsControlsState extends ConsumerState<EventsControls> {
     final date = _date;
     if (title.isEmpty || date == null) return;
     ref
-        .read(contentProvider.notifier)
-        .update(
+        .read(contentProvider(widget.target).notifier)
+        .edit(
           (c) => c.copyWith(
             events: [
               ...c.events,
@@ -334,13 +349,16 @@ class _EventsControlsState extends ConsumerState<EventsControls> {
   }
 
   void _remove(int index) => ref
-      .read(contentProvider.notifier)
-      .update((c) => c.copyWith(events: [...c.events]..removeAt(index)));
+      .read(contentProvider(widget.target).notifier)
+      .edit((c) => c.copyWith(events: [...c.events]..removeAt(index)));
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final events = ref.watch(contentProvider).events;
+    final events = ref
+        .watch(contentProvider(widget.target))
+        .requireValue
+        .events;
     final format = DateFormat('d MMM y');
     return Section(
       title: 'More events (Up Next list)',
@@ -399,7 +417,8 @@ class _EventsControlsState extends ConsumerState<EventsControls> {
 
 /// Items for the checklist note; the checked state is toggled here.
 class ChecklistControls extends ConsumerStatefulWidget {
-  const ChecklistControls({super.key});
+  const ChecklistControls({super.key, required this.target});
+  final EditTarget target;
 
   @override
   ConsumerState<ChecklistControls> createState() => _ChecklistControlsState();
@@ -418,8 +437,8 @@ class _ChecklistControlsState extends ConsumerState<ChecklistControls> {
     final text = _text.text.trim();
     if (text.isEmpty) return;
     ref
-        .read(contentProvider.notifier)
-        .update(
+        .read(contentProvider(widget.target).notifier)
+        .edit(
           (c) => c.copyWith(
             checklist: [
               ...c.checklist,
@@ -431,8 +450,8 @@ class _ChecklistControlsState extends ConsumerState<ChecklistControls> {
   }
 
   void _toggle(int index) => ref
-      .read(contentProvider.notifier)
-      .update(
+      .read(contentProvider(widget.target).notifier)
+      .edit(
         (c) => c.copyWith(
           checklist: [
             for (final (i, item) in c.checklist.indexed)
@@ -442,14 +461,17 @@ class _ChecklistControlsState extends ConsumerState<ChecklistControls> {
       );
 
   void _remove(int index) => ref
-      .read(contentProvider.notifier)
-      .update((c) => c.copyWith(checklist: [...c.checklist]..removeAt(index)));
+      .read(contentProvider(widget.target).notifier)
+      .edit((c) => c.copyWith(checklist: [...c.checklist]..removeAt(index)));
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = SuiteColors.of(context);
-    final items = ref.watch(contentProvider).checklist;
+    final items = ref
+        .watch(contentProvider(widget.target))
+        .requireValue
+        .checklist;
     return Section(
       title: 'Checklist items',
       child: Column(

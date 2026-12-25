@@ -62,21 +62,22 @@ data class WeatherState(
 }
 
 /** Reads the forecast cached by [WeatherFetch]; null until the first fetch for a city succeeds. */
-object WeatherSource : DataSource<WeatherState?> {
-    /** The forecast is for the user's city, so it is kept in the [Vault] like the city itself. */
-    const val DOC = "weather"
+object WeatherSource {
+    /** One document per city. They tell where the user is interested in, so they are kept in the [Vault] like the city itself. */
+    internal const val DIR = "forecasts"
+
+    internal fun doc(city: City) = "$DIR/${city.key}"
 
     /** Bumped whenever the requested fields change; a cache of another version is refetched, never parsed. */
     internal const val CACHE_VERSION = 2
 
-    override fun read(context: Context): WeatherState? {
-        val cache = cache(context) ?: return null
-        val city = ContentSource.read(context).city ?: return null
-        if (cache.getString("city") != city.key || cache.getInt("version") != CACHE_VERSION) return null
+    fun read(context: Context, city: City): WeatherState? {
+        val cache = cache(context, city) ?: return null
+        if (cache.getInt("version") != CACHE_VERSION) return null
         return parse(city.name, Instant.ofEpochMilli(cache.getLong("fetchedAt")), cache.getJSONObject("forecast"))
     }
 
-    internal fun cache(context: Context): JSONObject? = Vault.readText(context, DOC)?.let(::JSONObject)
+    internal fun cache(context: Context, city: City): JSONObject? = Vault.readText(context, doc(city))?.let(::JSONObject)
 
     internal fun parse(city: String, fetchedAt: Instant, json: JSONObject): WeatherState {
         val current = json.getJSONObject("current")
@@ -122,25 +123,22 @@ object WeatherSource : DataSource<WeatherState?> {
     }
 }
 
-/** Open-Meteo: free and keyless; the city is typed by the user, so no location permission. */
+/** Open-Meteo: free and keyless; cities are typed by the user, so no location permission. */
 object WeatherFetch {
     private const val STALE_AFTER_MS = 30 * 60 * 1000L
 
-    fun isStale(context: Context): Boolean {
-        val city = ContentSource.read(context).city ?: return false
-        val cache = WeatherSource.cache(context) ?: return true
-        return cache.getString("city") != city.key ||
-            cache.getInt("version") != WeatherSource.CACHE_VERSION ||
+    fun isStale(context: Context, city: City): Boolean {
+        val cache = WeatherSource.cache(context, city) ?: return true
+        return cache.getInt("version") != WeatherSource.CACHE_VERSION ||
             System.currentTimeMillis() - cache.getLong("fetchedAt") > STALE_AFTER_MS
     }
 
     /**
-     * Blocking; call from a worker. Returns false when no city is set. A
+     * Blocking; call from a worker. A
      * non-200 answer or a body that does not parse throws [IOException], so the
      * worker retries and the previous good forecast stays cached.
      */
-    fun fetch(context: Context): Boolean {
-        val city = ContentSource.read(context).city ?: return false
+    fun fetch(context: Context, city: City) {
         val url = URL(
             "https://api.open-meteo.com/v1/forecast?latitude=${city.latitude}&longitude=${city.longitude}" +
                 "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m," +
@@ -165,11 +163,10 @@ object WeatherFetch {
                 .put("city", city.key)
                 .put("version", WeatherSource.CACHE_VERSION)
                 .put("fetchedAt", System.currentTimeMillis())
-            Vault.writeText(context, WeatherSource.DOC, cache.toString())
+            Vault.writeText(context, WeatherSource.doc(city), cache.toString())
         } finally {
             connection.disconnect()
         }
-        return true
     }
 }
 

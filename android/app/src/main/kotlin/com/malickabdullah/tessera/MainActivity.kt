@@ -11,7 +11,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.ext.SdkExtensions
 import android.provider.MediaStore
-import com.malickabdullah.tessera.data.WeatherFetch
+import com.malickabdullah.tessera.data.ContentOwner
+import com.malickabdullah.tessera.data.ContentStore
+import com.malickabdullah.tessera.data.WidgetContent
 import com.malickabdullah.tessera.engine.Binding
 import com.malickabdullah.tessera.engine.Engine
 import com.malickabdullah.tessera.engine.Instances
@@ -62,7 +64,7 @@ open class MainActivity : FlutterActivity() {
         Work.ensureScheduled(this)
         PickerPreviews.sync(this)
         LiveService.onAppOpened()
-        if (WeatherFetch.isStale(this)) Work.fetchWeatherNow(this)
+        Work.fetchWeatherIfStale(this)
         Engine.renderAll(this)
         registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     }
@@ -148,8 +150,10 @@ class ConfigureActivity : MainActivity() {
 
     override fun launchTarget(): Map<String, Any> = mapOf("mode" to "configure", "id" to widgetId)
 
-    fun complete(designId: String, style: Style) {
+    /** [content] is null for a design that shows nothing of the user's own. */
+    fun complete(designId: String, style: Style, content: WidgetContent?) {
         Instances.put(this, widgetId, Binding(designId, style))
+        if (content != null) ContentStore.write(this, ContentOwner.widget(widgetId), content)
         Engine.render(this, widgetId)
         Engine.onPlacementChanged(this)
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))

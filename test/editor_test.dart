@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:tessera/src/core/theme.dart';
 import 'package:tessera/src/features/editor/screens/editor_screen.dart';
 import 'package:tessera/src/features/editor/widgets/content_controls.dart';
+import 'package:tessera/src/features/editor/widgets/controls.dart';
 import 'package:tessera/src/features/editor/widgets/photo_controls.dart';
 import 'package:tessera/src/features/widgets/models/catalog.dart';
 import 'package:tessera/src/features/widgets/models/widget_style.dart';
@@ -247,19 +248,48 @@ void main() {
     expect(find.text(access.off), findsNothing);
   });
 
+  testWidgets('the weight slider rests only on weights the font has', (
+    tester,
+  ) async {
+    final chosen = <int>[];
+    final container = await fakeContainer(FakeEngine());
+    Future<void> show(String font) => tester.pumpWidget(
+      themed(
+        container,
+        Scaffold(
+          body: WeightSlider(
+            font: catalog.font(font),
+            weight: 400,
+            onChanged: chosen.add,
+          ),
+        ),
+      ),
+    );
+    await show('sans');
+    await tester.drag(find.byType(Slider), const Offset(600, 0));
+    await tester.drag(find.byType(Slider), const Offset(-600, 0));
+    expect(chosen, isNotEmpty);
+    expect(chosen.toSet().difference({100, 400, 700}), isEmpty);
+
+    await show('serif');
+    expect(find.byType(Slider), findsNothing);
+    expect(find.text('Instrument Serif comes in one weight'), findsOneWidget);
+  });
+
   test('content controls plug in per category', () {
-    expect(contentControls('note'), [
+    const target = DraftTarget('note.classic');
+    expect(contentControls('note', target), [
       isA<NoteControls>(),
       isA<ChecklistControls>(),
     ]);
-    expect(contentControls('weather').single, isA<WeatherControls>());
-    expect(contentControls('countdown'), [
+    expect(contentControls('weather', target).single, isA<WeatherControls>());
+    expect(contentControls('countdown', target), [
       isA<CountdownControls>(),
       isA<EventsControls>(),
     ]);
-    expect(contentControls('photo').single, isA<PhotoControls>());
-    expect(contentControls('calendar'), isEmpty);
-    expect(contentControls('sky').single, isA<WeatherControls>());
-    expect(contentControls('clock'), isEmpty);
+    expect(contentControls('photo', target).single, isA<PhotoControls>());
+    expect(contentControls('calendar', target), isEmpty);
+    expect(contentControls('sky', target).single, isA<WeatherControls>());
+    expect(contentControls('clock', target), isEmpty);
   });
 }

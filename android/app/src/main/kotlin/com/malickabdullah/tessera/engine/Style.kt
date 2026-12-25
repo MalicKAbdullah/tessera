@@ -42,6 +42,8 @@ data class Style(
     val opacity: Float,
     val radius: Float,
     val padding: Float,
+    /** How far a One Light widget's light carries: 0 none, [GLOW] as designed, up to [MAX_GLOW]. */
+    val glow: Float,
     val toggles: JSONObject,
 ) {
     fun toJson(): JSONObject = JSONObject()
@@ -64,6 +66,7 @@ data class Style(
         .put("opacity", opacity.toDouble())
         .put("radius", radius.toDouble())
         .put("padding", padding.toDouble())
+        .put("glow", glow.toDouble())
         .put("toggles", JSONObject(toggles.toString()))
 
     companion object {
@@ -71,6 +74,9 @@ data class Style(
 
         /** Corner radius of every rectangular design; dials, paper and tickets choose their own shape. */
         const val CORNER = 30f
+
+        const val GLOW = 1f
+        const val MAX_GLOW = 2f
 
         fun parse(json: JSONObject): Style {
             require(json.getInt("v") == VERSION) { "Style schema ${json.getInt("v")} reached native code unmigrated" }
@@ -92,6 +98,8 @@ data class Style(
                 opacity = json.getDouble("opacity").toFloat(),
                 radius = json.getDouble("radius").toFloat(),
                 padding = json.getDouble("padding").toFloat(),
+                // A style stored without one belongs to a widget drawn as designed.
+                glow = if (json.has("glow")) json.getDouble("glow").toFloat() else GLOW,
                 toggles = json.getJSONObject("toggles"),
             )
         }
@@ -120,6 +128,7 @@ data class Style(
             opacity = opacity,
             radius = radius,
             padding = padding,
+            glow = GLOW,
             toggles = JSONObject(),
         )
     }

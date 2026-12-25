@@ -249,12 +249,19 @@ class LightKit(val s: Scene) {
         strokeJoin = Paint.Join.ROUND
     }
 
-    /** The light falling off around (x, y) over [r]; [a] is its strength, [sx] and [sy] stretch it. */
+    /**
+     * The light falling off around (x, y) over [r]; [a] is its strength, [sx]
+     * and [sy] stretch it. Below the designed glow the user's setting dims it,
+     * down to nothing; above, the light reaches further and gives up a
+     * little at its centre, so text in front of it reads as well as before.
+     */
     fun glow(x: Float, y: Float, r: Float = 110f, a: Float = 1f, sx: Float = 1f, sy: Float = 1f) {
-        if (r <= 0f || a <= 0f) return
-        val strength = a * if (palette.dark) 0.92f else 0.62f
+        if (r <= 0f || a <= 0f || s.style.glow <= 0f) return
+        val reach = max(1f, s.style.glow)
+        val strength = a * min(1f, s.style.glow) * (1f - REACH_COST * (reach - 1f)) * if (palette.dark) 0.92f else 0.62f
+        val fall = GLOW_FALL / reach
         val stops = FloatArray(GLOW_STOPS + 1) { it / GLOW_STOPS.toFloat() }
-        val colors = IntArray(stops.size) { i -> withAlpha(tone.glow, strength * exp(-stops[i] * stops[i] * 4.2f) * (1f - stops[i])) }
+        val colors = IntArray(stops.size) { i -> withAlpha(tone.glow, strength * exp(-stops[i] * stops[i] * fall) * (1f - stops[i])) }
         val shader = RadialGradient(0f, 0f, r, colors, stops, Shader.TileMode.CLAMP)
         shader.setLocalMatrix(Matrix().apply { setScale(sx, sy); postTranslate(x, y) })
         c.drawRect(x - r * sx, y - r * sy, x + r * sx, y + r * sy, shaded(shader))
@@ -456,6 +463,12 @@ class LightKit(val s: Scene) {
         const val HEAD = 7f
 
         private const val GLOW_STOPS = 24
+
+        /** How fast the designed glow falls off with the square of the distance. */
+        private const val GLOW_FALL = 4.2f
+
+        /** Share of its centre a glow of twice the reach gives up. */
+        private const val REACH_COST = 0.06f
         private const val PICTURE_GAP = 21f
         private const val GAP = 7f
         private const val LINE = 1.22f

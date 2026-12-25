@@ -1,6 +1,10 @@
 package com.malickabdullah.tessera.engine
 
 import android.content.Context
+import com.malickabdullah.tessera.data.Content
+import com.malickabdullah.tessera.data.ContentOwner
+import com.malickabdullah.tessera.data.ContentStore
+import com.malickabdullah.tessera.data.SharedContent
 import com.malickabdullah.tessera.security.Vault
 import org.json.JSONObject
 
@@ -25,7 +29,8 @@ object Instances {
     const val DOC = "instances"
     const val PREFS = "tessera.instances"
 
-    private const val SETTLED = "defaults.settled"
+    private const val SETTLED = "widgets.settled"
+    private const val AWAITS_TYPED = "content.awaits.typed"
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -52,6 +57,7 @@ object Instances {
         val all = all(context)
         if (all.remove("$id") != null) Vault.writeText(context, DOC, all.toString())
         prefs(context).edit().remove("k.$id").apply()
+        ContentStore.remove(context, ContentOwner.widget(id))
     }
 
     /** What placed widget [id] shows, binding it to its slot's default if nothing has bound it yet. */
@@ -64,24 +70,37 @@ object Instances {
     /**
      * A version without the One Light collection drew an unbound widget as its
      * slot's classic default without storing that. The first run of this one
-     * over such an install stores it for every widget already placed.
+     * over such an install stores it for every widget already placed, and
+     * gives each its own copy of the content they shared.
      */
     @Synchronized
     fun settleExisting(context: Context) {
         if (prefs(context).contains(SETTLED)) return
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        val settled = prefs(context).edit().putBoolean(SETTLED, true)
         if (info.firstInstallTime != info.lastUpdateTime) {
-            Slots.placed(context).filter { (id, _) -> get(context, id) == null }.forEach { (id, slot) ->
+            val placed = Slots.placed(context)
+            if (!SharedContent.handOut(context, placed)) settled.putBoolean(AWAITS_TYPED, true)
+            placed.filter { (id, _) -> get(context, id) == null }.forEach { (id, slot) ->
                 put(context, id, default(context, Registry.classicDefaultFor(slot)))
             }
         }
-        prefs(context).edit().putBoolean(SETTLED, true).apply()
+        check(settled.commit()) { "Could not record that placed widgets are settled" }
+    }
+
+    /** Takes content the app kept to itself, unless the engine already had it when the widgets were settled. */
+    @Synchronized
+    fun settleTyped(context: Context, typed: Content) {
+        settleExisting(context)
+        if (!prefs(context).getBoolean(AWAITS_TYPED, false)) return
+        SharedContent.handOutTyped(context, typed, Slots.placed(context))
+        prefs(context).edit().remove(AWAITS_TYPED).apply()
     }
 
     /** An unchosen binding: [design] as it comes, in the user's light if it is a One Light one. */
     fun default(context: Context, design: WidgetDesign): Binding {
         val style = design.defaults
-        val lit = if (design.collection == WidgetCollection.LIGHT) style.copy(accent = LightChoice.get(context)) else style
+        val lit = if (design.collection == WidgetCollection.LIGHT) LightChoice.applyTo(context, style) else style
         return Binding(design.id, lit, chosen = false)
     }
 

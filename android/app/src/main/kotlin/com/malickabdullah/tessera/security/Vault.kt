@@ -98,6 +98,12 @@ object Vault {
         File(engine(context), name).delete()
     }
 
+    /** Names of the documents in [dir], as the other calls take them. */
+    fun list(context: Context, dir: String): Set<String> {
+        key(context)
+        return File(engine(context), dir).list().orEmpty().map { "$dir/$it" }.toSet()
+    }
+
     fun readText(context: Context, name: String): String? = read(context, name)?.toString(Charsets.UTF_8)
 
     fun writeText(context: Context, name: String, text: String) = write(context, name, text.toByteArray(Charsets.UTF_8))

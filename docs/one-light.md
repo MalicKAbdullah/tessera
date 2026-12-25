@@ -36,6 +36,9 @@ to add a widget to it. The engine underneath is described in
 3. Record its snapshots and look at every one (see Tests).
 4. Add its row to the Designs table in ARCHITECTURE.md.
 
+5. If it is the first design in its slot, redraw the pictures Android 14 and
+   older show in the widget picker (see Tests).
+
 Nothing else is needed. The gallery, the editor, the theme choice, the light
 colour, fonts, sizes, the provider and its slot all follow from the list.
 `LightDesign` supplies the defaults and the Theme option; `options` holds the
@@ -80,7 +83,7 @@ layout. `s` is the scene: data, time, options.
 | `text(...)` | Any other single line; needs its `maxWidth` |
 | `picture(bottomSize, label)` | The free band, for the user's font and size; may be empty in a one-row widget |
 | `scaleIn(room, artHeight, artWidth)` | Scale for a picture drawn at the artwork's size |
-| `glow(x, y, r, a, sx, sy)` | The light falling off; smooth at any size |
+| `glow(x, y, r, a, sx, sy)` | The light falling off, at the user's glow setting; smooth at any size |
 | `head(x, y)` | The lit point |
 | `disc`, `moon`, `cloud` | Solid lit bodies |
 | `ring`, `track`, `bars` | Gauges and charts |
@@ -92,6 +95,27 @@ neutrals; `tone.core` for lit lines, `tone.head` for lit points, `tone.glow`
 only for falloff, `tone.on` for a mark on a lit disc. On a light tile
 `tone.core` is the user's colour darkened until it reads against white.
 
+**Glow.** `style.glow` is the user's: 0 none, 1 as designed (the default), 2
+strongest. Only `glow()` reads it, and `head`, `bars`, `cloud`, `ring` and
+`track` glow through it. Below 1 the light dims; above 1 it reaches further
+without getting brighter behind text. So:
+
+- Draw every falloff with `glow()`, never with a gradient of your own, or the
+  setting misses it. A fill that shows a value is not a falloff and stays.
+- The picture must say the same thing with no glow at all: the lit line or
+  point carries the meaning.
+- Text keeps 3:1 against what is behind it at 0, 1 and 2, in all ten colours
+  on both tiles (`LightTest.textReadsOverAnyGlow`).
+
+The gallery sets the light colour and the glow of the whole collection. Both
+follow one rule (`engine/LightChoice.kt`): widgets that wear the last choice
+take the new one, a widget given its own in the editor keeps it.
+
+**Weight.** The editor's slider steps through the weights a family ships
+(`engine/FontTable.kt`) and is replaced by a sentence for a family with one.
+Each face offered must be heavier than the one before it, which `LightTest`
+checks.
+
 Sizes: margin 26, label and notes 19, value 62, line 4, head 7. Units are 0.5
 to 0.72 dp. Small text is set 200 heavier than the user's weight.
 
@@ -100,6 +124,13 @@ to 0.72 dp. Small text is set 200 heavier than the user's weight.
 - Read through `s.data` (`data/Data.kt`): each source is read once per draw and
   only if a design asks. Add a source as a `DataSource` and a lazy field there,
   and fixed values for it in `visual/Fixtures.kt`.
+- What the user gave a widget (city, note, countdown, photos) is that widget's
+  own. `s.data.content`, `s.data.photos`, `s.data.weather` and
+  `s.data.skyPlace` are already those of the widget being drawn. In
+  `data/Data.kt` a reading that is the same for every widget is `by shared`,
+  one that depends on `content` is `by lazy`. A category that asks the user
+  for something is listed in `ContentKind` (`data/ContentStore.kt`, and
+  `widget_content.dart` for what the editor asks first).
 - `liveKey` returns what the picture shows, rounded as it is shown. The widget
   is redrawn only when it changes, checked about once a minute while the
   screen is on. Never put a raw number in it that changes faster than the
@@ -153,6 +184,14 @@ From `android/`:
 ./gradlew :app:testDebugUnitTest --tests '*ContactSheetTest' -Ptessera.sheets=/some/dir
 ```
 
+```sh
+# The widget picker's pictures: draws one per filled slot from its default
+# design, and names it in the slot's provider xml. Without the property the
+# test fails for a filled slot that has none.
+./gradlew :app:testDebugUnitTest --tests '*PickerImagesTest' -Ptessera.previews
+```
+
 `Shots.states` lists the data states of a category and `FixedData` what each
 holds. `src/test/snapshots/light/` has each design in both themes, three fonts,
-three colours and the smallest and largest text. In the app, `flutter test`.
+three colours and the smallest and largest text, and in `*_glow.png` with no,
+the designed and the strongest glow. In the app, `flutter test`.

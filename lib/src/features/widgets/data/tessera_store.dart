@@ -2,13 +2,11 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../models/widget_content.dart';
 import '../models/widget_style.dart';
 import 'vault.dart';
 
-/// App-side persistence: the style being drafted for each design, the
-/// user's content and settings. Placed widgets keep their own binding
-/// natively.
+/// App-side persistence: the style being drafted for each design, and
+/// settings. Placed widgets keep their own binding and content natively.
 ///
 /// Everything the user typed or chose is in encrypted [Documents], held in
 /// memory so the editor reads it synchronously. Shared preferences keep only
@@ -29,7 +27,6 @@ class TesseraStore {
   final SharedPreferences _prefs;
   final Documents _docs;
 
-  static const _contentDoc = 'content';
   static const _draftsDoc = 'drafts';
   static const _settingsDoc = 'settings';
   static const _updateAutoCheck = 'updateAutoCheck';
@@ -46,22 +43,17 @@ class TesseraStore {
     'note',
   ];
 
-  WidgetContent _content = const WidgetContent();
   Map<String, WidgetStyle> _drafts = {};
   Map<String, Object?> _settings = {};
 
   /// Re-reads every document. The launcher's configure screen runs a second
   /// Flutter engine over the same files with its own in-memory copy.
   Future<void> reload() async {
-    final [content, drafts, settings] = await Future.wait([
-      _docs.read(_contentDoc),
+    final [drafts, settings] = await Future.wait([
       _docs.read(_draftsDoc),
       _docs.read(_settingsDoc),
     ]);
     // A document that was never written reads as null.
-    _content = content == null
-        ? const WidgetContent()
-        : WidgetContent.fromJson(content as Map<String, dynamic>);
     _drafts = {
       if (drafts != null)
         for (final MapEntry(:key, :value)
@@ -78,13 +70,6 @@ class TesseraStore {
     return _docs.write(_draftsDoc, {
       for (final MapEntry(:key, :value) in _drafts.entries) key: value.toJson(),
     });
-  }
-
-  WidgetContent content() => _content;
-
-  Future<void> saveContent(WidgetContent content) {
-    _content = content;
-    return _docs.write(_contentDoc, content.toJson());
   }
 
   /// Whether the gallery asks GitHub for a newer release on open.

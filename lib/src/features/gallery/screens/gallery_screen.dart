@@ -250,6 +250,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
                       index: i,
                       child: _DesignCard(
                         design: d,
+                        widgetId: widget.changing,
                         size: slot == null ? d.sizes.first : d.size(slot.size),
                         onTap: () => switch (widget) {
                           GalleryScreen(changing: final id?) => _take(id, d),
@@ -410,15 +411,48 @@ class _Collections extends ConsumerWidget {
           child: selected == DesignInfo.lightCollection
               ? Padding(
                   padding: const EdgeInsets.fromLTRB(Gap.xs, Gap.l, 0, 0),
-                  child: LightRow(
-                    selected: ref.watch(lightProvider),
-                    onSelected: ref.read(lightProvider.notifier).choose,
+                  child: Column(
+                    children: [
+                      LightRow(
+                        selected: ref.watch(lightProvider),
+                        onSelected: ref.read(lightProvider.notifier).choose,
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.only(right: Gap.xs),
+                        child: _CollectionGlow(),
+                      ),
+                    ],
                   ),
                 )
               : const SizedBox(width: double.infinity),
         ),
       ],
     ),
+  );
+}
+
+/// The glow of every One Light widget at once. It is applied when the finger
+/// lifts, since each value redraws the whole home screen.
+class _CollectionGlow extends ConsumerStatefulWidget {
+  const _CollectionGlow();
+
+  @override
+  ConsumerState<_CollectionGlow> createState() => _CollectionGlowState();
+}
+
+class _CollectionGlowState extends ConsumerState<_CollectionGlow> {
+  double? _dragged;
+
+  Future<void> _settle(double glow) async {
+    await ref.read(glowProvider.notifier).choose(glow);
+    if (mounted) setState(() => _dragged = null);
+  }
+
+  @override
+  Widget build(BuildContext context) => GlowSlider(
+    value: _dragged ?? ref.watch(glowProvider),
+    onChanged: (v) => setState(() => _dragged = v),
+    onSettled: _settle,
   );
 }
 
@@ -526,6 +560,7 @@ class _PlacedStrip extends ConsumerWidget {
                       child: NativePreview(
                         design: p.design,
                         style: p.style,
+                        widgetId: p.id,
                         size: shown,
                         width: 92 * shown.widthDp / shown.heightDp,
                       ),
@@ -547,8 +582,12 @@ class _DesignCard extends ConsumerWidget {
     required this.design,
     required this.size,
     required this.onTap,
+    required this.widgetId,
   });
   final DesignInfo design;
+
+  /// The placed widget whose content it is previewed with, if it is for one.
+  final int? widgetId;
   final SizeInfo size;
   final VoidCallback onTap;
 
@@ -578,6 +617,7 @@ class _DesignCard extends ConsumerWidget {
                       child: NativePreview(
                         design: design.id,
                         style: style,
+                        widgetId: widgetId,
                         size: size,
                         width: width,
                       ),

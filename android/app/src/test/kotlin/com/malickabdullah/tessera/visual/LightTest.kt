@@ -4,11 +4,13 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.RectF
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.malickabdullah.tessera.data.City
+import com.malickabdullah.tessera.designs.DotText
 import com.malickabdullah.tessera.designs.light.LightColour
 import com.malickabdullah.tessera.designs.light.LightKit
 import com.malickabdullah.tessera.designs.light.LightPalette
@@ -18,6 +20,7 @@ import com.malickabdullah.tessera.engine.Fonts
 import com.malickabdullah.tessera.engine.Registry
 import com.malickabdullah.tessera.engine.Renderer
 import com.malickabdullah.tessera.engine.Scene
+import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetCollection
@@ -90,6 +93,109 @@ class LightTest {
         assertTrue("${failures.size} failures\n" + failures.take(60).joinToString("\n"), failures.isEmpty())
     }
 
+    /** Every string's contrast with what is drawn behind it, at its least favourable tenth, for [glow]. */
+    private fun contrasts(design: WidgetDesign, size: SizeClass, state: DataState, theme: String, light: LightColour, glow: Float): List<Pair<String, Float>> {
+        val w = size.widthDp.toFloat()
+        val h = size.heightDp.toFloat()
+        val style = LightPalette.of(theme == "dark").applyTo(design.defaults.copy(accent = light.argb, glow = glow)).with(themeToggle.key, theme).with(liveToggle.key, state.live)
+        val inputs = SceneInputs(context, design, style, FixedData(context, state, ScreenshotEnv.photoDir), state.now)
+        fun bitmap() = Bitmap.createBitmap((w * 2).toInt(), (h * 2).toInt(), Bitmap.Config.ARGB_8888)
+
+        /** The tile, and a [cover] of each string apart; with [words] false the strings are left out of the tile. */
+        class Tile(bitmap: Bitmap, val words: Boolean) : Canvas(bitmap) {
+            val covers = mutableListOf<Bitmap>()
+
+            override fun drawText(text: String, x: Float, y: Float, paint: Paint) {
+                if (words) return super.drawText(text, x, y, paint)
+                covers += bitmap().also { cover ->
+                    @Suppress("DEPRECATION")
+                    Canvas(cover).apply { setMatrix(this@Tile.matrix) }.drawText(text, x, y, Paint(paint).apply { shader = null; color = Color.WHITE })
+                }
+            }
+        }
+
+        fun draw(words: Boolean): Triple<Bitmap, Tile, Scene> {
+            val bitmap = bitmap()
+            val canvas = Tile(bitmap, words)
+            LightPalette.of(theme == "dark").let { canvas.drawColor(it.tileTop) }
+            canvas.scale(2f, 2f)
+            return Triple(bitmap, canvas, Scene(inputs, canvas, w, h, 2f, Long.MAX_VALUE).also(design::draw))
+        }
+        val (with, _, scene) = draw(words = true)
+        val (without, tile, _) = draw(words = false)
+        assertEquals("one drawText per string", scene.texts.size, tile.covers.size)
+        fun Bitmap.all() = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
+        val front = with.all()
+        val back = without.all()
+        return scene.texts.zip(tile.covers) { mark, cover ->
+            val inside = cover.all()
+            val ratios = inside.indices.filter { Color.alpha(inside[it]) == 255 }.map { i ->
+                val a = contrastLuminance(front[i])
+                val b = contrastLuminance(back[i])
+                (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
+            }.sorted()
+            assertTrue("\"${mark.text}\" has no solid pixel to judge", ratios.isNotEmpty())
+            mark.text to ratios[ratios.size / 10]
+        }
+    }
+
+    @Test
+    fun textReadsOverAnyGlow() {
+        val failures = mutableListOf<String>()
+        for (design in designs) for (size in design.sizes) for (state in Shots.states(design.category)) for (theme in listOf("dark", "light")) for (light in LightColour.entries) {
+            for (glow in listOf(0f, Style.GLOW, Style.MAX_GLOW)) contrasts(design, size, state, theme, light, glow).forEach { (text, ratio) ->
+                if (ratio < READABLE) failures += "%.2f".format(ratio) + " ${design.id} ${size.id} ${state.id} $theme ${light.label} glow $glow: \"$text\""
+            }
+        }
+        assertTrue("${failures.size} failures\n" + failures.sorted().take(80).joinToString("\n"), failures.isEmpty())
+    }
+
+    /** [textNeverClipsOrCollides] judges the designed glow; it holds for every other because no text moves with it. */
+    @Test
+    fun glowMovesNoText() {
+        for (design in designs) for ((w, h) in boxes) for (state in Shots.states(design.category)) {
+            fun places(glow: Float) = scene(design, design.defaults.copy(glow = glow), w, h, state).texts.map { Triple(it.text, it.box, it.bottom) }
+            val designed = places(Style.GLOW)
+            listOf(0f, Style.MAX_GLOW).forEach { assertEquals("${design.id} $state glow $it", designed, places(it)) }
+        }
+    }
+
+    /** What the weight slider steps through is really there: every face of a family is heavier than the one before. */
+    @Test
+    fun everyWeightOfferedIsAFaceOfItsOwn() = Fonts.families.forEach { family ->
+        val ink = family.faces.map { face ->
+            val bitmap = Bitmap.createBitmap(900, 160, Bitmap.Config.ALPHA_8)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Fonts.typeface(context, face); textSize = 100f }
+            DotText.draw(Canvas(bitmap), "Aa 12:45", 10f, 120f, paint, family.key)
+            var sum = 0L
+            for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) sum += Color.alpha(bitmap.getPixel(x, y))
+            sum
+        }
+        assertEquals("${family.label} ${family.faces.map { it.weight }}", ink.distinct().sorted(), ink)
+    }
+
+    /** None, as designed and strongest, on both tiles. */
+    @Test
+    fun glows() {
+        val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.005f))
+        for (design in designs) for (size in design.sizes) {
+            val sheet = Bitmap.createBitmap(3 * (size.widthDp + 12) + 12, 2 * (size.heightDp + 12) + 12, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(sheet).apply { drawColor(0xFF7C8088.toInt()) }
+            listOf("dark", "light").forEachIndexed { row, theme ->
+                listOf(0f, Style.GLOW, Style.MAX_GLOW).forEachIndexed { column, glow ->
+                    val (bitmap, _) = Renderer.draw(
+                        context, design, design.defaults.copy(glow = glow).with(themeToggle.key, theme), size.widthDp.toFloat(), size.heightDp.toFloat(), 1f, Fixed.now,
+                        FixedData(context, DataState.FULL, ScreenshotEnv.photoDir), Long.MAX_VALUE,
+                    )
+                    canvas.drawBitmap(bitmap, 12f + column * (size.widthDp + 12f), 12f + row * (size.heightDp + 12f), null)
+                    bitmap.recycle()
+                }
+            }
+            sheet.captureRoboImage("src/test/snapshots/light/${design.id}_${size.id}_glow.png", options)
+            sheet.recycle()
+        }
+    }
+
     /** Four looks by three fonts in one picture per design and size: both themes, both ends of the text size, three lights. */
     @Test
     fun looks() {
@@ -124,19 +230,19 @@ class LightTest {
     @Test
     fun glowHasNoBands() {
         val side = 800
-        for (light in listOf(LightColour.AMBER, LightColour.CITRON, LightColour.MOON)) for (theme in listOf("dark", "light")) {
-            val style = designs.first().defaults.copy(accent = light.argb).with(themeToggle.key, theme)
+        for (light in listOf(LightColour.AMBER, LightColour.CITRON, LightColour.MOON)) for (theme in listOf("dark", "light")) for (glow in listOf(Style.GLOW, Style.MAX_GLOW)) {
+            val style = designs.first().defaults.copy(accent = light.argb, glow = glow).with(themeToggle.key, theme)
             val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap).apply { scale(side / 170f, side / 170f) }
             val palette = LightPalette.of(theme == "dark")
             bitmap.eraseColor(palette.tileTop)
-            val inputs = com.malickabdullah.tessera.engine.SceneInputs(context, designs.first(), style, FixedData(context, DataState.FULL, ScreenshotEnv.photoDir), Fixed.now)
+            val inputs = SceneInputs(context, designs.first(), style, FixedData(context, DataState.FULL, ScreenshotEnv.photoDir), Fixed.now)
             LightKit(Scene(inputs, canvas, 170f, 170f, side / 170f, Long.MAX_VALUE)).glow(150f, 150f, 150f)
             // Averaged over a few rows, dither turns a step between two 8-bit levels into a slope.
             fun level(x: Int) = (0 until 8).sumOf { Color.red(bitmap.getPixel(x, side / 2 - 4 + it)) + Color.green(bitmap.getPixel(x, side / 2 - 4 + it)) + Color.blue(bitmap.getPixel(x, side / 2 - 4 + it)) } / 24f
             var jump = 0f
             for (x in 1 until side) jump = maxOf(jump, abs(level(x) - level(x - 1)))
-            assertTrue("${light.label} on $theme jumps by $jump levels between neighbouring pixels", jump <= 2f)
+            assertTrue("${light.label} on $theme at glow $glow jumps by $jump levels between neighbouring pixels", jump <= 2f)
             bitmap.recycle()
         }
     }
@@ -146,5 +252,10 @@ class LightTest {
         val tone = LightTone.of(it.argb, LightPalette.LIGHT)
         assertTrue(it.label, contrastLuminance(tone.core) <= 0.34f)
         assertEquals("The glow keeps the chosen colour", it.argb, tone.glow)
+    }
+
+    private companion object {
+        /** WCAG AA for large text and interface marks, 3:1 to one decimal. */
+        const val READABLE = 2.95f
     }
 }

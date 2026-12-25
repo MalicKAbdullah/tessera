@@ -8,8 +8,13 @@ import android.os.Build
 import android.util.Log
 import android.util.SizeF
 import android.widget.RemoteViews
+import com.malickabdullah.tessera.data.City
+import com.malickabdullah.tessera.data.ContentKind
+import com.malickabdullah.tessera.data.ContentOwner
+import com.malickabdullah.tessera.data.ContentStore
 import com.malickabdullah.tessera.data.Data
 import com.malickabdullah.tessera.data.DataUsage
+import com.malickabdullah.tessera.data.WidgetContent
 import java.time.ZonedDateTime
 
 /** Resolves what each placed widget shows and pushes fresh RemoteViews to the launcher. */
@@ -33,6 +38,10 @@ object Engine {
     fun releaseDataChanged(listener: () -> Unit) {
         if (onDataChanged === listener) onDataChanged = null
     }
+
+    /** [data] with the content of widget [id], if its category has any. */
+    private fun own(context: Context, id: Int, slot: Slot, data: Data): Data =
+        if (ContentKind.of(slot.category) == null) data else data.of(ContentStore.read(context, ContentOwner.widget(id)))
 
     fun resolve(context: Context, id: Int, slot: Slot): Binding = Instances.get(context, id) ?: Instances.settle(context, id, slot)
 
@@ -58,8 +67,9 @@ object Engine {
         val manager = AppWidgetManager.getInstance(context)
         val design = Registry.design(binding.designId)
         val sizes = WidgetSizes.of(manager.getAppWidgetOptions(id), slot.size, context.landscape)
-        manager.updateAppWidget(id, views(context, design, binding.style, sizes, WidgetTap.pendingIntent(context, id), now, data))
-        Instances.setLastKey(context, id, key(SceneInputs(context, design, binding.style, data, now)))
+        val own = own(context, id, slot, data)
+        manager.updateAppWidget(id, views(context, design, binding.style, sizes, WidgetTap.pendingIntent(context, id), now, own))
+        Instances.setLastKey(context, id, key(SceneInputs(context, design, binding.style, own, now)))
         if (Signal.BATTERY in design.signals && !data.battery.charging) Work.armChargingTrigger(context)
     }
 
@@ -74,7 +84,8 @@ object Engine {
         manager.updateAppWidget(
             id,
             Renderer.build(
-                context, design, binding.style, size.width, size.height, WidgetTap.pendingIntent(context, id), now, data, bothThemes = false,
+                context, design, binding.style, size.width, size.height, WidgetTap.pendingIntent(context, id), now,
+                own(context, id, slot, data), bothThemes = false,
             ),
         )
     }
@@ -153,7 +164,7 @@ object Engine {
             eachPlaced(context) { id, slot ->
                 val binding = resolve(context, id, slot)
                 val design = Registry.design(binding.designId)
-                val key = key(SceneInputs(context, design, binding.style, data, now))
+                val key = key(SceneInputs(context, design, binding.style, own(context, id, slot, data), now))
                 if (key != null && key != Instances.lastKey(context, id)) push(context, id, binding, slot, data, now)
             }
         } finally {
@@ -193,6 +204,21 @@ object Engine {
 
     /** Whether some placed widget shows the forecast. */
     fun showsWeather(context: Context): Boolean = Signal.WEATHER in placedSignals(context)
+
+    /** The cities of the placed widgets that show [signal], and of one being set up. */
+    fun cities(context: Context, signal: Signal): List<City> {
+        val placed = Slots.placed(context).filter { (id, slot) -> signal in design(context, id, slot).signals }
+        val owners = placed.map { (id, _) -> ContentOwner.widget(id) } + ContentOwner.draft(ContentKind.CITY)
+        return owners.mapNotNull { ContentStore.read(context, it).content.city }.distinctBy { it.key }
+    }
+
+    /** What a preview of a design in [category] shows when it is of no particular widget: the user's latest content, or a sample. */
+    fun showcase(context: Context, category: Category): WidgetContent {
+        val kind = ContentKind.of(category) ?: return WidgetContent.EMPTY
+        val latest = Slots.placed(context).filter { (_, slot) -> ContentKind.of(slot.category) == kind }.maxOfOrNull { (id, _) -> id }
+        val owners = listOfNotNull(latest?.let(ContentOwner::widget), ContentOwner.draft(kind))
+        return owners.map { ContentStore.read(context, it) }.firstOrNull { it != WidgetContent.EMPTY } ?: WidgetContent.SAMPLE.only(kind)
+    }
 
     /**
      * Runs [block] for every placed widget. A widget that fails to draw keeps

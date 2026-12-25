@@ -16,7 +16,8 @@ import java.time.ZonedDateTime
  * What the launcher's widget picker shows for each slot: the widget a user
  * would get there, drawn by the same renderer in the chosen light. Android
  * keeps the pictures, so each is sent once per app version and light.
- * Launchers can show generated previews from Android 15.
+ * Launchers can show generated previews from Android 15;
+ * before that they show the `previewImage` of the provider.
  */
 object PickerPreviews {
     private const val PREFS = "tessera.previews"
@@ -34,7 +35,7 @@ object PickerPreviews {
     }
 
     private fun edition(context: Context) =
-        "${context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode}|${LightChoice.get(context)}"
+        "${context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode}|${LightChoice.get(context)}|${LightChoice.glow(context)}"
 
     class PreviewWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
         override fun doWork(): Result {
@@ -50,7 +51,8 @@ object PickerPreviews {
                 val binding = Instances.default(context, Registry.defaultFor(slot))
                 val views = Renderer.build(
                     context, Registry.design(binding.designId), binding.style,
-                    slot.size.widthDp.toFloat(), slot.size.heightDp.toFloat(), click = null, now, data,
+                    slot.size.widthDp.toFloat(), slot.size.heightDp.toFloat(), click = null, now,
+                    data.of(Engine.showcase(context, slot.category)),
                 )
                 // Refused once an app has sent too many in an hour; the work's backoff tries the rest again.
                 if (!manager.setWidgetPreview(slot.component(context), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, views)) {
