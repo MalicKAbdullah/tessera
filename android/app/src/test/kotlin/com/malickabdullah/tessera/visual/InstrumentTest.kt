@@ -178,7 +178,7 @@ class InstrumentTest {
     fun looks() {
         val options = RoborazziOptions(
             recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5),
-            compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.005f),
+            compareOptions = ScreenshotEnv.compareOptions,
         )
         val fonts = listOf("sans" to 300, "serif" to 400, "dot" to 700)
         val accents = listOf(AccentColour.EMBER, AccentColour.CITRON, AccentColour.IRIS)
