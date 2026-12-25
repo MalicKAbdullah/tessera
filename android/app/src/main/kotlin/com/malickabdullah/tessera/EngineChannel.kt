@@ -26,7 +26,7 @@ import com.malickabdullah.tessera.engine.Binding
 import com.malickabdullah.tessera.engine.Engine
 import com.malickabdullah.tessera.engine.Fonts
 import com.malickabdullah.tessera.engine.Instances
-import com.malickabdullah.tessera.engine.LightChoice
+import com.malickabdullah.tessera.engine.AccentChoice
 import com.malickabdullah.tessera.engine.Registry
 import com.malickabdullah.tessera.engine.Renderer
 import com.malickabdullah.tessera.engine.SizeClass
@@ -129,12 +129,8 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
                 activity.startActivity(access(call).settings(activity))
                 result.success(null)
             }
-            "setLight" -> {
-                LightChoice.set(activity, call.argument<Number>("color")!!.toInt())
-                result.success(null)
-            }
-            "setGlow" -> {
-                LightChoice.setGlow(activity, call.argument<Double>("glow")!!.toFloat())
+            "setAccent" -> {
+                AccentChoice.set(activity, call.argument<Number>("color")!!.toInt())
                 result.success(null)
             }
             "launchTarget" -> {

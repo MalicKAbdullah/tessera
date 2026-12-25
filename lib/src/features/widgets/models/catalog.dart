@@ -8,9 +8,8 @@ class Catalog {
   const Catalog({
     required this.fonts,
     required this.collections,
-    required this.lights,
-    required this.light,
-    required this.glow,
+    required this.accents,
+    required this.accent,
     required this.categories,
     required this.designs,
   });
@@ -20,14 +19,11 @@ class Catalog {
   /// In gallery order; the first is where a new user starts.
   final List<CollectionInfo> collections;
 
-  /// The named colours offered for the One Light collection.
-  final List<LightInfo> lights;
+  /// The named accents offered for the Instrument collection.
+  final List<AccentInfo> accents;
 
-  /// The collection's colour when the catalog was read (see lightProvider).
-  final Color light;
-
-  /// The collection's glow when the catalog was read (see glowProvider).
-  final double glow;
+  /// The user's accent when the catalog was read (see accentProvider).
+  final Color accent;
   final List<CategoryInfo> categories;
   final List<DesignInfo> designs;
 
@@ -48,15 +44,14 @@ class Catalog {
           c['label'] as String,
         ),
     ],
-    lights: [
-      for (final l in json['lights'] as List<dynamic>)
-        LightInfo(
+    accents: [
+      for (final l in json['accents'] as List<dynamic>)
+        AccentInfo(
           (l as Map<String, dynamic>)['label'] as String,
           Color(l['color'] as int),
         ),
     ],
-    light: Color(json['light'] as int),
-    glow: (json['glow'] as num).toDouble(),
+    accent: Color(json['accent'] as int),
     categories: [
       for (final c in json['categories'] as List<dynamic>)
         CategoryInfo(
@@ -77,8 +72,8 @@ class CollectionInfo {
   final String label;
 }
 
-class LightInfo {
-  const LightInfo(this.label, this.color);
+class AccentInfo {
+  const AccentInfo(this.label, this.color);
   final String label;
   final Color color;
 }
@@ -162,6 +157,9 @@ sealed class ToggleInfo {
   final String key;
   final String label;
 
+  /// The choice of tile every themed design has: 'system', 'dark' or 'light'.
+  static const theme = 'theme';
+
   factory ToggleInfo.fromJson(Map<String, dynamic> json) => switch (json['type']
       as String) {
     'switch' => SwitchToggle(
@@ -218,9 +216,9 @@ class DesignInfo {
     this.access,
   });
 
-  /// The collection whose colour, theme and text colour belong to the
-  /// collection rather than to each widget (engine/Model.kt).
-  static const lightCollection = 'light';
+  /// The collection whose surface and text colour belong to the theme, with
+  /// one accent for all of its widgets (engine/Model.kt).
+  static const instrumentCollection = 'instrument';
 
   final String id;
   final String category;
@@ -233,7 +231,7 @@ class DesignInfo {
   final List<ToggleInfo> toggles;
   final AccessInfo? access;
 
-  bool get isLight => collection == lightCollection;
+  bool get isThemed => collection == instrumentCollection;
 
   SizeInfo size(String id) => sizes.firstWhere((s) => s.id == id);
 

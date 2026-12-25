@@ -62,9 +62,9 @@ widgets placed on v0.1 survive the update. They hold no logic.
    Rectangular designs share a 30 dp corner (`Style.CORNER`) and 16 dp
    padding by default; dials, the sticky note and the boarding pass choose
    their own shape, and photo designs and the month grid pad tighter.
-   One Light designs that follow the phone's theme are drawn twice, sharing
+   Instrument designs that follow the phone's theme are drawn twice, sharing
    the budget, and the launcher shows the bitmap for its own theme
-   (`RemoteViews.setIcon`, Android 12+); see [one-light.md](one-light.md).
+   (`RemoteViews.setIcon`, Android 12+); see [instrument.md](instrument.md).
 4. Overlays the design declared are added as nested RemoteViews in
    `widget_frame.xml`'s overlay container, positioned by padding in px.
    Each overlay fills the frame, so each carries the widget's tap as well as
@@ -102,7 +102,7 @@ The engine stores the key per instance and redraws only when it changes.
 | **Periodic refresh** (WorkManager, 15 min) | `Engine.tick`: redraws anything whose key moved. |
 | **Weather** (WorkManager, 60 min, network; scheduled only while a placed widget shows the forecast) | Fetches Open-Meteo for every city a placed widget shows, one cached forecast per city, then redraws `Signal.WEATHER` designs. For the cities of widgets with `Signal.AIR` the same worker fetches the air quality forecast (`data/Air.kt`). Also runs when a city is chosen, when the app opens, and from the live ticker and 15-minute refresh whenever a weather widget is placed and a city's cache is stale (>30 min or an older `CACHE_VERSION`). A failed fetch (network, non-200, unparseable body) retries, keeps the last good forecast and does not hold up the other cities. |
 | **Calendar changes** (WorkManager content-URI trigger on `CalendarContract.CONTENT_URI`) | Runs a few seconds after any event is added, edited or removed, even with the app closed; redraws `Signal.CALENDAR` designs and re-arms itself (triggers are one-shot). Armed only while READ_CALENDAR is granted. |
-| **Live service** (`LiveService`, 2 s, foreground service) | Runs only while a placed widget has the Live option on, and ticks only while the screen is on and unlocked; see [one-light.md](one-light.md). |
+| **Live service** (`LiveService`, 2 s, foreground service) | Runs only while a placed widget has the Live option on, and ticks only while the screen is on and unlocked; see [instrument.md](instrument.md). |
 | **App foreground** (`MainActivity.onResume`) | Redraws everything; a runtime battery receiver redraws on every level/plug change while the app is open. |
 | **System events** (`SystemEventsReceiver`) | Boot, package update, time set, time zone and locale changes run `Engine.restore` on a worker thread (`goAsync`): enable slots, schedule the jobs, redraw every widget and re-arm the ticker, without the app being opened. |
 
@@ -211,7 +211,7 @@ Backup and device-to-device transfer are off (`allowBackup="false"`,
 
 The launcher's widget picker shows generated previews from Android 15
 (`PickerPreviews`) and each provider's `previewImage` before it, drawn from the
-same designs by `PickerImagesTest` (see [one-light.md](one-light.md)).
+same designs by `PickerImagesTest` (see [instrument.md](instrument.md)).
 
 `EngineChannel.render` builds the exact `RemoteViews` the launcher receives,
 inflates it with `RemoteViews.apply`, attaches it off-screen (TextClock and
@@ -246,7 +246,7 @@ screen therefore show the same pixels.
 
 The chrome is an Offlyne app ("Tessera, by Offlyne") built on
 [secure-suite-core](https://github.com/MalicKAbdullah/secure-suite-core)'s
-`core_theme`, `core_ui` and `core_update`, pinned by commit in `pubspec.yaml`.
+`core_theme`, `core_ui`, `core_star` and `core_update`, pinned by commit in `pubspec.yaml`.
 The widgets are the user's content and keep their own faces and colours.
 
 | Piece | Where | Role |
@@ -256,6 +256,7 @@ The widgets are the user's content and keep their own faces and colours.
 | Motion | `motion/motion.dart` | `Pressable` (spring press to 0.97 + selection haptic), `Entrance` (staggered rise and fade), `SpringResponse` (stage spring on each edit). |
 | Appearance | `features/settings/` | `AppearanceController` is loaded before `runApp` and bound to `themeMode`; Settings offers System, Light and Dark first. On resume the stored choice is re-read, since the launcher's configure screen runs a second engine. |
 | Updates | `features/settings/settings_providers.dart` | `GithubUpdateService` for this repo; the gallery shows `UpdateBanner` for a newer release (installs need `REQUEST_INSTALL_PACKAGES`), and Settings has "Check on open" and "Check now". |
+| Star request | `features/settings/settings_providers.dart` | `core_star`'s card on the gallery, once a widget is placed and no update banner shows, and its row in Settings. It sends nothing; the buttons open the project page. |
 
 - Buttons, segmented controls, chips, settings rows, banners and empty states
   come from `core_ui`. The editor-only controls (swatches, sliders, font
@@ -363,7 +364,7 @@ clock splits into hour and minute TextClocks around a drawn colon.
 
 ## Taps inside a widget
 
-A design marks a rectangle with `LightKit.tap`; `Renderer` lays a clickable
+A design marks a rectangle with `InstrumentKit.tap`; `Renderer` lays a clickable
 view over it, above the widget's own tap, and `WidgetAction` carries the action
 out. Android lets an app switch the torch and control a media session, but not
 toggle Wi-Fi or Bluetooth, so those zones open the system's control.
@@ -372,6 +373,7 @@ toggle Wi-Fi or Bluetooth, so those zones open the system's control.
 
 ```
 designs/
+  instrument/               the Instrument collection: kit, palette, extras, base design
   Kit.kt                    shared drawing helpers (read-only for design work)
   DotText.kt                Doto text with its colon and full stop drawn as round grid dots
   classic/ClassicTile.kt    the v0.1 tile shared by the *.classic designs
@@ -390,8 +392,8 @@ category therefore touches only `designs/<category>/` and tests.
 
 ## How to add a design
 
-New designs belong to the One Light collection and follow
-[one-light.md](one-light.md). The steps below apply to both collections;
+New designs belong to the Instrument collection and follow
+[instrument.md](instrument.md). The steps below apply to both collections;
 only the drawing differs.
 
 Work only inside `designs/<category>/` (plus a test file). Steps:
@@ -423,8 +425,8 @@ Work only inside `designs/<category>/` (plus a test file). Steps:
      permission, first run) must draw something meaningful.
 2. **Register** it: add the object to `<category>Designs` in
    `designs/<category>/<Category>Designs.kt`, in gallery order. The first
-   design of a collection that fits a size is its default there, and One
-   Light comes before Classic. Changing the order never changes a widget
+   design of a collection that fits a size is its default there, and
+   Instrument comes before Classic. Changing the order never changes a widget
    already placed: its default was stored when it was placed.
 3. **Preview**: nothing to do. The gallery and editor render the catalog
    through `EngineChannel.render`; check the design at every size it lists in
@@ -464,50 +466,65 @@ Changes outside a category folder (shared files, one owner at a time):
 
 | Category | Design | Sizes | Motion / live parts |
 | --- | --- | --- | --- |
-| Clock | Clock `clock.light` (One Light) | 2×2 4×2 | Bitmap digits in the chosen font, redrawn as the minute turns |
-| Battery | Battery `battery.light` (One Light) | 2×2 | Light as high as the level; time to full or empty |
-| Weather | Weather now `weather.light` (One Light) | 2×2 | Sun or tonight's moon behind the weather; next change |
-| Network | Network speed `network.speed` (One Light) | 2×2 | Data used today by hour; speed every 2 s with Live on |
-| Clock | Eclipse `clock.eclipse` (One Light) | 2×2 | Light breaking round a dark disc at the hour; minute hand |
-| Clock | Hands `clock.hands` (One Light) | 2×2 | Analog face, lit minute |
-| Clock | Words `clock.spoken` (One Light) | 2×2 | The time said to the nearest five minutes |
-| Clock | World clock `clock.world` (One Light) | 4×2 | Three chosen cities, discs lit by their sun's height |
-| Clock | Alarm `clock.alarm` (One Light) | 2×2 | Next alarm, time left on a one-day half dial |
-| Calendar | Date `calendar.date` (One Light) | 2×2 | Day number, weekday, month, week |
-| Calendar | Month `calendar.month_light` (One Light) | 2×2 | Month grid, today lit |
-| Calendar | Next event `calendar.next_light` (One Light) | 4×2 | The hour before the next event, then its progress |
-| Calendar | Agenda `calendar.agenda_light` (One Light) | 4×2 | Next events down a rail |
-| Calendar | Week `calendar.week_light` (One Light) | 4×2 | Seven days, marks for events from today on |
-| Calendar | Year `calendar.year_light` (One Light) | 4×2 | A dot per day of the year |
-| Countdown | Countdown `countdown.light` (One Light) | 2×2 | Disc waxing towards the date |
-| Countdown | Countdowns `countdown.list_light` (One Light) | 4×2 | Every date, soonest first |
-| Note | Note `note.light` (One Light) | 2×2 | The user's note, large |
-| Note | Tasks `note.tasks_light` (One Light) | 2×2 | Checklist and how many are done |
-| Note | Quote `note.quote_light` (One Light) | 4×2 | Daily public-domain quotation |
-| Weather | Rain `weather.rain_light` (One Light) | 2×2 | 12 hours of precipitation, when it starts or ends |
-| Weather | Temperature today `weather.today_light` (One Light) | 4×2 | Hourly curve from midnight to midnight |
-| Weather | This week `weather.week_light` (One Light) | 4×2 | Days with low-to-high bars |
-| Weather | Wind `weather.wind_light` (One Light) | 2×2 | Speed, direction, gusts |
-| Weather | UV index `weather.uv_light` (One Light) | 2×2 | Dial and until when the band lasts |
-| Weather | Air quality `weather.air_light` (One Light) | 2×2 | US or European index this hour |
-| Weather | Humidity `weather.humidity_light` (One Light) | 2×2 | Humidity and feels-like |
-| Sun & Moon | Moon `sky.moon_light` (One Light) | 2×2 | Phase as seen from the city |
-| Sun & Moon | Daylight `sky.daylight_light` (One Light) | 2×2 | Sun on today's path, light left |
-| Sun & Moon | Golden hour `sky.golden_light` (One Light) | 2×2 | Next golden hour, start to end |
-| Battery | Battery day `battery.day_light` (One Light) | 4×2 | The last day's level as a curve, with when it was full and how long it lasts |
-| Battery | Batteries `battery.all_light` (One Light) | 4×2 | Phone, Bluetooth devices with the Battery Service and input devices that report a level |
-| Network | Wi-Fi `network.wifi_light` (One Light) | 2×2 | Signal arcs in words, with band and link speed |
-| Network | Data today `network.today_light` (One Light) | 2×2 | Mobile or all data by hour |
-| Network | Data this month `network.month_light` (One Light) | 4×2 | Mobile data since a chosen day, against an optional limit; needs usage access |
-| Device | Storage `device.storage_light`, Memory `device.memory_light`, Uptime `device.uptime_light` (One Light) | 2×2 | Space, RAM and days since restart; storage shares need usage access |
-| Device | Switches `device.switches_light` (One Light) | 4×2 | Torch switches in place; Wi-Fi, Bluetooth and sound open the system control |
-| Usage | Screen time `usage.screen_light` (One Light) | 2×2 4×2 | Today against an optional goal, or by hour with the top apps; needs usage access |
-| Usage | Top apps `usage.apps_light`, Unlocks `usage.unlocks_light`, Screen time week `usage.week_light` (One Light) | 2×2 2×2 4×2 | Read from Android's usage log; needs usage access |
-| Usage | Notifications `usage.notifications_light` (One Light) | 2×2 | Arrivals counted while placed; needs notification access |
-| Music | Music `music.light` (One Light) | 2×2 4×2 | The playing session with play, pause and skip; position while paused or Live |
-| Habits | Habit `habits.habit_light`, Water `habits.water_light` (One Light) | 2×2 4×2, 2×2 | Ticked by tapping the widget |
-| Habits | Steps `habits.steps_light` (One Light) | 2×2 | Health Connect, Android 15 and up |
-| Photo | Photo `photo.light` (One Light) | 2×2 4×2 4×4 | The chosen photo with a caption |
+| Clock | Flip clock `clock.flip_instrument` (Instrument) | 4×2 | Split-flap cards, the date and your next alarm |
+| Clock | Dial clock `clock.dial_instrument` (Instrument) | 2×2 | A printed dial, the minute hand in your colour |
+| Clock | Digital `clock.lcd_instrument` (Instrument) | 2×2 | A segment display, hours over minutes |
+| Clock | Slide rule `clock.ruler_instrument` (Instrument) | 4×2 | The hour and the minute, read under one cursor |
+| Clock | Day dial `clock.day_instrument` (Instrument) | 2×2 | The whole day in one turn, with your city's daylight |
+| Clock | World clocks `clock.world_instrument` (Instrument) | 4×2 | Three cities on three dials, dark where it is night |
+| Clock | Alarm `clock.alarm_instrument` (Instrument) | 2×2 | When your next alarm rings, and how long is left |
+| Clock | Station clock `clock.station_instrument` (Instrument) | 2×2 | Bold bars and hands, the date in a window |
+| Clock | Word clock `clock.words_instrument` (Instrument) | 2×2 | The time in words, with a dot for each minute past them |
+| Weather | Thermometer `weather.thermometer_instrument` (Instrument) | 2×2 | The temperature now between today's high and low |
+| Weather | Week sliders `weather.sliders_instrument` (Instrument) | 4×2 | Each day's low to high on its own slider; wet days run blue and carry a drop |
+| Weather | Temperature recorder `weather.recorder_instrument` (Instrument) | 4×2 | The next 24 hours traced on chart paper |
+| Weather | Rain gauge `weather.rain_instrument` (Instrument) | 2×2 | How much rain the next 12 hours bring, and when |
+| Weather | Wind compass `weather.compass_instrument` (Instrument) | 2×2 | Which way the wind blows and how hard |
+| Weather | UV meter `weather.uv_instrument` (Instrument) | 2×2 | How strong the sun is now and until when |
+| Weather | Hygrometer `weather.hygrometer_instrument` (Instrument) | 2×2 | How humid it is and what it feels like |
+| Weather | Barometer `weather.barometer_instrument` (Instrument) | 2×2 | Air pressure over your city on a barometer dial |
+| Weather | Air tuner `weather.tuner_instrument` (Instrument) | 2×2 | The air over your city this hour, on the US or European index |
+| Sky | Sun window `sky.window_instrument` (Instrument) | 2×2 4×2 | Where the sun is now and when it next rises or sets |
+| Sky | Golden hour `sky.golden_instrument` (Instrument) | 2×2 | When the next golden hour starts and ends |
+| Sky | Porthole moon `sky.porthole_instrument` (Instrument) | 2×2 | The moon as it looks from your city |
+| Calendar | Tear-off date `calendar.tear_instrument` (Instrument) | 2×2 | Today on the top sheet of a desk pad |
+| Calendar | Wall calendar `calendar.wall_instrument` (Instrument) | 2×2 | The whole month, with today marked |
+| Calendar | Week board `calendar.board_instrument` (Instrument) | 4×2 | This week with its events marked, and the next ones named |
+| Calendar | Next ticket `calendar.ticket_instrument` (Instrument) | 4×2 2×2 | What is next, when, and how long until it starts |
+| Calendar | Day ruler `calendar.ruler_instrument` (Instrument) | 4×2 | Today's events along the hours, and what comes next |
+| Calendar | Year glass `calendar.glass_instrument` (Instrument) | 2×2 | How much of the year has run through |
+| Countdown | Day counter `countdown.counter_instrument` (Instrument) | 2×2 4×2 | The days to your date on a mechanical counter |
+| Countdown | Departure board `countdown.board_instrument` (Instrument) | 4×2 | All your dates in order, with the days to each |
+| Battery | Battery gauge `battery.gauge_instrument` (Instrument) | 2×2 | A needle from empty to full, the figure under it |
+| Battery | Battery cell `battery.cell_instrument` (Instrument) | 2×2 | A battery that fills with your charge |
+| Battery | Battery meter `battery.meter_instrument` (Instrument) | 4×2 | A panel meter, with how long the charge will last |
+| Battery | Battery recorder `battery.recorder_instrument` (Instrument) | 4×2 | A pen draws your last day of charge |
+| Battery | Connected batteries `battery.cells_instrument` (Instrument) | 4×2 | The phone beside your earbuds, watch and other accessories that report a charge |
+| Device | Storage rule `device.storage_instrument` (Instrument) | 2×2 | What is free, and what takes the rest |
+| Device | Memory module `device.memory_instrument` (Instrument) | 2×2 | How much of the phone's memory is in use |
+| Device | Running counter `device.uptime_instrument` (Instrument) | 2×2 | How long since this phone last restarted |
+| Device | Switch keys `device.keys_instrument` (Instrument) | 4×2 | Torch on a tap; Wi-Fi, Bluetooth and sound one tap from their controls |
+| Device | Flashlight `device.torch_instrument` (Instrument) | 2×2 | Tap the torch to light the phone's flash, tap again to put it out |
+| Network | Speed meter `network.speed_instrument` (Instrument) | 2×2 | Data used today on a counter, or your speed on a needle once you switch Live on |
+| Network | Data display `network.today_instrument` (Instrument) | 2×2 | Data used hour by hour today, with no permission to grant |
+| Network | Data tape `network.month_instrument` (Instrument) | 4×2 | Mobile data since your plan renewed, measured against your limit |
+| Network | Wi-Fi fan `network.wifi_instrument` (Instrument) | 2×2 | How strong your Wi-Fi is, without asking where you are |
+| Network | Signal pegs `network.signal_instrument` (Instrument) | 2×2 | How strong your mobile signal is |
+| Usage | Screen dial `usage.screen_instrument` (Instrument) | 2×2 4×2 | Time on screen today, and when, round a 24-hour dial |
+| Usage | App rails `usage.apps_instrument` (Instrument) | 4×2 | The apps that took the most time today |
+| Usage | Unlock counter `usage.unlocks_instrument` (Instrument) | 2×2 | How often you have unlocked your phone today |
+| Usage | Desk bell `usage.notifications_instrument` (Instrument) | 2×2 | How many notifications today, and how many still wait |
+| Usage | Week blocks `usage.week_instrument` (Instrument) | 4×2 | This week's screen time day by day, a block for each hour |
+| Habits | Habit switches `habits.switches_instrument` (Instrument) | 4×2 | A switch a day; tap today's when it is done |
+| Habits | Habit button `habits.button_instrument` (Instrument) | 2×2 | One press when it is done, and the days in a row |
+| Habits | Habit pegboard `habits.pegboard_instrument` (Instrument) | 2×2 4×2 | Weeks of a habit at a glance; tap today's hole when it is done |
+| Habits | Water beads `habits.abacus_instrument` (Instrument) | 2×2 | Slide a bead for every glass. Tap the figure to take one back |
+| Habits | Pedometer `habits.pedometer_instrument` (Instrument) | 2×2 | Steps so far today. Needs Android 15 |
+| Music | Record player `music.record_instrument` (Instrument) | 4×2 | The track that is playing, with play, pause and skip |
+| Note | Clipboard `note.clipboard_instrument` (Instrument) | 2×2 4×2 | Your checklist with what is left to do |
+| Note | Pinned note `note.sticky_instrument` (Instrument) | 2×2 4×2 | Your note on a pinned sheet of paper |
+| Note | Typewriter `note.typewriter_instrument` (Instrument) | 4×2 | A new quotation every day, typed on a fresh sheet |
+| Photo | Framed photo `photo.frame_instrument` (Instrument) | 2×2 4×2 4×4 | One of your photos in a frame, changing as often as you like |
 | Clock | Dot Matrix `clock.matrix` | 2×2 4×2 4×4 | Hour and minute TextClocks in Doto with a drawn dot colon (stacked on 2×2); LED pulse flipper; hourly day track |
 | Clock | Bold Stack `clock.stack` | 2×2 4×4 | Stacked TextClocks; hourly ruler |
 | Clock | Chronograph `clock.dial` | 2×2 4×4 | AnalogClock hands over bitmap dial; TextClock date window |

@@ -81,60 +81,29 @@ class PlacedTarget extends EditTarget {
   int get hashCode => Object.hash(design, widgetId, configuring);
 }
 
-/// The One Light colour. Choosing one recolours every widget and draft that
-/// wore the previous one; those given their own colour keep it.
-final lightProvider = NotifierProvider<LightNotifier, Color>(LightNotifier.new);
+/// The accent of the Instrument collection. Choosing one recolours every
+/// widget and draft that wore the previous one; those given their own keep it.
+final accentProvider = NotifierProvider<AccentNotifier, Color>(
+  AccentNotifier.new,
+);
 
-class LightNotifier extends Notifier<Color> {
+class AccentNotifier extends Notifier<Color> {
   @override
-  Color build() => ref.read(catalogProvider).light;
+  Color build() => ref.read(catalogProvider).accent;
 
   Future<void> choose(Color color) async {
     final previous = state;
     if (color == previous) return;
-    await _restyleDrafts(
-      ref,
-      (s) => s.accent == previous,
-      (s) => s.copyWith(accent: color),
-    );
-    state = color;
-    await ref.read(engineProvider).setLight(color);
-    ref.invalidate(placedProvider);
-  }
-}
-
-/// The One Light glow, chosen for all widgets under the same rule.
-final glowProvider = NotifierProvider<GlowNotifier, double>(GlowNotifier.new);
-
-class GlowNotifier extends Notifier<double> {
-  @override
-  double build() => ref.read(catalogProvider).glow;
-
-  Future<void> choose(double glow) async {
-    final previous = state;
-    if (glow == previous) return;
-    await _restyleDrafts(
-      ref,
-      (s) => s.glow == previous,
-      (s) => s.copyWith(glow: glow),
-    );
-    state = glow;
-    await ref.read(engineProvider).setGlow(glow);
-    ref.invalidate(placedProvider);
-  }
-}
-
-Future<void> _restyleDrafts(
-  Ref ref,
-  bool Function(WidgetStyle) wears,
-  WidgetStyle Function(WidgetStyle) change,
-) async {
-  final store = ref.read(storeProvider);
-  for (final d in ref.read(catalogProvider).designs.where((d) => d.isLight)) {
-    final draft = store.draft(d.id);
-    if (draft != null && wears(draft)) {
-      await store.saveDraft(d.id, change(draft));
+    final store = ref.read(storeProvider);
+    for (final d in ref.read(catalogProvider).designs) {
+      final draft = store.draft(d.id);
+      if (d.isThemed && draft != null && draft.accent == previous) {
+        await store.saveDraft(d.id, draft.copyWith(accent: color));
+      }
     }
+    state = color;
+    await ref.read(engineProvider).setAccent(color);
+    ref.invalidate(placedProvider);
   }
 }
 
@@ -165,8 +134,7 @@ class StyleNotifier extends AutoDisposeFamilyNotifier<WidgetStyle, EditTarget> {
         ref.read(storeProvider).draft(target.design) ?? _defaults(target);
     switch (target) {
       case DraftTarget():
-        ref.watch(lightProvider);
-        ref.watch(glowProvider);
+        ref.watch(accentProvider);
         return draft();
       case PlacedTarget(:final widgetId, configuring: true):
         // Reconfiguring a widget that already shows this design keeps its look.
@@ -216,14 +184,11 @@ class StyleNotifier extends AutoDisposeFamilyNotifier<WidgetStyle, EditTarget> {
 
   void reset() => update((_) => _defaults(arg));
 
-  /// The design as shipped, in the user's light if it is a One Light one.
+  /// The design as shipped, in the user's accent if its collection has one.
   WidgetStyle _defaults(EditTarget target) {
     final design = ref.read(catalogProvider).design(target.design);
-    return design.isLight
-        ? design.defaults.copyWith(
-            accent: ref.read(lightProvider),
-            glow: ref.read(glowProvider),
-          )
+    return design.isThemed
+        ? design.defaults.copyWith(accent: ref.read(accentProvider))
         : design.defaults;
   }
 }

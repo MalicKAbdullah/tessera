@@ -199,6 +199,10 @@ class _EditorState extends ConsumerState<_Editor>
         ],
       ),
     );
+    final options = [
+      for (final t in design.toggles)
+        if (t.key != ToggleInfo.theme) t,
+    ];
     final sections = <Widget>[
       if (design.motion != null)
         Padding(
@@ -225,11 +229,12 @@ class _EditorState extends ConsumerState<_Editor>
         ),
       if (design.access case final access?) AccessControls(access: access),
       if (content != null) ...contentControls(design.category, widget.target),
-      if (design.toggles.isNotEmpty)
-        _ToggleControls(target: widget.target, toggles: design.toggles),
+      if (design.isThemed)
+        _ThemeControls(target: widget.target, design: design),
+      if (options.isNotEmpty)
+        _ToggleControls(target: widget.target, toggles: options),
       _TypeControls(target: widget.target),
-      if (design.isLight) ...[
-        _LightControls(target: widget.target),
+      if (design.isThemed) ...[
         Section(
           title: 'Tile',
           child: _TileShape(target: widget.target, padded: false),
@@ -415,29 +420,38 @@ class _ToggleControls extends ConsumerWidget {
               ),
               ChoiceToggle() => Padding(
                 padding: const EdgeInsets.symmetric(vertical: Gap.s),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t.label,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: Gap.s),
-                    OptionPicker(
-                      options: t.options,
-                      selected:
-                          style.toggles[t.key] as String? ?? t.defaultValue,
-                      onSelected: (v) =>
-                          notifier.update((s) => s.withToggle(t.key, v)),
-                    ),
-                  ],
-                ),
+                child: _Choice(target: target, toggle: t),
               ),
             },
         ],
       ),
     );
   }
+}
+
+/// A choice under its label.
+class _Choice extends ConsumerWidget {
+  const _Choice({required this.target, required this.toggle});
+  final EditTarget target;
+  final ChoiceToggle toggle;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(toggle.label, style: Theme.of(context).textTheme.bodyMedium),
+      const SizedBox(height: Gap.s),
+      OptionPicker(
+        options: toggle.options,
+        selected:
+            ref.watch(styleProvider(target)).toggles[toggle.key] as String? ??
+            toggle.defaultValue,
+        onSelected: (v) => ref
+            .read(styleProvider(target).notifier)
+            .update((s) => s.withToggle(toggle.key, v)),
+      ),
+    ],
+  );
 }
 
 class _TypeControls extends ConsumerWidget {
@@ -502,11 +516,6 @@ class _TypeControls extends ConsumerWidget {
             display: style.tracking.toStringAsFixed(2),
             onChanged: (v) => notifier.update((s) => s.copyWith(tracking: v)),
           ),
-          if (catalog.design(target.design).isLight)
-            GlowSlider(
-              value: style.glow,
-              onChanged: (v) => notifier.update((s) => s.copyWith(glow: v)),
-            ),
         ],
       ),
     );
@@ -631,20 +640,32 @@ class _ColourControls extends ConsumerWidget {
   }
 }
 
-/// One Light widgets have one colour. The rest of their palette belongs to
-/// the theme, so there is no text or surface colour to pick.
-class _LightControls extends ConsumerWidget {
-  const _LightControls({required this.target});
+/// The one accent and the theme of an Instrument widget. The rest of its
+/// palette belongs to the theme, so there is no text or surface colour to pick.
+class _ThemeControls extends ConsumerWidget {
+  const _ThemeControls({required this.target, required this.design});
   final EditTarget target;
+  final DesignInfo design;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Section(
-    title: 'Light',
-    child: LightRow(
-      selected: ref.watch(styleProvider(target)).accent,
-      onSelected: (c) => ref
-          .read(styleProvider(target).notifier)
-          .update((s) => s.copyWith(accent: c)),
+    title: 'Accent',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AccentRow(
+          selected: ref.watch(styleProvider(target)).accent,
+          onSelected: (c) => ref
+              .read(styleProvider(target).notifier)
+              .update((s) => s.copyWith(accent: c)),
+        ),
+        for (final t in design.toggles)
+          if (t is ChoiceToggle && t.key == ToggleInfo.theme)
+            Padding(
+              padding: const EdgeInsets.only(top: Gap.l),
+              child: _Choice(target: target, toggle: t),
+            ),
+      ],
     ),
   );
 }

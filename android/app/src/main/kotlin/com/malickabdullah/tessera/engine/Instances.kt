@@ -68,7 +68,7 @@ object Instances {
     }
 
     /**
-     * A version without the One Light collection drew an unbound widget as its
+     * A version without the Instrument collection drew an unbound widget as its
      * slot's classic default without storing that. The first run of this one
      * over such an install stores it for every widget already placed, and
      * gives each its own copy of the content they shared.
@@ -97,11 +97,11 @@ object Instances {
         prefs(context).edit().remove(AWAITS_TYPED).apply()
     }
 
-    /** An unchosen binding: [design] as it comes, in the user's light if it is a One Light one. */
+    /** An unchosen binding: [design] as it comes, in the user's accent if its collection has one. */
     fun default(context: Context, design: WidgetDesign): Binding {
         val style = design.defaults
-        val lit = if (design.collection == WidgetCollection.LIGHT) LightChoice.applyTo(context, style) else style
-        return Binding(design.id, lit, chosen = false)
+        val own = if (design.collection.themed) style.copy(accent = AccentChoice.get(context)) else style
+        return Binding(design.id, own, chosen = false)
     }
 
     /** The [WidgetDesign.liveKey] the instance was last drawn with. */

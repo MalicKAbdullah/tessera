@@ -215,14 +215,10 @@ class Engine {
   Future<void> openAccessSettings(String id) =>
       _channel.invokeMethod('openAccessSettings', {'id': id});
 
-  /// Makes [color] the One Light colour, on every placed widget that wore
-  /// the previous one too.
-  Future<void> setLight(Color color) =>
-      _channel.invokeMethod('setLight', {'color': color.toARGB32()});
-
-  /// The glow of every One Light widget that wears the last one.
-  Future<void> setGlow(double glow) =>
-      _channel.invokeMethod('setGlow', {'glow': glow});
+  /// Makes [color] the Instrument accent, on every placed widget that wore
+  /// the last one.
+  Future<void> setAccent(Color color) =>
+      _channel.invokeMethod('setAccent', {'color': color.toARGB32()});
 
   Future<LaunchTarget?> launchTarget() async => LaunchTarget.fromMap(
     await _channel.invokeMethod<Map<Object?, Object?>>('launchTarget'),

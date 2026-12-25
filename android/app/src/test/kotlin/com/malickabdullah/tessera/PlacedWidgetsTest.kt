@@ -14,20 +14,19 @@ import androidx.work.Configuration
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.malickabdullah.tessera.data.DataUsage
+import com.malickabdullah.tessera.engine.AccentChoice
 import com.malickabdullah.tessera.engine.Binding
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Engine
 import com.malickabdullah.tessera.engine.Instances
-import com.malickabdullah.tessera.engine.LightChoice
 import com.malickabdullah.tessera.engine.LiveService
 import com.malickabdullah.tessera.engine.Registry
-import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Slots
 import com.malickabdullah.tessera.engine.liveToggle
 import com.malickabdullah.tessera.security.Vault
-import com.malickabdullah.tessera.visual.Shots.with
 import com.malickabdullah.tessera.widgets.BatterySmallWidget
 import com.malickabdullah.tessera.widgets.ClockSmallWidget
+import com.malickabdullah.tessera.widgets.MusicWidget
 import com.malickabdullah.tessera.widgets.NetworkSmallWidget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,7 +41,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowAlarmManager
 
-/** What a placed widget is bound to, across updates and changes of the collection's light. */
+/** What a placed widget is bound to, across updates and changes of the collection's accent. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h914dp-420dpi")
@@ -83,57 +82,36 @@ class PlacedWidgetsTest {
         assertFalse("nobody chose it", shows(before).chosen)
 
         val after = place(BatterySmallWidget::class.java)
-        assertEquals("battery.light", shows(after).designId)
+        assertEquals("battery.gauge_instrument", shows(after).designId)
         assertEquals("battery.cell", shows(before).designId)
     }
 
     @Test
-    fun aFreshInstallStartsWithOneLightEvenAfterALaterUpdate() {
+    fun aFreshInstallStartsWithInstrumentEvenAfterALaterUpdate() {
         installedAt(1_000, 1_000)
         Engine.restore(context)
         installedAt(1_000, 2_000)
-        assertEquals("clock.light", shows(place(ClockSmallWidget::class.java)).designId)
+        assertEquals("clock.dial_instrument", shows(place(ClockSmallWidget::class.java)).designId)
     }
 
     @Test
-    fun aNewGlowChangesOnlyWidgetsThatWoreTheLastOne() {
-        installedAt(first = 1_000, last = 1_000)
-        val follows = place(BatterySmallWidget::class.java)
-        val own = place(BatterySmallWidget::class.java)
-        val light = Registry.design("battery.light")
-        Instances.put(context, own, Binding(light.id, light.defaults.copy(glow = 0.4f)))
-
-        LightChoice.setGlow(context, 0f)
-
-        assertEquals(0f, shows(follows).style.glow)
-        assertEquals(0.4f, shows(own).style.glow)
-        assertEquals("a new widget starts with it", 0f, shows(place(ClockSmallWidget::class.java)).style.glow)
-    }
-
-    @Test
-    fun aStyleStoredBeforeTheGlowSettingKeepsTheDesignedGlow() {
-        val stored = Registry.design("battery.light").defaults.toJson().apply { remove("glow") }
-        assertEquals(Style.GLOW, Style.parse(stored).glow)
-    }
-
-    @Test
-    fun aNewLightRecoloursOnlyWidgetsThatWoreTheLastOne() {
+    fun aNewAccentRecoloursOnlyWidgetsThatWoreTheLastOne() {
         installedAt(1_000, 1_000)
         val follows = place(ClockSmallWidget::class.java)
         val own = place(BatterySmallWidget::class.java)
         val classic = place(BatterySmallWidget::class.java)
-        val light = Registry.design("battery.light")
+        val gauge = Registry.design("battery.gauge_instrument")
         val old = Registry.design("battery.cell")
-        Instances.put(context, own, Binding(light.id, light.defaults.copy(accent = 0xFF112233.toInt())))
-        Instances.put(context, classic, Binding(old.id, old.defaults.copy(accent = LightChoice.get(context))))
+        Instances.put(context, own, Binding(gauge.id, gauge.defaults.copy(accent = 0xFF112233.toInt())))
+        Instances.put(context, classic, Binding(old.id, old.defaults.copy(accent = AccentChoice.get(context))))
         Engine.renderAll(context)
 
-        LightChoice.set(context, 0xFF3AA0FF.toInt())
+        AccentChoice.set(context, 0xFF3AA0FF.toInt())
 
         assertEquals(0xFF3AA0FF.toInt(), shows(follows).style.accent)
         assertEquals(0xFF112233.toInt(), shows(own).style.accent)
-        assertEquals(light.defaults.accent, shows(classic).style.accent)
-        assertEquals("a new widget starts in the light", 0xFF3AA0FF.toInt(), shows(place(ClockSmallWidget::class.java)).style.accent)
+        assertEquals(gauge.defaults.accent, shows(classic).style.accent)
+        assertEquals("a new widget starts in it", 0xFF3AA0FF.toInt(), shows(place(ClockSmallWidget::class.java)).style.accent)
     }
 
     @Test
@@ -152,12 +130,12 @@ class PlacedWidgetsTest {
         installedAt(1_000, 1_000)
         LiveService.onAppOpened()
         val app = shadowOf(context as Application)
-        val id = place(NetworkSmallWidget::class.java)
+        val id = place(MusicWidget::class.java)
         Engine.renderAll(context)
         assertNull(app.peekNextStartedService())
 
-        val speed = Registry.design("network.speed")
-        Instances.put(context, id, Binding(speed.id, speed.defaults.with(liveToggle.key, true)))
+        val player = Registry.design("music.record_instrument")
+        Instances.put(context, id, Binding(player.id, player.defaults.with(liveToggle.key, true)))
         Engine.onPlacementChanged(context)
         assertEquals(LiveService::class.java.name, app.peekNextStartedService().component!!.className)
     }
@@ -168,12 +146,12 @@ class PlacedWidgetsTest {
         // Robolectric's phone counts no traffic, so the count to end is written here.
         Vault.writeText(context, DataUsage.DOC, "{}")
         val id = place(NetworkSmallWidget::class.java)
-        val speed = Registry.design("network.speed")
-        Instances.put(context, id, Binding(speed.id, speed.defaults))
-        assertTrue(Vault.exists(context, DataUsage.DOC))
+        val meter = Registry.defaultFor(Slots.forWidget(manager, id))
+        Instances.put(context, id, Binding(meter.id, meter.defaults))
         Engine.onPlacementChanged(context)
         assertTrue(Vault.exists(context, DataUsage.DOC))
-        Instances.put(context, id, Binding("clock.light", Registry.design("clock.light").defaults))
+        val clock = Registry.design("clock.dial_instrument")
+        Instances.put(context, id, Binding(clock.id, clock.defaults))
         Engine.onPlacementChanged(context)
         assertFalse(Vault.exists(context, DataUsage.DOC))
     }

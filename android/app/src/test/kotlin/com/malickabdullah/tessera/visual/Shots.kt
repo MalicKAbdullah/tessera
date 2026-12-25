@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.provider.Settings
 import android.text.format.DateFormat
 import android.view.Gravity
+import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.engine.BgKind
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Overlay
@@ -15,12 +16,10 @@ import com.malickabdullah.tessera.engine.Registry
 import com.malickabdullah.tessera.engine.Renderer
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
-import com.malickabdullah.tessera.engine.WidgetCollection
 import com.malickabdullah.tessera.engine.WidgetDesign
 import com.malickabdullah.tessera.engine.liveToggle
 import com.malickabdullah.tessera.engine.luminance
 import com.malickabdullah.tessera.engine.themeToggle
-import org.json.JSONObject
 import java.io.File
 import java.util.Calendar
 import java.util.TimeZone
@@ -31,9 +30,12 @@ import kotlin.math.sin
 /** Surface family a screenshot is taken in. */
 enum class Theme(val id: String) { LIGHT("light"), DARK("dark") }
 
-/** One screenshot: a design at a size, in a theme, showing one data state. */
-data class Shot(val design: WidgetDesign, val size: SizeClass, val theme: Theme, val state: DataState) {
-    val name: String get() = "${design.id}_${size.id}_${theme.id}_${state.id}"
+/**
+ * One screenshot: a design at a size, in a theme, showing one data state.
+ * [bare] switches off every secondary line the design lets the user switch off.
+ */
+data class Shot(val design: WidgetDesign, val size: SizeClass, val theme: Theme, val state: DataState, val bare: Boolean = false) {
+    val name: String get() = "${design.id}_${size.id}_${theme.id}_${state.id}" + if (bare) "_bare" else ""
 }
 
 object Shots {
@@ -54,20 +56,16 @@ object Shots {
         Category.MUSIC -> listOf(DataState.FULL, DataState.STALE, DataState.LIVE, DataState.EMPTY, DataState.DENIED)
     }
 
-    /** [style] with the choices that show all a design can draw: a goal, a limit, the storage shares. */
-    fun chosen(design: WidgetDesign, style: Style): Style = when (design.id) {
-        "usage.screen_light" -> style.with("goal", "4")
-        "network.month_light" -> style.with("limit", "20")
-        "device.storage_light" -> style.with("shares", true)
-        else -> style
-    }
-
     fun of(category: Category): List<Shot> = Registry.designs.filter { it.category == category }.flatMap { d ->
         d.sizes.flatMap { size ->
             Theme.entries.flatMap { theme -> states(category).map { Shot(d, size, theme, it) } } +
-                listOf(DataState.LONG, DataState.LONG12).map { Shot(d, size, Theme.DARK, it) }
+                listOf(DataState.LONG, DataState.LONG12).map { Shot(d, size, Theme.DARK, it) } +
+                if (extras(d).isEmpty()) emptyList() else Theme.entries.map { Shot(d, size, it, DataState.FULL, bare = true) }
         }
     }
+
+    /** The secondary lines [design] offers to switch off. */
+    fun extras(design: WidgetDesign) = design.toggles.filter { it in Extra.all }
 
     fun isLight(style: Style) = style.bg.kind != BgKind.TRANSPARENT && luminance(style.bg.color) > 0.5f
 
@@ -78,7 +76,7 @@ object Shots {
      */
     fun style(design: WidgetDesign, theme: Theme): Style {
         val d = design.defaults
-        if (design.collection == WidgetCollection.LIGHT) return d.with(themeToggle.key, theme.id)
+        if (design.collection.themed) return d.with(themeToggle.key, theme.id)
         if (isLight(d) == (theme == Theme.LIGHT)) return d
         return when (theme) {
             Theme.DARK -> d.copy(
@@ -94,9 +92,6 @@ object Shots {
         }
     }
 
-    /** [this] with option [key] set to [value]. */
-    fun Style.with(key: String, value: Any) = copy(toggles = JSONObject(toggles.toString()).put(key, value))
-
     /** Problems a render reveals that a picture might hide, e.g. clock text wider than its overlay. */
     val warnings = mutableListOf<String>()
 
@@ -106,7 +101,8 @@ object Shots {
         val h = shot.size.heightDp.toFloat()
         val scale = pxPerDp ?: Renderer.bitmapScale(w, h, DENSITY)
         Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, if (shot.state == DataState.LONG12) "12" else "24")
-        var style = chosen(shot.design, style(shot.design, shot.theme))
+        var style = style(shot.design, shot.theme)
+        if (shot.bare) extras(shot.design).forEach { style = style.with(it.key, false) }
         // The longest second-city label Dual Time offers.
         if (shot.state.long) style = style.with("zone", "America/Los_Angeles")
         if (shot.state.live) style = style.with(liveToggle.key, true)

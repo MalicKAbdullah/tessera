@@ -7,7 +7,6 @@ import com.malickabdullah.tessera.designs.clock.clockDesigns
 import com.malickabdullah.tessera.designs.countdown.countdownDesigns
 import com.malickabdullah.tessera.designs.device.deviceDesigns
 import com.malickabdullah.tessera.designs.habits.habitsDesigns
-import com.malickabdullah.tessera.designs.light.LightColour
 import com.malickabdullah.tessera.designs.music.musicDesigns
 import com.malickabdullah.tessera.designs.network.networkDesigns
 import com.malickabdullah.tessera.designs.note.noteDesigns
@@ -47,16 +46,15 @@ object Registry {
     /** What a new widget shows until the user picks: the first design of the first collection that fills the slot. */
     fun defaultFor(slot: Slot): WidgetDesign = fitting(slot).minBy { it.collection.ordinal }
 
-    /** What a widget placed before the One Light collection shows while the user has not picked a design for it. */
+    /** What a widget placed before the Instrument collection shows while the user has not picked a design for it. */
     fun classicDefaultFor(slot: Slot): WidgetDesign = fitting(slot).first { it.collection == WidgetCollection.CLASSIC }
 
     fun catalog(context: Context): JSONObject = JSONObject()
         .put("fonts", Fonts.catalog())
-        .put("light", LightChoice.get(context).toLong() and 0xFFFFFFFFL)
-        .put("glow", LightChoice.glow(context).toDouble())
+        .put("accent", AccentChoice.get(context).toLong() and 0xFFFFFFFFL)
         .put(
-            "lights",
-            JSONArray(LightColour.entries.map { JSONObject().put("label", it.label).put("color", it.argb.toLong() and 0xFFFFFFFFL) }),
+            "accents",
+            JSONArray(AccentColour.entries.map { JSONObject().put("label", it.label).put("color", it.argb.toLong() and 0xFFFFFFFFL) }),
         )
         .put("collections", JSONArray(WidgetCollection.entries.map { JSONObject().put("id", it.id).put("label", it.label) }))
         .put(

@@ -123,14 +123,13 @@ void main() {
         },
       ],
       'collections': [
-        {'id': 'light', 'label': 'One Light'},
+        {'id': 'instrument', 'label': 'Instrument'},
         {'id': 'classic', 'label': 'Classic'},
       ],
-      'lights': [
+      'accents': [
         {'label': 'Amber', 'color': 0xFFFFA62B},
       ],
-      'light': 0xFFFFA62B,
-      'glow': 1.0,
+      'accent': 0xFFFFA62B,
       'categories': [
         {'id': 'clock', 'label': 'Clock'},
       ],
@@ -184,15 +183,6 @@ void main() {
       'system',
       '24',
     ]);
-  });
-
-  test('glow round-trips, and a style without one has the designed glow', () {
-    final json = _style.copyWith(glow: 0).toJson();
-    expect(WidgetStyle.fromJson(json).glow, 0);
-    expect(
-      WidgetStyle.fromJson(json..remove('glow')).glow,
-      WidgetStyle.normalGlow,
-    );
   });
 
   group('WidgetContent', () {

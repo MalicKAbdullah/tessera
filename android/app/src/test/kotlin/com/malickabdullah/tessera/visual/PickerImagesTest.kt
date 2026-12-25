@@ -30,6 +30,10 @@ class PickerImagesTest {
     private val Slot.attribute get() = "android:previewImage=\"@drawable/preview_$key\""
 
     private fun draw() {
+        (Slots.all - Slots.filled.toSet()).forEach { slot ->
+            slot.image.delete()
+            slot.info.writeText(slot.info.readText().replace("${slot.attribute}\n    ", ""))
+        }
         val context: Context = ApplicationProvider.getApplicationContext()
         ScreenshotEnv.apply(context)
         Slots.filled.forEach { slot ->
@@ -45,12 +49,10 @@ class PickerImagesTest {
     }
 
     @Test
-    fun everySlotInThePickerHasItsPicture() {
+    fun everySlotInThePickerAndNoOtherHasItsPicture() {
         if (System.getProperty("tessera.previews").toBoolean()) draw()
-        assertEquals(
-            "Redraw the pictures, see the class comment",
-            emptyList<String>(),
-            Slots.filled.filterNot { it.image.exists() && it.attribute in it.info.readText() }.map { it.key },
-        )
+        val pictured = Slots.all.filter { it.image.exists() || it.attribute in it.info.readText() }
+        assertEquals("Redraw the pictures, see the class comment", Slots.filled.map { it.key }, pictured.map { it.key })
+        assertEquals("Each has both the picture and its attribute", emptyList<String>(), pictured.filterNot { it.image.exists() && it.attribute in it.info.readText() }.map { it.key })
     }
 }

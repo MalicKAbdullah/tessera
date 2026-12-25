@@ -1,0 +1,4 @@
+New: Instrument, a collection of clocks, dials, gauges and paper drawn like real objects.
+It covers time, weather, calendar, sun and moon, battery, network, phone use, habits, music and more.
+Choose one accent colour, dark or light, and which extra lines each widget shows.
+Widgets you already placed stay as they are, and the earlier designs are under Classic.

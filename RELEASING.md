@@ -17,6 +17,7 @@ This app ships **signed APKs** to GitHub Releases automatically via the
 3. The workflow builds signed APKs (universal + `arm64-v8a` + `armeabi-v7a` +
    `x86_64`) and publishes a **GitHub Release** for the tag with auto-generated
    notes. Most phones want the `arm64-v8a` APK; grab `universal` if unsure.
+   The `update` files are copies of the phone APKs for the in-app updater.
 
 You can also run it manually: **Actions → Release → Run workflow**.
 

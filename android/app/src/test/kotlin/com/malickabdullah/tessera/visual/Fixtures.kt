@@ -16,6 +16,7 @@ import com.malickabdullah.tessera.data.DeviceKind
 import com.malickabdullah.tessera.data.LinkedBattery
 import com.malickabdullah.tessera.data.Marks
 import com.malickabdullah.tessera.data.MediaState
+import com.malickabdullah.tessera.data.MobileSignal
 import com.malickabdullah.tessera.data.MonthData
 import com.malickabdullah.tessera.data.NotificationDay
 import com.malickabdullah.tessera.data.Ringer
@@ -352,6 +353,11 @@ open class FixedData(context: Context, state: DataState, private val photoDir: F
         else -> listOf(LinkedBattery("Buds", DeviceKind.EARBUDS, 85), LinkedBattery("Watch", DeviceKind.WATCH, 34))
     }
     override val switches = SwitchState(wifi = !empty, bluetooth = !empty, torch = long, ringer = if (long) Ringer.VIBRATE else Ringer.RING)
+    override val mobileSignal = when {
+        empty -> MobileSignal(false, null, null)
+        long -> MobileSignal(true, 4, "Vodafone Wednesday Business Network")
+        else -> MobileSignal(true, 3, "Vodafone")
+    }
     override val marks: Marks = when {
         empty -> Marks(emptyMap(), emptyMap())
         else -> Marks(

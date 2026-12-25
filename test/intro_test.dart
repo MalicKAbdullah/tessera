@@ -18,7 +18,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(intro, findsNothing);
     expect(container.read(storeProvider).introSeen, isTrue);
-    expect(find.text('The time lit from behind.'), findsOneWidget);
+    expect(find.text('Split-flap cards.'), findsOneWidget);
   });
 
   testWidgets('skipping ends the intro early and remembers it', (tester) async {
@@ -42,7 +42,7 @@ void main() {
     await tester.pump();
     expect(intro, findsNothing);
     await tester.pumpAndSettle();
-    expect(find.text('The time lit from behind.'), findsOneWidget);
+    expect(find.text('Split-flap cards.'), findsOneWidget);
   });
 
   testWidgets('the launcher configure flow never shows the intro', (

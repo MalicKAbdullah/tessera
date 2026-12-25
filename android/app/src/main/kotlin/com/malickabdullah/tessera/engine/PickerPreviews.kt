@@ -14,8 +14,8 @@ import java.time.ZonedDateTime
 
 /**
  * What the launcher's widget picker shows for each slot: the widget a user
- * would get there, drawn by the same renderer in the chosen light. Android
- * keeps the pictures, so each is sent once per app version and light.
+ * would get there, drawn by the same renderer in the chosen accent. Android
+ * keeps the pictures, so each is sent once per app version and accent.
  * Launchers can show generated previews from Android 15;
  * before that they show the `previewImage` of the provider.
  */
@@ -35,7 +35,7 @@ object PickerPreviews {
     }
 
     private fun edition(context: Context) =
-        "${context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode}|${LightChoice.get(context)}|${LightChoice.glow(context)}"
+        "${context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode}|${AccentChoice.get(context)}"
 
     class PreviewWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
         override fun doWork(): Result {

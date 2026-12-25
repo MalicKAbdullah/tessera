@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:core_star/core_star.dart';
 import 'package:core_theme/core_theme.dart';
 import 'package:core_update/core_update.dart';
 import 'package:flutter/material.dart';
@@ -61,30 +62,32 @@ const catalog = Catalog(
     FontInfo('serif', 'Instrument Serif', [400]),
   ],
   collections: [
-    CollectionInfo('light', 'One Light'),
+    CollectionInfo('instrument', 'Instrument'),
     CollectionInfo('classic', 'Classic'),
   ],
-  lights: [
-    LightInfo('Amber', Color(0xFFFFA62B)),
-    LightInfo('Sky', Color(0xFF3AA0FF)),
+  accents: [
+    AccentInfo('Amber', Color(0xFFFFA62B)),
+    AccentInfo('Sky', Color(0xFF3AA0FF)),
   ],
-  light: Color(0xFFFFA62B),
-  glow: 1,
+  accent: Color(0xFFFFA62B),
   categories: [CategoryInfo('clock', 'Clock'), CategoryInfo('note', 'Note')],
   designs: [
     DesignInfo(
-      id: 'clock.light',
+      id: 'clock.flip_instrument',
       category: 'clock',
-      collection: 'light',
-      name: 'Clock',
-      blurb: 'The time lit from behind.',
+      collection: 'instrument',
+      name: 'Flip clock',
+      blurb: 'Split-flap cards.',
       motion: null,
-      sizes: [
-        SizeInfo('small', 2, 2, 170, 170),
-        SizeInfo('wide', 4, 2, 350, 170),
-      ],
+      sizes: [SizeInfo('wide', 4, 2, 350, 170)],
       defaults: style,
       toggles: [
+        ChoiceToggle('theme', 'Theme', {
+          'system': 'System',
+          'dark': 'Dark',
+          'light': 'Light',
+        }, 'system'),
+        SwitchToggle('date', 'Date', true),
         SwitchToggle('live', 'Live', false, note: 'Costs.', access: access),
       ],
     ),
@@ -202,15 +205,10 @@ class FakeEngine extends Engine {
   Future<AccessState> requestAccess(String id) =>
       Future.value(accessState = answer);
 
-  Color? light;
+  Color? accent;
 
   @override
-  Future<void> setLight(Color color) async => light = color;
-
-  double? glow;
-
-  @override
-  Future<void> setGlow(double value) async => glow = value;
+  Future<void> setAccent(Color color) async => accent = color;
 
   /// What the photo picker returns; null is a cancelled pick.
   String? pickedBackground;
@@ -258,10 +256,37 @@ class FakeUpdateService implements IUpdateService {
   }
 }
 
+class _MemoryStarStore implements StarStore {
+  String? value;
+
+  @override
+  Future<String?> read() async => value;
+
+  @override
+  Future<void> write(String value) async => this.value = value;
+}
+
+/// The star request of an app installed at [installedAt], just now unless
+/// given. Pages it opens are added to [opened].
+StarPrompt fakeStar({DateTime? installedAt, List<Uri>? opened}) => StarPrompt(
+  const StarProject(
+    appName: 'Tessera',
+    owner: 'MalicKAbdullah',
+    repo: 'tessera',
+  ),
+  store: _MemoryStarStore(),
+  installTime: () async => installedAt ?? DateTime.now(),
+  launch: (link) async {
+    opened?.add(link);
+    return true;
+  },
+);
+
 Future<ProviderContainer> fakeContainer(
   FakeEngine engine, {
   Map<String, Object> prefs = const {},
   IUpdateService? updates,
+  StarPrompt? star,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final sp = await SharedPreferences.getInstance();
@@ -277,6 +302,7 @@ Future<ProviderContainer> fakeContainer(
       appearanceProvider.overrideWithValue(appearance),
       updateServiceProvider.overrideWithValue(updates ?? FakeUpdateService()),
       appVersionProvider.overrideWith((ref) => '0.2.1'),
+      starPromptProvider.overrideWithValue(star ?? fakeStar()),
     ],
   );
 }

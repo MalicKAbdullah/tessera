@@ -34,15 +34,15 @@ class ContactSheetTest {
         ScreenshotEnv.apply(context)
         File(out).mkdirs()
         Category.entries.filter { Shots.of(it).isNotEmpty() }.forEach { sheet(context, it, File(out, "${it.id}.png")) }
-        lightSheet(context, File(out, "one-light.png"))
+        familySheet(context, File(out, "instrument.png"))
     }
 
-    /** Every One Light picture close together, to judge whether they are one family. */
-    private fun lightSheet(context: Context, file: File) {
+    /** Every small Instrument picture close together, to judge whether they are one family. */
+    private fun familySheet(context: Context, file: File) {
         val px = 1.5f
         val gap = 14f
         val columns = 8
-        val shots = Category.entries.flatMap(Shots::of).filter { it.design.collection == WidgetCollection.LIGHT && it.size == SizeClass.SMALL }
+        val shots = Category.entries.flatMap(Shots::of).filter { it.design.collection == WidgetCollection.INSTRUMENT && it.size == SizeClass.SMALL }
         val side = SizeClass.SMALL.widthDp * px
         val rows = (shots.size + columns - 1) / columns
         val sheet = Bitmap.createBitmap((gap + columns * (side + gap)).toInt(), (gap + rows * (side + gap)).toInt(), Bitmap.Config.ARGB_8888)

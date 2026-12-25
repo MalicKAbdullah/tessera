@@ -3,8 +3,6 @@ package com.malickabdullah.tessera
 import android.app.usage.UsageEvents.Event
 import com.malickabdullah.tessera.data.ScreenUseSource
 import com.malickabdullah.tessera.data.UseEvent
-import com.malickabdullah.tessera.designs.habits.HabitLight
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
@@ -66,14 +64,5 @@ class PhoneDataTest {
         val (day, _) = summarize(UseEvent(Event.KEYGUARD_HIDDEN, at(7, 30)), UseEvent(Event.KEYGUARD_HIDDEN, at(12, 0)))
         assertEquals(listOf(450, 720), day.unlocks)
         assertEquals(1, day.unlocksBy(9 * 60))
-    }
-
-    @Test
-    fun aStreakStandsUntilTheDayIsOver() {
-        val today = LocalDate.of(2026, 9, 30)
-        val done = setOf(today.minusDays(1), today.minusDays(2), today.minusDays(4))
-        assertEquals(2, HabitLight.streak(done, today))
-        assertEquals(3, HabitLight.streak(done + today, today))
-        assertEquals(0, HabitLight.streak(done, today.plusDays(1)))
     }
 }

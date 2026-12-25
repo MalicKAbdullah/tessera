@@ -75,12 +75,16 @@ class Scene(
     /** Bitmap bytes this widget's RemoteViews may carry in all: the main bitmap plus every overlay frame. */
     val bitmapBudget: Long,
 ) : SceneInputs(inputs.context, inputs.design, inputs.style, inputs.data, inputs.now, inputs.phoneNight) {
+    /** This scene in another style, on [canvas]. */
+    fun restyled(style: Style, canvas: Canvas) =
+        Scene(SceneInputs(context, design, style, data, now, phoneNight), canvas, w, h, bitmapScale, bitmapBudget)
+
     val overlays = mutableListOf<Overlay>()
 
     /** Parts of the widget with their own tap, over the tap that opens the editor. */
     val taps = mutableListOf<TapZone>()
 
-    /** Every string a [com.malickabdullah.tessera.designs.light.LightKit] design set, in dp, in drawing order. */
+    /** Every string a [com.malickabdullah.tessera.designs.instrument.InstrumentKit] design set, in dp, in drawing order. */
     val texts = mutableListOf<TextMark>()
 
     val text: Int get() = style.text
@@ -226,8 +230,23 @@ class Scene(
 /** [rect] in widget dp; [label] is read out by screen readers. */
 class TapZone(val rect: RectF, val action: PendingIntent, val label: String)
 
+/** What a string on the bitmap is to its reader. */
+enum class TextRole {
+    /** A figure or the widget's own words; part of one is wrong or useless. */
+    WORDS,
+
+    /** A name or sentence from outside the app, of any length: an event, a track, a note. It may end in an ellipsis. */
+    NAME,
+
+    /** Lettering that is part of the object and not there to be read. */
+    TEXTURE,
+}
+
 /** A string on the bitmap: [box] spans its width from cap height to baseline, and descenders reach [bottom]. */
-class TextMark(val text: String, val box: RectF, val bottom: Float)
+class TextMark(val text: String, val box: RectF, val bottom: Float, val role: TextRole, val cut: Boolean) {
+    /** The last line of a text whose rest did not fit. */
+    fun shortened() = TextMark(text, box, bottom, role, cut = true)
+}
 
 /** Whether the phone is in its dark theme. */
 val Context.night: Boolean
@@ -249,14 +268,4 @@ sealed class Overlay(val rect: RectF) {
     class Analog(rect: RectF, val hour: Int, val minute: Int) : Overlay(rect)
 
     class Flipper(rect: RectF, val intervalMs: Int, val frames: List<Bitmap>) : Overlay(rect)
-}
-
-fun withAlpha(color: Int, alpha: Float): Int =
-    ((((color ushr 24) and 0xFF) * alpha).toInt().coerceIn(0, 255) shl 24) or (color and 0x00FFFFFF)
-
-fun luminance(color: Int): Float {
-    val r = (color shr 16 and 0xFF) / 255f
-    val g = (color shr 8 and 0xFF) / 255f
-    val b = (color and 0xFF) / 255f
-    return 0.2126f * r + 0.7152f * g + 0.0722f * b
 }

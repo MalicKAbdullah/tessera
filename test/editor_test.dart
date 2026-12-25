@@ -10,6 +10,7 @@ import 'package:tessera/src/features/editor/widgets/photo_controls.dart';
 import 'package:tessera/src/features/widgets/models/catalog.dart';
 import 'package:tessera/src/features/widgets/models/widget_style.dart';
 import 'package:tessera/src/features/widgets/providers/widget_providers.dart';
+import 'package:tessera/src/features/widgets/widgets/native_preview.dart';
 import 'package:tessera/src/features/widgets/services/engine.dart';
 
 import 'support/fake_app.dart';
@@ -199,24 +200,40 @@ void main() {
     expect(find.text('gallery'), findsOneWidget);
   });
 
-  testWidgets('a One Light design offers its light but no surface', (
-    tester,
-  ) async {
-    tester.view
-      ..physicalSize = const Size(411, 2600)
-      ..devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final container = await fakeContainer(FakeEngine());
-    await tester.pumpWidget(
-      themed(container, const DraftEditorScreen(design: 'clock.light')),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('LIGHT'), findsOneWidget);
-    expect(find.text('Weight'), findsOneWidget);
-    expect(find.text('Corners'), findsOneWidget);
-    expect(find.text('SURFACE'), findsNothing);
-    expect(find.text('Padding'), findsNothing);
-  });
+  testWidgets(
+    'an Instrument design offers its accent, theme and extras but no surface',
+    (tester) async {
+      tester.view
+        ..physicalSize = const Size(411, 2600)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final container = await fakeContainer(FakeEngine());
+      await tester.pumpWidget(
+        themed(
+          container,
+          const DraftEditorScreen(design: 'clock.flip_instrument'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('ACCENT'), findsOneWidget);
+      expect(find.text('Theme'), findsOneWidget);
+      expect(find.text('Date'), findsOneWidget);
+      expect(find.text('Size'), findsOneWidget);
+      expect(find.text('Spacing'), findsOneWidget);
+      expect(find.text('Opacity'), findsOneWidget);
+      expect(find.text('Weight'), findsOneWidget);
+      expect(find.text('Corners'), findsOneWidget);
+      expect(find.text('SURFACE'), findsNothing);
+      expect(find.text('Padding'), findsNothing);
+
+      WidgetStyle shown() =>
+          tester.widget<NativePreview>(find.byType(NativePreview)).style;
+      await tester.tap(find.text('Dark'));
+      await tester.tap(find.text('Date'));
+      await tester.pumpAndSettle();
+      expect(shown().toggles, {'theme': 'dark', 'date': false});
+    },
+  );
 
   testWidgets('an option asks for its access when switched on, once', (
     tester,
@@ -228,7 +245,10 @@ void main() {
     final engine = FakeEngine();
     final container = await fakeContainer(engine);
     await tester.pumpWidget(
-      themed(container, const DraftEditorScreen(design: 'clock.light')),
+      themed(
+        container,
+        const DraftEditorScreen(design: 'clock.flip_instrument'),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.text(access.off), findsNothing);

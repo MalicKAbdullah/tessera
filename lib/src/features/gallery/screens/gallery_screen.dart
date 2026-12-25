@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:core_star/core_star.dart';
 import 'package:core_theme/core_theme.dart';
 import 'package:core_ui/core_ui.dart';
 import 'package:core_update/core_update.dart';
@@ -12,6 +15,7 @@ import '../../editor/widgets/controls.dart';
 import '../../intro/intro_overlay.dart';
 import '../../settings/settings_providers.dart';
 import '../../widgets/models/catalog.dart';
+import '../../widgets/models/widget_style.dart';
 import '../../widgets/providers/widget_providers.dart';
 import '../../widgets/widgets/native_preview.dart';
 
@@ -19,7 +23,8 @@ import '../../widgets/widgets/native_preview.dart';
 String designHeroTag(String design) => 'design-$design';
 String placedHeroTag(int widgetId) => 'placed-$widgetId';
 
-/// Every design, one collection at a time, by category. With [configuring]
+/// Every design, one collection at a time, by category, those that follow the
+/// phone's theme in dark and light together. With [configuring]
 /// set, the launcher is placing that widget and only designs that fit its
 /// slot are offered; with [changing] set, the same for a widget already
 /// placed, which takes the design tapped.
@@ -168,6 +173,12 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
             (slot == null || d.sizes.any((s) => s.id == slot.size)))
           d,
     ];
+    final sections = [
+      for (final c in catalog.categories)
+        if (designs.where((d) => d.category == c.id).toList() case final own
+            when own.isNotEmpty)
+          (category: c, designs: own),
+    ];
     final configuring = widget.slotOf != null;
     final gallery = Scaffold(
       body: SafeArea(
@@ -196,6 +207,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
             ),
             if (!configuring) ...[
               const SliverToBoxAdapter(child: _Update()),
+              const SliverToBoxAdapter(child: _Star()),
               if (placed.isNotEmpty)
                 SliverToBoxAdapter(
                   child: Entrance(
@@ -227,43 +239,52 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
                 child: _Empty(configuring: configuring),
               )
             else
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  Gap.l,
-                  Gap.s,
-                  Gap.l,
-                  Gap.xxl * 2,
-                ),
-                sliver: SliverGrid.builder(
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 480,
-                    mainAxisSpacing: Gap.xl,
-                    crossAxisSpacing: Gap.m,
-                    childAspectRatio: 1.0,
+              for (final (n, section) in sections.indexed) ...[
+                if (category == null)
+                  SliverToBoxAdapter(
+                    child: _CategoryTitle(section.category.label),
                   ),
-                  itemCount: designs.length,
-                  itemBuilder: (context, i) {
-                    final d = designs[i];
-                    return Entrance(
-                      key: ValueKey('${category ?? 'all'}/${d.id}'),
-                      animation: _grid,
-                      index: i,
-                      child: _DesignCard(
-                        design: d,
-                        widgetId: widget.changing,
-                        size: slot == null ? d.sizes.first : d.size(slot.size),
-                        onTap: () => switch (widget) {
-                          GalleryScreen(changing: final id?) => _take(id, d),
-                          GalleryScreen(configuring: final id?) => context.go(
-                            '/configure/$id/${d.id}',
-                          ),
-                          _ => context.go('/design/${d.id}'),
-                        },
-                      ),
-                    );
-                  },
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    Gap.l,
+                    Gap.s,
+                    Gap.l,
+                    n == sections.length - 1 ? Gap.xxl * 2 : Gap.xl,
+                  ),
+                  sliver: SliverGrid.builder(
+                    gridDelegate:
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 480,
+                          mainAxisSpacing: Gap.xl,
+                          crossAxisSpacing: Gap.m,
+                          childAspectRatio: 1.0,
+                        ),
+                    itemCount: section.designs.length,
+                    itemBuilder: (context, i) {
+                      final d = section.designs[i];
+                      return Entrance(
+                        key: ValueKey('${category ?? 'all'}/${d.id}'),
+                        animation: _grid,
+                        index: i,
+                        child: _DesignCard(
+                          design: d,
+                          widgetId: widget.changing,
+                          size: slot == null
+                              ? d.sizes.first
+                              : d.size(slot.size),
+                          onTap: () => switch (widget) {
+                            GalleryScreen(changing: final id?) => _take(id, d),
+                            GalleryScreen(configuring: final id?) => context.go(
+                              '/configure/$id/${d.id}',
+                            ),
+                            _ => context.go('/design/${d.id}'),
+                          },
+                        ),
+                      );
+                    },
+                  ),
                 ),
-              ),
+              ],
           ],
         ),
       ),
@@ -381,7 +402,7 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Which collection the gallery shows, and the colour One Light is lit in.
+/// Which collection the gallery shows, and the accent Instrument widgets wear.
 class _Collections extends ConsumerWidget {
   const _Collections({
     required this.collections,
@@ -408,20 +429,12 @@ class _Collections extends ConsumerWidget {
           duration: Motion.of(context, Motion.base),
           curve: Motion.ease,
           alignment: Alignment.topCenter,
-          child: selected == DesignInfo.lightCollection
+          child: selected == DesignInfo.instrumentCollection
               ? Padding(
                   padding: const EdgeInsets.fromLTRB(Gap.xs, Gap.l, 0, 0),
-                  child: Column(
-                    children: [
-                      LightRow(
-                        selected: ref.watch(lightProvider),
-                        onSelected: ref.read(lightProvider.notifier).choose,
-                      ),
-                      const Padding(
-                        padding: EdgeInsets.only(right: Gap.xs),
-                        child: _CollectionGlow(),
-                      ),
-                    ],
+                  child: AccentRow(
+                    selected: ref.watch(accentProvider),
+                    onSelected: ref.read(accentProvider.notifier).choose,
                   ),
                 )
               : const SizedBox(width: double.infinity),
@@ -431,28 +444,18 @@ class _Collections extends ConsumerWidget {
   );
 }
 
-/// The glow of every One Light widget at once. It is applied when the finger
-/// lifts, since each value redraws the whole home screen.
-class _CollectionGlow extends ConsumerStatefulWidget {
-  const _CollectionGlow();
+/// Heads a category's designs where the gallery shows every one.
+class _CategoryTitle extends StatelessWidget {
+  const _CategoryTitle(this.label);
+  final String label;
 
   @override
-  ConsumerState<_CollectionGlow> createState() => _CollectionGlowState();
-}
-
-class _CollectionGlowState extends ConsumerState<_CollectionGlow> {
-  double? _dragged;
-
-  Future<void> _settle(double glow) async {
-    await ref.read(glowProvider.notifier).choose(glow);
-    if (mounted) setState(() => _dragged = null);
-  }
-
-  @override
-  Widget build(BuildContext context) => GlowSlider(
-    value: _dragged ?? ref.watch(glowProvider),
-    onChanged: (v) => setState(() => _dragged = v),
-    onSettled: _settle,
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.m, Gap.xl, Gap.xs),
+      child: Text(label, style: Theme.of(context).textTheme.titleLarge),
+    ),
   );
 }
 
@@ -606,23 +609,16 @@ class _DesignCard extends ConsumerWidget {
             child: Hero(
               tag: designHeroTag(design.id),
               child: Backdrop(
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    final aspect = size.widthDp / size.heightDp;
-                    final width = ((box.maxHeight - 48) * aspect).clamp(
-                      80.0,
-                      box.maxWidth - 48,
-                    );
-                    return Center(
-                      child: NativePreview(
-                        design: design.id,
-                        style: style,
-                        widgetId: widgetId,
-                        size: size,
-                        width: width,
-                      ),
-                    );
-                  },
+                child: _Looks(
+                  design: design.id,
+                  styles: design.isThemed
+                      ? [
+                          for (final theme in const ['dark', 'light'])
+                            style.withToggle(ToggleInfo.theme, theme),
+                        ]
+                      : [style],
+                  widgetId: widgetId,
+                  size: size,
                 ),
               ),
             ),
@@ -670,6 +666,56 @@ class _DesignCard extends ConsumerWidget {
   }
 }
 
+/// One design in each of [styles], as large as the card allows: a wide widget
+/// above the next, a square one beside it.
+class _Looks extends StatelessWidget {
+  const _Looks({
+    required this.design,
+    required this.styles,
+    required this.widgetId,
+    required this.size,
+  });
+
+  final String design;
+  final List<WidgetStyle> styles;
+  final int? widgetId;
+  final SizeInfo size;
+
+  static const _gap = Gap.m;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final aspect = size.widthDp / size.heightDp;
+      final stacked = aspect > 1;
+      final gaps = _gap * (styles.length - 1);
+      final across = box.maxWidth - 48 - (stacked ? 0 : gaps);
+      final down = box.maxHeight - 48 - (stacked ? gaps : 0);
+      final width = math.min(
+        across / (stacked ? 1 : styles.length),
+        down / (stacked ? styles.length : 1) * aspect,
+      );
+      return Center(
+        child: Flex(
+          direction: stacked ? Axis.vertical : Axis.horizontal,
+          mainAxisSize: MainAxisSize.min,
+          spacing: _gap,
+          children: [
+            for (final style in styles)
+              NativePreview(
+                design: design,
+                style: style,
+                widgetId: widgetId,
+                size: size,
+                width: width,
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
 class _Empty extends StatelessWidget {
   const _Empty({required this.configuring});
   final bool configuring;
@@ -704,4 +750,18 @@ class _Update extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The request for a GitHub star; it takes no space until it is due.
+class _Star extends ConsumerWidget {
+  const _Star();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: Gap.l),
+    child: StarCard(
+      prompt: ref.watch(starPromptProvider),
+      ready: ref.watch(starReadyProvider),
+    ),
+  );
 }

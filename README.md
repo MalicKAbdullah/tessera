@@ -20,12 +20,18 @@ Every widget is drawn by a native Kotlin engine at the widget's real size, and t
 
 ## ✨ Features
 
-**One Light**, the collection new widgets start in: a plain tile, clear type and one light in a colour you choose. It follows your phone's dark and light theme, and the glow goes from none to strong.
+**Instrument**, the collection new widgets start in: flip clocks, gauges, dials and paper, drawn as real objects in warm neutrals with one accent colour you choose. It follows your phone's dark and light theme, and the lines around the main value can be switched off one by one.
 
-- **Time:** clocks, words, world clock, next alarm, date, month, week, year, agenda and next event
-- **Weather and sky:** now, today, the week, rain, wind, UV, humidity, air quality, moon, daylight and golden hour
-- **Phone:** battery and accessory batteries, storage, memory, uptime, switches, Wi-Fi, network speed, data used today and this month
-- **You:** screen time, top apps, unlocks, notifications, music controls, steps, water, a daily habit, notes, tasks, quotes, countdowns and photos
+- **Time:** flip clock, printed dial, segment display, slide rule, day dial, world clocks, station clock, word clock, next alarm
+- **Weather:** thermometer, week sliders, a 24-hour temperature recorder, rain gauge, wind compass, UV meter, hygrometer, barometer, air quality
+- **Sun and moon:** where the sun is, the next golden hour, the moon as it looks from your city
+- **Calendar and dates:** tear-off date, wall calendar, week board, next ticket, day ruler, year glass, day counter, departure board
+- **Battery:** gauge, cell, panel meter, a day's recording, connected accessories
+- **Phone:** storage, memory, time since restart, switch keys, flashlight
+- **Network:** speed and data used today, mobile data against your limit, Wi-Fi and mobile signal
+- **Phone use:** screen time today and this week, top apps, unlocks, notifications
+- **You:** habit switches, pegboard and button, steps, glasses of water, a record player that controls your music
+- **Notes and photos:** clipboard checklist, pinned note, a new quotation each day, framed photos
 
 **Classic**, the earlier collection:
 
@@ -47,8 +53,8 @@ Every widget is drawn by a native Kotlin engine at the widget's real size, and t
 
 **Make it yours**
 - Six bundled families — Doto (dot matrix), Space Grotesk, Inter Tight, JetBrains Mono, Instrument Serif, Oswald — with a weight slider that steps through the weights each one has
-- Size, letter spacing, text and accent colours
-- Solid, gradient, dot-grid, grain or clear surfaces; opacity, corners and padding
+- Size, letter spacing, accent, opacity and corners on every widget
+- Classic widgets also take a text colour, padding and a solid, gradient, dot-grid, grain, photo or clear surface
 - Per-design options: 12/24-hour, seconds, numerals, second city, and more
 - Every widget on your home screen keeps its own design, style and content, so two weather widgets can show two cities; tap one to edit it in place
 
@@ -70,7 +76,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the engine works and ho
 | **Notification access** | Asked for only by the notification counter and the music widget. What a notification says is never stored or sent. |
 | **Steps** (Health Connect, Android 15 and later) | Asked for only by the steps widget. Read-only. |
 | **Nearby devices** | Asked for only to show the battery of connected accessories. It never scans or reads your location. |
-| **Network and Wi-Fi state** | Shows whether you are connected, the signal and the link speed. |
+| **Network and Wi-Fi state** | Shows whether you are connected, the Wi-Fi signal and the link speed. |
 
 Weather uses the city you type, not your location — **no location permission**.
 

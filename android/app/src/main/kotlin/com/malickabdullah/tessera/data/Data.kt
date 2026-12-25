@@ -48,6 +48,7 @@ open class Data private constructor(
     open val storage: StorageState by shared { StorageSource.read(context) }
     open val memory: MemoryState by shared { MemorySource.read(context) }
     open val network: NetworkState by shared { NetworkSource.read(context) }
+    open val mobileSignal: MobileSignal? by shared { MobileSignalSource.read(context) }
     open val dataUsage: UsageHistory? by shared { DataUsage.read(context) }
     open val speed: SpeedState? by shared { SpeedSource.read(context) }
     open val exactAlarms: Boolean by shared { Access.EXACT_ALARM.granted(context) }

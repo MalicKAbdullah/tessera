@@ -21,7 +21,7 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove" />
-    <!-- One Light phone widgets, each asked for only when a placed widget needs it.
+    <!-- Phone widgets, each asked for only when a placed widget needs it.
          Screen time, unlocks, monthly data and what takes storage: usage access. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <!-- Steps from Health Connect, also while the app is closed. -->

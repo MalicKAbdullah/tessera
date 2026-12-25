@@ -59,7 +59,7 @@ object Engine {
         slot: Slot = Slots.forWidget(AppWidgetManager.getInstance(context), id),
     ) {
         val binding = resolve(context, id, slot)
-        Recorders.record(context, Registry.design(binding.designId).signals, data, now)
+        Recorders.record(context, signals(binding), data, now)
         push(context, id, binding, slot, data, now)
     }
 
@@ -71,7 +71,7 @@ object Engine {
         val own = own(context, id, slot, data)
         manager.updateAppWidget(id, views(context, design, binding.style, sizes, WidgetTap.pendingIntent(context, id), now, own))
         Instances.setLastKey(context, id, key(SceneInputs(context, design, binding.style, own, now)))
-        if (Signal.BATTERY in design.signals && !data.battery.charging) Work.armChargingTrigger(context)
+        if (Signal.BATTERY in design.signalsFor(binding.style) && !data.battery.charging) Work.armChargingTrigger(context)
     }
 
     /**
@@ -151,7 +151,7 @@ object Engine {
         val data = Data(context)
         val now = ZonedDateTime.now()
         eachPlaced(context) { id, slot ->
-            if (signal in design(context, id, slot).signals) render(context, id, data, now, slot)
+            if (signal in signals(resolve(context, id, slot))) render(context, id, data, now, slot)
         }
         onDataChanged?.invoke()
     }
@@ -186,6 +186,8 @@ object Engine {
         LiveService.sync(context)
     }
 
+    private fun signals(binding: Binding) = Registry.design(binding.designId).signalsFor(binding.style)
+
     private fun design(context: Context, id: Int, slot: Slot) = Registry.design(resolve(context, id, slot).designId)
 
     /** Adds this moment to the history of every signal some placed widget shows, before any of them is drawn. */
@@ -194,7 +196,7 @@ object Engine {
     }
 
     private fun placedSignals(context: Context): Set<Signal> =
-        Slots.placed(context).flatMap { (id, slot) -> design(context, id, slot).signals }.toSet()
+        Slots.placed(context).flatMap { (id, slot) -> signals(resolve(context, id, slot)) }.toSet()
 
     /** A widget was placed, removed or rebound: re-arm the ticker, and keep the weather job and the data count only while they are needed. */
     fun onPlacementChanged(context: Context) {
@@ -211,7 +213,7 @@ object Engine {
 
     /** The cities of the placed widgets that show [signal], and of one being set up. */
     fun cities(context: Context, signal: Signal): List<City> {
-        val placed = Slots.placed(context).filter { (id, slot) -> signal in design(context, id, slot).signals }
+        val placed = Slots.placed(context).filter { (id, slot) -> signal in signals(resolve(context, id, slot)) }
         val owners = placed.map { (id, _) -> ContentOwner.widget(id) } + ContentOwner.draft(ContentKind.CITY)
         return owners.mapNotNull { ContentStore.read(context, it).content.city }.distinctBy { it.key }
     }

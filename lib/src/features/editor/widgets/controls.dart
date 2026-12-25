@@ -40,18 +40,22 @@ class Section extends StatelessWidget {
   }
 }
 
-/// The One Light colours by name, and a custom one.
-class LightRow extends ConsumerWidget {
-  const LightRow({super.key, required this.selected, required this.onSelected});
+/// The accents by name, and a custom one.
+class AccentRow extends ConsumerWidget {
+  const AccentRow({
+    super.key,
+    required this.selected,
+    required this.onSelected,
+  });
   final Color selected;
   final ValueChanged<Color> onSelected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final lights = ref.watch(catalogProvider).lights;
+    final accents = ref.watch(catalogProvider).accents;
     return SwatchRow(
-      colors: [for (final l in lights) l.color],
-      labels: [for (final l in lights) l.label],
+      colors: [for (final a in accents) a.color],
+      labels: [for (final a in accents) a.label],
       selected: selected,
       onSelected: onSelected,
     );
@@ -69,7 +73,6 @@ class LabeledSlider extends StatefulWidget {
     required this.max,
     required this.display,
     required this.onChanged,
-    this.onSettled,
     this.steps = 20,
     this.snaps = false,
   });
@@ -81,8 +84,6 @@ class LabeledSlider extends StatefulWidget {
   final String display;
   final ValueChanged<double> onChanged;
 
-  /// Called with the value the finger leaves the slider on.
-  final ValueChanged<double>? onSettled;
   final int steps;
 
   /// Whether the thumb rests only on [steps].
@@ -127,10 +128,7 @@ class _LabeledSliderState extends State<LabeledSlider> {
               max: widget.max,
               divisions: widget.snaps ? widget.steps : null,
               onChangeStart: (_) => setState(() => _dragging = true),
-              onChangeEnd: (v) {
-                setState(() => _dragging = false);
-                widget.onSettled?.call(v);
-              },
+              onChangeEnd: (_) => setState(() => _dragging = false),
               onChanged: _changed,
             ),
           ),
@@ -205,34 +203,6 @@ class WeightSlider extends StatelessWidget {
       onChanged: (v) => onChanged(weights[v.round()]),
     );
   }
-}
-
-/// How far the light carries, from none to strong.
-class GlowSlider extends StatelessWidget {
-  const GlowSlider({
-    super.key,
-    required this.value,
-    required this.onChanged,
-    this.onSettled,
-  });
-
-  final double value;
-  final ValueChanged<double> onChanged;
-  final ValueChanged<double>? onSettled;
-
-  @override
-  Widget build(BuildContext context) => LabeledSlider(
-    label: 'Glow',
-    value: value,
-    min: 0,
-    max: WidgetStyle.maxGlow,
-    steps: 20,
-    // Whole steps, so the designed look can be found again.
-    snaps: true,
-    display: value == 0 ? 'None' : '${(value * 100).round()}%',
-    onChanged: onChanged,
-    onSettled: onSettled,
-  );
 }
 
 /// Segmented control drawn like the suite's `AppSegmentedControl` (recessed
