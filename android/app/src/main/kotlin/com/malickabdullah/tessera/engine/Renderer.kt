@@ -18,6 +18,7 @@ import android.widget.RemoteViews
 import com.malickabdullah.tessera.R
 import com.malickabdullah.tessera.data.Data
 import com.malickabdullah.tessera.data.PhotoMath
+import com.malickabdullah.tessera.designs.instrument.InstrumentPalette
 import com.malickabdullah.tessera.designs.light.LightPalette
 import java.time.ZonedDateTime
 import kotlin.math.ceil
@@ -103,7 +104,11 @@ object Renderer {
         val canvas = Canvas(bitmap)
         canvas.scale(scale, scale)
         val inputs = SceneInputs(context, design, style, data, now, night)
-        val themed = if (design.collection == WidgetCollection.LIGHT) LightPalette.of(inputs.night).applyTo(style) else style
+        val themed = when (design.collection) {
+            WidgetCollection.LIGHT -> LightPalette.of(inputs.night).applyTo(style)
+            WidgetCollection.INSTRUMENT -> InstrumentPalette.of(inputs.night).applyTo(style)
+            WidgetCollection.CLASSIC -> style
+        }
         val scene = Scene(SceneInputs(context, design, themed, data, now, night), canvas, wDp, hDp, scale, budget)
         drawSurface(scene)
         design.draw(scene)

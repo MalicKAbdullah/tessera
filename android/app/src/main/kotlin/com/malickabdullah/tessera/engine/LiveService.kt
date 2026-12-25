@@ -153,7 +153,7 @@ class LiveService : Service() {
 
     private fun show(state: SpeedState) {
         // A playing track moves on although the speed has not changed.
-        val moving = targets.any { Signal.MEDIA in Registry.design(it.binding.designId).signals } &&
+        val moving = targets.any { Signal.MEDIA in Registry.design(it.binding.designId).signalsFor(it.binding.style) } &&
             Data(this).media?.track?.playing == true
         if (state == SpeedSource.state && !moving) return
         SpeedSource.state = state

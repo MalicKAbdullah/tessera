@@ -24,7 +24,13 @@ enum class Category(val id: String, val label: String) {
 enum class WidgetCollection(val id: String, val label: String) {
     /** One light in the user's colour on a dark or light tile (designs/light). The default for new widgets. */
     LIGHT("light", "One Light"),
-    CLASSIC("classic", "Classic"),
+
+    /** Real objects in warm neutrals and the user's colour (designs/instrument). */
+    INSTRUMENT("instrument", "Instrument"),
+    CLASSIC("classic", "Classic");
+
+    /** Its surface and colour belong to the collection: the theme's tile and the one colour the user picked. */
+    val themed: Boolean get() = this != CLASSIC
 }
 
 /** Launcher footprint a provider is registered at; designs adapt to any resize from there. */
@@ -35,7 +41,7 @@ enum class SizeClass(val id: String, val cols: Int, val rows: Int, val widthDp: 
 }
 
 /** Data changes that make a design redraw. */
-enum class Signal { BATTERY, WEATHER, CONTENT, ALARM, CALENDAR, NETWORK, LINKS, NOTIFICATIONS, MEDIA, STEPS, MARKS }
+enum class Signal { BATTERY, WEATHER, CONTENT, ALARM, CALENDAR, NETWORK, AIR, LINKS, NOTIFICATIONS, MEDIA, STEPS, MARKS }
 
 /** How closely a design's bitmap must follow the clock. */
 enum class Cadence {
@@ -49,9 +55,19 @@ enum class Cadence {
 sealed class Toggle(val key: String, val label: String) {
     abstract fun toJson(): JSONObject
 
-    /** [note] explains the cost of switching it on; [access] is asked for when the user does. */
-    class Switch(key: String, label: String, val default: Boolean, val note: String? = null, val access: Access? = null) :
-        Toggle(key, label) {
+    /**
+     * [note] explains the cost of switching it on; [access] is asked for when
+     * the user does. [signal] is what the widget has to be redrawn on only
+     * while this is on.
+     */
+    class Switch(
+        key: String,
+        label: String,
+        val default: Boolean,
+        val note: String? = null,
+        val access: Access? = null,
+        val signal: Signal? = null,
+    ) : Toggle(key, label) {
         override fun toJson(): JSONObject = JSONObject()
             .put("key", key).put("label", label).put("type", "switch").put("default", default)
             .put("note", note ?: JSONObject.NULL).put("access", access?.toJson() ?: JSONObject.NULL)
@@ -128,4 +144,9 @@ interface WidgetDesign {
     fun liveKey(scene: SceneInputs): String? = null
 
     fun draw(s: Scene)
+
+    /** What a widget of this design drawn in [style] depends on: its own [signals] and those of the switches that are on. */
+    fun signalsFor(style: Style): Set<Signal> = signals + toggles.filterIsInstance<Toggle.Switch>()
+        .filter { it.signal != null && if (style.toggles.has(it.key)) style.toggles.getBoolean(it.key) else it.default }
+        .map { checkNotNull(it.signal) }
 }

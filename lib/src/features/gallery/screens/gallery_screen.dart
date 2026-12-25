@@ -407,7 +407,9 @@ class _Collections extends ConsumerWidget {
           duration: Motion.of(context, Motion.base),
           curve: Motion.ease,
           alignment: Alignment.topCenter,
-          child: selected == DesignInfo.lightCollection
+          child:
+              selected == DesignInfo.lightCollection ||
+                  selected == DesignInfo.instrumentCollection
               ? Padding(
                   padding: const EdgeInsets.fromLTRB(Gap.xs, Gap.l, 0, 0),
                   child: LightRow(

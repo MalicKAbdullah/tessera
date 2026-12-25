@@ -13,4 +13,9 @@ val deviceDesigns: List<WidgetDesign> = listOf(
     DeviceMemory,
     DeviceNetwork,
     DeviceUptime,
+    StorageBarInstrument,
+    MemoryModuleInstrument,
+    UptimeCounterInstrument,
+    SwitchKeysInstrument,
+    FlashlightInstrument,
 )

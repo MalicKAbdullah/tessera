@@ -216,6 +216,7 @@ class DesignInfo {
   /// The collection whose colour, theme and text colour belong to the
   /// collection rather than to each widget (engine/Model.kt).
   static const lightCollection = 'light';
+  static const instrumentCollection = 'instrument';
 
   final String id;
   final String category;
@@ -228,7 +229,8 @@ class DesignInfo {
   final List<ToggleInfo> toggles;
   final AccessInfo? access;
 
-  bool get isLight => collection == lightCollection;
+  bool get isLight =>
+      collection == lightCollection || collection == instrumentCollection;
 
   SizeInfo size(String id) => sizes.firstWhere((s) => s.id == id);
 

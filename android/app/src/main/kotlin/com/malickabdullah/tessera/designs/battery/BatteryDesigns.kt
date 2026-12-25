@@ -12,4 +12,8 @@ val batteryDesigns: List<WidgetDesign> = listOf(
     BatterySegments,
     BatteryNumeric,
     BatteryHistoryChart,
+    BatteryCellInstrument,
+    BatteryMeterInstrument,
+    BatteryRecorderInstrument,
+    BatteryCellsInstrument,
 )

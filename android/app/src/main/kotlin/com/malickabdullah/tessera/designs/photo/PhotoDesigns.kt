@@ -11,4 +11,5 @@ val photoDesigns: List<WidgetDesign> = listOf(
     PhotoShuffle,
     PhotoDots,
     PhotoDuotone,
+    PhotoFrameInstrument,
 )

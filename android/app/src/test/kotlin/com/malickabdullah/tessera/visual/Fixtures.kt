@@ -35,6 +35,7 @@ import com.malickabdullah.tessera.data.DayForecast
 import com.malickabdullah.tessera.data.HourForecast
 import com.malickabdullah.tessera.data.HourUsage
 import com.malickabdullah.tessera.data.MemoryState
+import com.malickabdullah.tessera.data.MobileSignal
 import com.malickabdullah.tessera.data.NetworkState
 import com.malickabdullah.tessera.data.NextAlarm
 import com.malickabdullah.tessera.data.Photo
@@ -330,6 +331,11 @@ open class FixedData(context: Context, state: DataState, private val photoDir: F
         empty -> StepsDay(today, null)
         long -> StepsDay(today, 88_888)
         else -> StepsDay(today, 6_240)
+    }
+    override val mobileSignal = when {
+        empty -> MobileSignal(false, null, null)
+        long -> MobileSignal(true, 4, "Vodafone Wednesday Business Network")
+        else -> MobileSignal(true, 3, "Vodafone")
     }
     override val linkedBatteries = when {
         empty -> emptyList()

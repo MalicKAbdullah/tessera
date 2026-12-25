@@ -48,6 +48,7 @@ open class Data(private val context: Context) {
     open val linkedBatteries: List<LinkedBattery> by lazy { LinkedBatteries.read(context) }
     open val switches: SwitchState by lazy { SwitchSource.read(context) }
     open val marks: Marks by lazy { MarkStore.read(context) }
+    open val mobileSignal: MobileSignal? by lazy { MobileSignalSource.read(context) }
     open val storageShares: StorageShares? by lazy { StorageSharesSource.read(context) }
 
     private val months = HashMap<Int, MonthData?>()

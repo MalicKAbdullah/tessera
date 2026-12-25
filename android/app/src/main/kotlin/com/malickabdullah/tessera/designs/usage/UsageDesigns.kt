@@ -9,4 +9,9 @@ val usageDesigns: List<WidgetDesign> = listOf(
     Unlocks,
     NotificationsLight,
     WeeklyReport,
+    ScreenDialInstrument,
+    TopAppsInstrument,
+    UnlockTallyInstrument,
+    NotificationBellInstrument,
+    ScreenBlocksInstrument,
 )
