@@ -163,6 +163,7 @@ class City {
     required this.region,
     required this.latitude,
     required this.longitude,
+    required this.zone,
   });
 
   final String name;
@@ -170,11 +171,16 @@ class City {
   final double latitude;
   final double longitude;
 
-  Map<String, Object> toJson() => {
+  /// The city's time zone, such as Europe/Lisbon. Null in content saved before
+  /// cities carried one, and where the city search knows none.
+  final String? zone;
+
+  Map<String, Object?> toJson() => {
     'name': name,
     'region': region,
     'latitude': latitude,
     'longitude': longitude,
+    'zone': zone,
   };
 
   factory City.fromJson(Map<String, dynamic> json) => City(
@@ -182,6 +188,7 @@ class City {
     region: json['region'] as String,
     latitude: (json['latitude'] as num).toDouble(),
     longitude: (json['longitude'] as num).toDouble(),
+    zone: json['zone'] as String?,
   );
 }
 

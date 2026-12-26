@@ -9,6 +9,7 @@ import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.designs.instrument.InstrumentDesign
 import com.malickabdullah.tessera.designs.instrument.InstrumentKit
 import com.malickabdullah.tessera.designs.instrument.InstrumentPalette
+import com.malickabdullah.tessera.designs.instrument.reading
 import com.malickabdullah.tessera.designs.span
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.SceneInputs
@@ -19,6 +20,8 @@ import com.malickabdullah.tessera.engine.hourFormatToggle
 import com.malickabdullah.tessera.engine.mix
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
@@ -39,11 +42,9 @@ abstract class InstrumentSky : InstrumentDesign() {
 
     protected abstract fun InstrumentKit.sky(place: SkyPlace)
 
-    protected fun InstrumentKit.clock(at: Instant): String = time(at.atZone(s.now.zone).toLocalTime())
-
     protected fun key(scene: SceneInputs, bucketMinutes: Int): String {
         val place = scene.data.skyPlace
-        return "${place?.latitude},${place?.longitude}|${place?.name}|${scene.now.toLocalDate()}|" +
+        return "${place?.latitude},${place?.longitude}|${place?.name}|${place?.zone}|${scene.now.toLocalDate()}|" +
             "${scene.now.toEpochSecond() / (bucketMinutes * 60)}|${scene.now.zone.id}|${scene.use24h}"
     }
 
@@ -51,8 +52,25 @@ abstract class InstrumentSky : InstrumentDesign() {
     protected fun minutes(from: Instant, to: Instant): Long = (Duration.between(from, to).seconds + 59) / 60
 }
 
+/**
+ * Widgets of times the sun keeps over the city, told on the city's own clock.
+ * A city stored without its time zone has to be chosen again: a time on the
+ * phone's clock would pass for the city's.
+ */
+abstract class InstrumentSun : InstrumentSky() {
+    final override fun InstrumentKit.sky(place: SkyPlace) {
+        val zone = place.zone ?: return notice(name, "No time zone for ${place.name}", "Tap to choose the city again")
+        sun(place, s.now.withZoneSameInstant(zone))
+    }
+
+    /** Draws for [place], whose clock reads [local]. */
+    protected abstract fun InstrumentKit.sun(place: SkyPlace, local: ZonedDateTime)
+
+    protected fun InstrumentKit.clock(at: Instant, zone: ZoneId): String = time(at.atZone(zone).toLocalTime())
+}
+
 /** A window on the horizon: the sun on its arc, and when it next rises or sets. */
-object DaylightInstrument : InstrumentSky() {
+object DaylightInstrument : InstrumentSun() {
     override val id = "sky.window_instrument"
     override val name = "Sun window"
     override val blurb = "Where the sun is now and when it next rises or sets."
@@ -64,9 +82,10 @@ object DaylightInstrument : InstrumentSky() {
 
     override fun liveKey(scene: SceneInputs) = key(scene, if (scene.flag(Extra.timeLeft.key)) 1 else SUN_STEP_MINUTES)
 
-    override fun InstrumentKit.sky(place: SkyPlace) {
-        val now = s.now.toInstant()
-        val days = (0L..1L).map { Astronomy.sunDay(s.now.toLocalDate().plusDays(it), place.latitude, place.longitude) }
+    override fun InstrumentKit.sun(place: SkyPlace, local: ZonedDateTime) {
+        val now = local.toInstant()
+        val zone = local.zone
+        val days = (0L..1L).map { Astronomy.sunDay(local.toLocalDate().plusDays(it), place.latitude, place.longitude) }
         val today = days.first()
         val next = days.flatMap { listOfNotNull(it.sunrise?.let { at -> "Sunrise" to at }, it.sunset?.let { at -> "Sunset" to at }) }
             .firstOrNull { it.second.isAfter(now) }
@@ -78,7 +97,7 @@ object DaylightInstrument : InstrumentSky() {
         val headline = if (next == null) {
             if (today.dayLengthMinutes > 0) "Sun up all day" else "No sunrise today"
         } else {
-            clock(next.second)
+            clock(next.second, zone)
         }
         val word = next?.let { if (counted) "${it.first} in ${span(minutes(now, it.second))}" else it.first }
         // Wide: the window stands left and the words beside it. Square: words below.
@@ -95,11 +114,7 @@ object DaylightInstrument : InstrumentSky() {
 
         val rise = today.sunrise
         val set = today.sunset
-        if (!wide && h < 250f) {
-            mid(headline, midX, midY, 90f, card.width() - 24f, step = 100)
-            if (word != null) text(word, midX, card.top + 36f, 26f, card.width() - 24f, soft, align = Paint.Align.CENTER)
-            return
-        }
+        if (!wide && oneRow) return reading(headline, word, room = card)
         val up = rise != null && set != null && now >= rise && now < set || next == null && today.dayLengthMinutes > 0
         // The printed rise and set times stand under the ends of the arc.
         val foot = if (ends && wide) 40f else 0f
@@ -117,8 +132,8 @@ object DaylightInstrument : InstrumentSky() {
             dot(x(t), y(t), 22f, accent)
         }
         if (foot > 0f) {
-            if (rise != null) text(clock(rise), card.left + 16f, horizon + 34f, 26f, half, soft)
-            if (set != null) text(clock(set), arcRight - 16f, horizon + 34f, 26f, half, soft, align = Paint.Align.RIGHT)
+            if (rise != null) text(clock(rise, zone), card.left + 16f, horizon + 34f, 26f, half, soft)
+            if (set != null) text(clock(set, zone), arcRight - 16f, horizon + 34f, 26f, half, soft, align = Paint.Align.RIGHT)
         }
         if (word != null) text(word, centre, valueBase - tall - 14f, 27f, room, soft, align = Paint.Align.CENTER)
         text(headline, centre, valueBase, size / s.k, room, step = 100, align = Paint.Align.CENTER)
@@ -127,7 +142,7 @@ object DaylightInstrument : InstrumentSky() {
 }
 
 /** The low sun on the water, and when the next golden hour starts. */
-object GoldenInstrument : InstrumentSky() {
+object GoldenInstrument : InstrumentSun() {
     override val id = "sky.golden_instrument"
     override val name = "Golden hour"
     override val blurb = "When the next golden hour starts and ends."
@@ -136,29 +151,30 @@ object GoldenInstrument : InstrumentSky() {
 
     private class Window(val start: Instant, val end: Instant)
 
-    private fun next(scene: SceneInputs, place: SkyPlace): Window? {
-        val now = scene.now.toInstant()
+    private fun next(place: SkyPlace, local: ZonedDateTime): Window? {
+        val now = local.toInstant()
         return (0L..1L).flatMap { ahead ->
-            val day = Astronomy.sunDay(scene.now.toLocalDate().plusDays(ahead), place.latitude, place.longitude)
+            val day = Astronomy.sunDay(local.toLocalDate().plusDays(ahead), place.latitude, place.longitude)
             listOf(day.goldenMorningStart to day.goldenMorningEnd, day.goldenEveningStart to day.goldenEveningEnd)
         }.firstNotNullOfOrNull { (start, end) -> if (start != null && end != null && end > now) Window(start, end) else null }
     }
 
     override fun liveKey(scene: SceneInputs): String {
-        val window = scene.data.skyPlace?.let { next(scene, it) }
+        val window = scene.data.skyPlace?.let { place -> place.zone?.let { next(place, scene.now.withZoneSameInstant(it)) } }
         val now = scene.now.toInstant()
         val running = window != null && window.start <= now
         return key(scene, if (scene.flag(Extra.timeLeft.key)) 1 else 24 * 60) + "|${window?.start}|$running"
     }
 
-    override fun InstrumentKit.sky(place: SkyPlace) {
+    override fun InstrumentKit.sun(place: SkyPlace, local: ZonedDateTime) {
+        val now = local.toInstant()
+        val zone = local.zone
         val card = card()
-        val window = next(s, place)
+        val window = next(place, local)
         if (window == null) {
             mid("No golden hour in sight", midX, midY, 30f, card.width() - 30f, soft)
             return
         }
-        val now = s.now.toInstant()
         val running = window.start <= now
         val counted = s.flag(Extra.timeLeft.key)
         val ended = s.flag(Extra.details.key)
@@ -167,17 +183,15 @@ object GoldenInstrument : InstrumentSky() {
         val endBase = base
         if (ended) base -= 38f
         val valueBase = base
-        val value = clock(if (running) window.end else window.start)
+        val value = clock(if (running) window.end else window.start, zone)
+        val word = when {
+            running -> if (counted) "Golden hour, ${span(minutes(now, window.end))} left" else "Golden hour until"
+            else -> if (counted) "Golden hour in ${span(minutes(now, window.start))}" else "Golden hour from"
+        }
+        if (oneRow) return reading(value, word, room = card)
         val size = fit(value, 72f, room, step = 100)
         val wordBase = valueBase - capHeight(size, 100) - 14f
         val horizon = wordBase - capHeight(type(25f)) - 42f
-        if (h < 250f) {
-            // The lowest tile has the time alone.
-            val worded = h >= 200f
-            mid(value, midX, if (worded) midY + 10f else midY, 80f, room, step = 100)
-            if (worded) text(if (running) "Golden hour until" else "Golden hour from", midX, card.top + 32f, 25f, room, soft, align = Paint.Align.CENTER)
-            return
-        }
         // Half a sun on the horizon, and its light broken on the water under it.
         val r = min(card.width() * 0.34f, horizon - card.top - 14f)
         c.save()
@@ -187,14 +201,10 @@ object GoldenInstrument : InstrumentSky() {
         line(card.left + 20f, horizon, card.right - 20f, horizon, 4f, ink)
         line(midX - r * 0.72f, horizon + 12f, midX + r * 0.72f, horizon + 12f, 7f, accent)
         line(midX - r * 0.34f, horizon + 26f, midX + r * 0.34f, horizon + 26f, 7f, accent)
-        val word = when {
-            running -> if (counted) "Golden hour, ${span(minutes(now, window.end))} left" else "Golden hour until"
-            else -> if (counted) "Golden hour in ${span(minutes(now, window.start))}" else "Golden hour from"
-        }
         text(word, midX, wordBase, 26f, room, soft, align = Paint.Align.CENTER)
         text(value, midX, valueBase, size / s.k, room, step = 100, align = Paint.Align.CENTER)
         if (ended) {
-            val other = if (running) "since ${clock(window.start)}" else "to ${clock(window.end)}"
+            val other = if (running) "since ${clock(window.start, zone)}" else "to ${clock(window.end, zone)}"
             text(other, midX, endBase, 26f, room, align = Paint.Align.CENTER)
         }
     }

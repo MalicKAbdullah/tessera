@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import com.malickabdullah.tessera.data.ScreenUse
 import com.malickabdullah.tessera.designs.instrument.InstrumentKit
+import com.malickabdullah.tessera.designs.instrument.message
 import com.malickabdullah.tessera.engine.Access
 import com.malickabdullah.tessera.engine.Toggle
 import kotlin.math.min
@@ -29,6 +30,7 @@ internal fun InstrumentKit.title(area: RectF, name: String?, align: Paint.Align 
  * short [line] that says what is missing.
  */
 internal fun InstrumentKit.resting(line: String, obj: InstrumentKit.(RectF) -> Unit) {
+    if (oneRow) return message(line, s.design.name)
     val card = card()
     // The line takes a second one only on a tile too narrow to print it legibly on one.
     val room = card.width() - 24f
@@ -83,19 +85,29 @@ internal fun InstrumentKit.wheels(number: String, area: RectF) {
     }
 }
 
+/** A unit's size and the gap before it, as shares of the number's size. */
+private const val UNIT = 0.45f
+private const val UNIT_GAP = 0.12f
+
+/** The size of the number in a [figure] that stays within [maxWidth] and [maxCap]. */
+internal fun InstrumentKit.figureSize(number: String, unit: String?, size: Float, maxWidth: Float, maxCap: Float = Float.MAX_VALUE): Float {
+    val big = fit(number, type(size), maxWidth, 100, maxCap)
+    return big * min(1f, maxWidth / figureWidth(number, unit, big))
+}
+
+private fun InstrumentKit.figureWidth(number: String, unit: String?, big: Float) =
+    width(number, big, 100) + (unit?.let { big * UNIT_GAP + width(it, big * UNIT) } ?: 0f)
+
 /** A number with its unit on baseline [y], centred on [x] or starting there. */
 internal fun InstrumentKit.figure(
     number: String, unit: String?, x: Float, y: Float, size: Float, maxWidth: Float,
     color: Int = ink, centred: Boolean = true, maxCap: Float = Float.MAX_VALUE,
 ) {
-    var big = fit(number, type(size), maxWidth, 100, maxCap)
-    fun small() = big * 0.45f
-    fun total() = width(number, big, 100) + (unit?.let { big * 0.12f + width(it, small()) } ?: 0f)
-    if (total() > maxWidth) big *= maxWidth / total()
-    val whole = total()
+    val big = figureSize(number, unit, size, maxWidth, maxCap)
+    val whole = figureWidth(number, unit, big)
     val left = if (centred) x - whole / 2f else x
     val used = text(number, left, y, big / s.k, whole + 4f, color, step = 100)
-    if (unit != null) text(unit, left + used + big * 0.12f, y, small() / s.k, whole - used + 4f, soft)
+    if (unit != null) text(unit, left + used + big * UNIT_GAP, y, big * UNIT / s.k, whole - used + 4f, soft)
 }
 
 /** Draws from the system's usage log, or shows [rest] with what there is nothing to draw from. */

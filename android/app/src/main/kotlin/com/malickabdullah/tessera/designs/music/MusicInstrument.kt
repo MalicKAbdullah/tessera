@@ -46,9 +46,10 @@ object MusicRecordInstrument : InstrumentDesign() {
     override fun InstrumentKit.draw() {
         val media = s.data.media ?: return notice("Music", "Notification access is off", "Tap to allow it")
         val track = media.track ?: return notice("Music", "Nothing is playing", "Start something and it appears")
+        if (oneRow) return strip(track)
         val edge = InstrumentKit.EDGE
         // The record needs a tile wider than it is high; a squarer one keeps the track and its buttons.
-        val spinning = w >= h * 1.4f && h >= 220f
+        val spinning = w >= h * 1.4f
         val r = min(h / 2f - edge, w * 0.22f)
         if (spinning) record(edge + r, midY, r, track.playing)
 
@@ -62,7 +63,7 @@ object MusicRecordInstrument : InstrumentDesign() {
         // Alone, the title takes the middle of the room above the buttons.
         val titleBase = edge + (if (shown) 46f else 76f) + if (s.flag(Extra.artist.key)) 0f else 22f
         text(track.title, left, titleBase, 40f, room, step = 100, keep = 0.75f, role = TextRole.NAME)
-        if (h >= 220f && s.flag(Extra.artist.key)) track.artist?.let { text(it, left, titleBase + 44f, 28f, room, soft, keep = 0.8f, role = TextRole.NAME) }
+        if (s.flag(Extra.artist.key)) track.artist?.let { text(it, left, titleBase + 44f, 28f, room, soft, keep = 0.8f, role = TextRole.NAME) }
 
         if (shown) {
             val y = buttons - 76f
@@ -78,14 +79,34 @@ object MusicRecordInstrument : InstrumentDesign() {
         // Skip buttons only where they stand clear of the play button.
         val skips = gap >= 84f
         if (skips) button(middle - gap, buttons, 34f, WidgetAction.Kind.PREVIOUS, "Previous track", palette.face) { bx, by -> skip(bx, by, -1) }
-        button(middle, buttons, 46f, WidgetAction.Kind.PLAY_PAUSE, if (track.playing) "Pause" else "Play", accent) { bx, by ->
-            if (track.playing) {
+        play(middle, buttons, track.playing)
+        if (skips) button(middle + gap, buttons, 34f, WidgetAction.Kind.NEXT, "Next track", palette.face) { bx, by -> skip(bx, by, 1) }
+    }
+
+    private fun InstrumentKit.play(x: Float, y: Float, playing: Boolean) =
+        button(x, y, 46f, WidgetAction.Kind.PLAY_PAUSE, if (playing) "Pause" else "Play", accent) { bx, by ->
+            if (playing) {
                 for (dx in listOf(-9f, 9f)) line(bx + dx, by - 14f, bx + dx, by + 14f, 9f, onAccent)
             } else {
                 triangle(bx + 3f, by, 1, 1.5f, onAccent)
             }
         }
-        if (skips) button(middle + gap, buttons, 34f, WidgetAction.Kind.NEXT, "Next track", palette.face) { bx, by -> skip(bx, by, 1) }
+
+    /** One row: the track at the left and its buttons beside it, the skips only on a wide tile. */
+    private fun InstrumentKit.strip(track: Track) {
+        val card = card()
+        val gap = 92f
+        val skips = w >= 560f
+        val x = card.right - 20f - if (skips) gap + 34f else 46f
+        if (skips) button(x - gap, midY, 34f, WidgetAction.Kind.PREVIOUS, "Previous track", palette.face) { bx, by -> skip(bx, by, -1) }
+        play(x, midY, track.playing)
+        if (skips) button(x + gap, midY, 34f, WidgetAction.Kind.NEXT, "Next track", palette.face) { bx, by -> skip(bx, by, 1) }
+        val left = card.left + 22f
+        val room = x - (if (skips) gap + 34f else 46f) - 20f - left
+        val artist = track.artist?.takeIf { s.flag(Extra.artist.key) }
+        val middle = if (artist == null) midY else midY - 20f
+        text(track.title, left, middle + capHeight(type(42f), 100) / 2f, 42f, room, step = 100, keep = 0.75f, role = TextRole.NAME)
+        if (artist != null) text(artist, left, midY + 42f, 28f, room, soft, keep = 0.8f, role = TextRole.NAME)
     }
 
     private fun InstrumentKit.record(x: Float, y: Float, r: Float, playing: Boolean) {

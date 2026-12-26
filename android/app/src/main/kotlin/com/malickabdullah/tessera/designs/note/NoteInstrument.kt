@@ -36,18 +36,21 @@ object ClipboardInstrument : InstrumentDesign() {
         face(clip, palette.solid, 9f)
         var top = card.top + 30f
         val open = tasks.count { !it.done }
-        if (s.flag(Extra.leftToDo.key)) {
+        val counted = s.flag(Extra.leftToDo.key)
+        if (counted) {
             val count = if (open == 0) "All done" else "$open left"
             text(count, card.left + 22f, top + 28f, 36f, card.width() - 44f, step = 200)
             top += 40f
         }
         val ordered = tasks.sortedBy { it.done }
-        val columns = if (w >= h * 1.4f && ordered.size > 1) 2 else 1
+        // One row needs a wide tile for two tasks that can be read side by side.
+        val columns = if (ordered.size > 1 && if (oneRow) w >= 560f else w >= h * 1.4f) 2 else 1
         val height = card.bottom - 10f - top
         val rows = max(1, (height / ROW).toInt())
         val places = rows * columns
-        // The last place says how many more there are.
-        val shown = if (ordered.size <= places) ordered.size else places - 1
+        // The last place says how many more there are; a single row leaves that to the count over it.
+        val whole = ordered.size <= places || oneRow && counted
+        val shown = if (whole) min(ordered.size, places) else places - 1
         val used = min(rows, (min(ordered.size, places) + columns - 1) / columns)
         val step = min(ROW * 1.3f, height / used)
         val column = (card.width() - 20f) / columns
@@ -64,7 +67,7 @@ object ClipboardInstrument : InstrumentDesign() {
             }
             text(task.text, box.right + 14f, y(i) + capHeight(type(29f)) / 2f, 29f, column - 54f, if (task.done) soft else ink, keep = 0.8f, role = TextRole.NAME)
         }
-        if (shown < ordered.size) {
+        if (!whole) {
             mid("+${ordered.size - shown} more", x(shown) + 40f, y(shown), 26f, column - 50f, soft, align = Paint.Align.LEFT)
         }
     }
@@ -102,8 +105,11 @@ object StickyNoteInstrument : InstrumentDesign() {
         }
         path(cut, palette.tileBottom)
         path(corner, SHADE)
-        dot(midX, sheet.top + 24f, 13f, palette.solid)
-        dot(midX - 4f, sheet.top + 20f, 4f, palette.mute)
+        // One row gives the pin's height to the words.
+        if (!oneRow) {
+            dot(midX, sheet.top + 24f, 13f, palette.solid)
+            dot(midX - 4f, sheet.top + 20f, 4f, palette.mute)
+        }
         val author = content.noteAuthor.takeIf { it.isNotBlank() && s.flag(Extra.author.key) }
         // Without an author the words stop above the curled corner.
         var bottom = sheet.bottom - fold
@@ -111,7 +117,7 @@ object StickyNoteInstrument : InstrumentDesign() {
             text(author, sheet.left + 22f, sheet.bottom - 20f, 25f, sheet.width() - fold - 44f, onAccent, role = TextRole.NAME)
             bottom = sheet.bottom - 60f
         }
-        paragraph(content.note, RectF(sheet.left + 22f, sheet.top + 48f, sheet.right - 22f, bottom), 52f, onAccent, step = 100, align = Paint.Align.CENTER, role = TextRole.NAME)
+        paragraph(content.note, RectF(sheet.left + 22f, sheet.top + if (oneRow) 14f else 48f, sheet.right - 22f, bottom), 52f, onAccent, step = 100, align = Paint.Align.CENTER, role = TextRole.NAME)
     }
 
     private const val SHADE = 0x33000000

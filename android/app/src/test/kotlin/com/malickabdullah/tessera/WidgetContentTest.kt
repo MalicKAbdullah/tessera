@@ -36,6 +36,10 @@ import com.malickabdullah.tessera.widgets.CountdownSmallWidget
 import com.malickabdullah.tessera.widgets.NoteSmallWidget
 import com.malickabdullah.tessera.widgets.PhotoSmallWidget
 import com.malickabdullah.tessera.widgets.WeatherSmallWidget
+import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
+import javax.crypto.AEADBadTagException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,9 +52,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import java.time.LocalDate
-import javax.crypto.AEADBadTagException
 
 /** Content belongs to the widget it was given to, also after an update from a version that shared it. */
 @RunWith(RobolectricTestRunner::class)
@@ -60,8 +61,8 @@ class WidgetContentTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val manager get() = AppWidgetManager.getInstance(context)
     private var nextId = 1
-    private val berlin = City("Berlin", "Germany", 52.52, 13.405)
-    private val lahore = City("Lahore", "Pakistan", 31.558, 74.351)
+    private val berlin = City("Berlin", "Germany", 52.52, 13.405, ZoneId.of("Europe/Berlin"))
+    private val lahore = City("Lahore", "Pakistan", 31.558, 74.351, ZoneId.of("Asia/Karachi"))
 
     /** What v0.5.0 stored in its one shared document. */
     private val typed = Content.EMPTY.copy(
@@ -251,5 +252,12 @@ class WidgetContentTest {
         assertThrows(AEADBadTagException::class.java) { of(note) }
         Engine.renderAll(context)
         assertTrue(Vault.exists(context, doc))
+    }
+
+    @Test
+    fun aCityKeepsItsTimeZoneAndOneSavedWithoutItStillLoads() {
+        assertEquals(berlin, City.parse(JSONObject(berlin.toJson().toString())))
+        val old = JSONObject("""{"name":"Berlin","region":"Germany","latitude":52.52,"longitude":13.405}""")
+        assertEquals(berlin.copy(zone = null), City.parse(old))
     }
 }

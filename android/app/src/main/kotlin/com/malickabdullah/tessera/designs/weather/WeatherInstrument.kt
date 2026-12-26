@@ -7,6 +7,7 @@ import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.designs.instrument.InstrumentDesign
 import com.malickabdullah.tessera.designs.instrument.InstrumentKit
 import com.malickabdullah.tessera.designs.instrument.InstrumentPalette
+import com.malickabdullah.tessera.designs.instrument.reading
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
@@ -60,14 +61,9 @@ object ThermometerInstrument : InstrumentForecast() {
         val now = shown(weather.temperature)
         val high = shown(today.high)
         val low = shown(today.low)
-        if (h < 220f || w < 250f) {
+        if (oneRow || w < 250f) {
             // No room for a scale beside the figure.
-            val card = RectF(edge, edge, w - edge, h - edge)
-            face(card)
-            val room = card.width() - 24f
-            mid("$now°", midX, card.top + card.height() * 0.38f, 120f, room, step = 100, maxCap = card.height() * 0.42f)
-            if (s.flag(Extra.highLow.key)) text("High $high° Low $low°", midX, card.bottom - 18f, 28f, room, soft, align = Paint.Align.CENTER)
-            return
+            return reading("$now°", if (s.flag(Extra.highLow.key)) "High $high° Low $low°" else null)
         }
         // The scale runs in whole fives round everything it has to show.
         val from = (minOf(now, low) - 2).floorDiv(5) * 5

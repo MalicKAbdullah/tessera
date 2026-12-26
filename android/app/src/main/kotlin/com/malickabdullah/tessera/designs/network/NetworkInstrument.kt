@@ -12,6 +12,8 @@ import com.malickabdullah.tessera.designs.figure
 import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.designs.instrument.InstrumentDesign
 import com.malickabdullah.tessera.designs.instrument.InstrumentKit
+import com.malickabdullah.tessera.designs.instrument.joined
+import com.malickabdullah.tessera.designs.instrument.reading
 import com.malickabdullah.tessera.designs.resting
 import com.malickabdullah.tessera.designs.shows
 import com.malickabdullah.tessera.designs.title
@@ -27,6 +29,7 @@ import com.malickabdullah.tessera.engine.hourFormatToggle
 import com.malickabdullah.tessera.engine.liveToggle
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.log10
@@ -66,13 +69,14 @@ object SpeedMeterInstrument : InstrumentDesign() {
         val speeds = live(s)
         if (speeds != null) return meter(speeds)
         val usage = s.data.dataUsage ?: return resting("No data count here") { wheels("000", RectF(it.left, it.centerY() - 50f, it.right, it.centerY() + 50f)) }
-        val card = card()
         val day = s.now.toLocalDate()
         val zone = s.now.zone
         // A count that began partway through the day says so.
         val name = if (usage.covers(day, zone)) "Data today" else "Since ${time(usage.since.atZone(zone).toLocalTime())}"
-        val top = title(card, name, Paint.Align.CENTER)
         val (number, unit) = DeviceKit.bytesParts(usage.on(day).sumOf { it.bytes })
+        if (oneRow) return reading(number, name, unit)
+        val card = card()
+        val top = title(card, name, Paint.Align.CENTER)
         val base = card.bottom - 20f
         text(unit, card.centerX(), base, 44f, card.width() - 36f, ink, step = 100, align = Paint.Align.CENTER)
         val floor = base - capHeight(type(44f), 100) - 18f
@@ -82,13 +86,19 @@ object SpeedMeterInstrument : InstrumentDesign() {
     }
 
     private fun InstrumentKit.meter(speeds: SpeedState) {
-        val card = card()
-        val top = title(card, if (shows(Extra.label)) s.data.network.transport.label else null, Paint.Align.CENTER)
         val now = speeds.now
+        val label = if (shows(Extra.label)) s.data.network.transport.label else null
+        val upload = if (now != null && shows(Extra.upload)) rate(now.up).let { (up, unit) -> "$up $unit up" } else null
+        if (oneRow) {
+            if (now == null) return reading("Measuring", label, color = soft)
+            val (number, unit) = rate(now.down)
+            return reading(number, joined(label, upload), unit)
+        }
+        val card = card()
+        val top = title(card, label, Paint.Align.CENTER)
         var base = card.bottom - 16f
-        if (now != null && shows(Extra.upload)) {
-            val (up, unit) = rate(now.up)
-            text("$up $unit up", card.centerX(), base, 24f, card.width() - 40f, soft, align = Paint.Align.CENTER)
+        if (upload != null) {
+            text(upload, card.centerX(), base, 24f, card.width() - 40f, soft, align = Paint.Align.CENTER)
             base -= capHeight(type(24f)) + 10f
         }
         if (now == null) {
@@ -106,8 +116,11 @@ object SpeedMeterInstrument : InstrumentDesign() {
         val start = InstrumentKit.TAU / 2f
         val sweep = InstrumentKit.TAU / 2f
         scale(x, y, r, start, sweep, 20, 5)
+        val position = now?.let { ((log10(max(1L, it.down).toDouble()) - FIRST_DECADE) / (MARKS.size - 1)).toFloat().coerceIn(0f, 1f) } ?: 0f
         // A small dial has room for the ends and the middle only, a smaller one for none.
         MARKS.forEachIndexed { i, mark ->
+            // A number the needle would run through is left out; the needle points at its mark.
+            if (now != null && abs(position * (MARKS.size - 1) - i) < 0.3f) return@forEachIndexed
             if (r < 76f || (r < 130f && i % 2 == 1)) return@forEachIndexed
             val angle = start + sweep * i / (MARKS.size - 1)
             // The end figures stand above the dial's foot, clear of it.
@@ -115,8 +128,6 @@ object SpeedMeterInstrument : InstrumentDesign() {
             text(mark, x + (r - 40f) * cos(angle), y + (r - 40f) * sin(angle) + 8f - lift, 21f, 52f, soft, align = Paint.Align.CENTER)
         }
         if (now != null) {
-            val bits = max(1L, now.down)
-            val position = ((log10(bits.toDouble()) - FIRST_DECADE) / (MARKS.size - 1)).toFloat().coerceIn(0f, 1f)
             if (position > 0f) arc(x, y, r + 10f, start, sweep * position, 9f, accent)
             needle(x, y, start + sweep * position, r - 8f)
         }
@@ -154,17 +165,19 @@ object DataTodayInstrument : InstrumentDesign() {
         val usage = s.data.dataUsage ?: return resting("No data count here") { level(it, emptyMap()) }
         val day = s.now.toLocalDate()
         val hours = usage.on(day)
+        val (number, unit) = DeviceKit.bytesParts(hours.sumOf { bytes(s, it) })
+        val label = if (shows(Extra.label)) (if (s.choice(countToggle.key) == "all") "All data" else "Mobile data") else null
+        // A count that began partway through the day says so.
+        val since = if (usage.covers(day, s.now.zone)) null else "since ${time(usage.since.atZone(s.now.zone).toLocalTime())}"
+        if (oneRow) return reading(number, listOfNotNull(label, since).joinToString(" ").ifEmpty { null }, unit)
         val card = card()
-        val all = s.choice(countToggle.key) == "all"
-        val top = title(card, if (shows(Extra.label)) (if (all) "All data" else "Mobile data") else null)
+        val top = title(card, label)
         val left = card.left + 22f
         var base = card.bottom - 22f
-        // A count that began partway through the day says so.
-        if (!usage.covers(day, s.now.zone)) {
-            text("since ${time(usage.since.atZone(s.now.zone).toLocalTime())}", left, base, 25f, card.width() - 44f, soft)
+        if (since != null) {
+            text(since, left, base, 25f, card.width() - 44f, soft)
             base -= capHeight(type(25f)) + 16f
         }
-        val (number, unit) = DeviceKit.bytesParts(hours.sumOf { bytes(s, it) })
         figure(number, unit, left, base, 62f, card.width() - 40f, centred = false)
         val screen = RectF(card.left + 16f, top + 2f, card.right - 16f, base - capHeight(type(62f), 100) - 20f)
         level(screen, hours.associate { it.start.hour to bytes(s, it) })
@@ -221,26 +234,25 @@ object DataTapeInstrument : InstrumentDesign() {
         val card = card()
         val left = card.left + 24f
         val right = card.right - 24f
-        val top = title(card, if (shows(Extra.label)) "Mobile data" else null)
+        val top = title(card, if (shows(Extra.label) && !oneRow) "Mobile data" else null)
         val days = ChronoUnit.DAYS.between(s.now.toLocalDate(), month.end).toInt()
-        if (shows(Extra.daysLeft)) {
-            val text = if (days == 1) "1 day left" else "$days days left"
-            text(text, right, card.top + 44f, 27f, card.width() * 0.45f, soft, align = Paint.Align.RIGHT)
+        val remaining = if (shows(Extra.daysLeft)) (if (days == 1) "1 day left" else "$days days left") else null
+        if (remaining != null && !oneRow) {
+            text(remaining, right, card.top + 44f, 27f, card.width() * 0.45f, soft, align = Paint.Align.RIGHT)
         }
         val limit = s.choice(limitToggle.key).toIntOrNull()?.toDouble()
         val used = month.bytes / 1e9
         val length = ChronoUnit.DAYS.between(month.start, month.end).toInt()
         // Elapsed days include the part of today that has passed.
         val elapsed = month.days.size - 1 + s.now.toLocalTime().toSecondOfDay() / 86_400f
-        val projected = if (shows(Extra.forecast) && elapsed >= 1f) used / elapsed * length else null
+        val projected = if (shows(Extra.forecast) && !oneRow && elapsed >= 1f) used / elapsed * length else null
 
-        val tapeTop = card.bottom - 100f
+        val tapeTop = card.bottom - if (oneRow) 78f else 100f
         val (number, unit) = DeviceKit.bytesParts(month.bytes)
-        val titled = shows(Extra.label) || shows(Extra.daysLeft)
-        val from = if (titled) card.top + 58f else top
+        val from = if (oneRow) card.top + 4f else if (shows(Extra.label) || remaining != null) card.top + 58f else top
         val base = (from + tapeTop - 14f + capHeight(type(70f), 100)) / 2f
         figure(number, "$unit used", left, base, 70f, card.width() * 0.6f, centred = false, maxCap = tapeTop - from - 24f)
-        val notes = listOfNotNull(
+        val notes = if (oneRow) listOfNotNull(remaining?.let { it to soft }) else listOfNotNull(
             limit?.let { (if (used > it) "Over ${it.toInt()} GB" else "Limit ${it.toInt()} GB") to ink },
             (projected?.let { "On pace for ${DeviceKit.bytes((it * 1e9).toLong())}" } ?: "Since ${month.start.format(DateTimeFormatter.ofPattern("d MMM"))}") to soft,
         )
@@ -251,7 +263,7 @@ object DataTapeInstrument : InstrumentDesign() {
         val reach = max(used, max(limit ?: 0.0, projected ?: 0.0))
         val step = STEPS.first { reach <= it * 5 }
         val end = max(1, ceil(reach / step).toInt()) * step
-        val tape = RectF(left - 6f, tapeTop, right + 6f, card.bottom - 20f)
+        val tape = RectF(left - 6f, tapeTop, right + 6f, card.bottom - if (oneRow) 14f else 20f)
         flat(tape, palette.well, 10f)
         fun x(gigabytes: Double) = left + (right - left) * (gigabytes / end).toFloat()
         val filled = RectF(tape.left, tape.top, x(used), tape.bottom)
@@ -273,7 +285,8 @@ object DataTapeInstrument : InstrumentDesign() {
             text(text, x(value), tape.bottom - 12f, 24f, 90f, if (x(value) <= filled.right) onAccent else ink, align = align)
         }
         limit?.let { line(x(it), tape.top - 12f, x(it), tape.bottom, 6f, ink) }
-        projected?.takeIf { it > used }?.let {
+        // The pace mark stands over the tape, where the lines above leave it room.
+        projected?.takeIf { it > used && base <= tape.top - 18f }?.let {
             val at = x(it)
             path(Path().apply { moveTo(at - 11f, tape.top - 16f); lineTo(at + 11f, tape.top - 16f); lineTo(at, tape.top + 2f); close() }, accent)
         }
@@ -309,19 +322,21 @@ object WifiFanInstrument : InstrumentDesign() {
     override fun InstrumentKit.draw() {
         val network = s.data.network
         val bars = network.wifiBars
-        val card = card()
-        val top = title(card, if (shows(Extra.label)) "Wi-Fi" else null, Paint.Align.CENTER)
-        var base = card.bottom - 16f
-        val speed = network.wifiMbps
-        if (bars != null && speed != null && shows(Extra.linkSpeed)) {
-            text("$speed Mbps", card.centerX(), base, 24f, card.width() - 40f, soft, align = Paint.Align.CENTER)
-            base -= capHeight(type(24f)) + 11f
-        }
+        val label = if (shows(Extra.label)) "Wi-Fi" else null
+        val speed = network.wifiMbps?.takeIf { bars != null && shows(Extra.linkSpeed) }?.let { "$it Mbps" }
         val word = when {
             bars != null -> WORDS[bars]
             network.transport == Transport.NONE -> "Offline"
             network.transport == Transport.WIFI -> "Connected"
             else -> "Not on Wi-Fi"
+        }
+        if (oneRow) return reading(word, joined(label, speed))
+        val card = card()
+        val top = title(card, label, Paint.Align.CENTER)
+        var base = card.bottom - 16f
+        if (speed != null) {
+            text(speed, card.centerX(), base, 24f, card.width() - 40f, soft, align = Paint.Align.CENTER)
+            base -= capHeight(type(24f)) + 11f
         }
         text(word, card.centerX(), base, 40f, card.width() - 36f, step = 100, align = Paint.Align.CENTER)
         val floor = base - capHeight(type(40f), 100) - 12f
@@ -357,19 +372,21 @@ object SignalPegsInstrument : InstrumentDesign() {
         val signal = s.data.mobileSignal ?: return resting(
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) "Needs Android 9" else "No mobile radio",
         ) { pegs(it, null) }
-        val card = card()
-        val top = title(card, if (shows(Extra.label)) "Mobile signal" else null, Paint.Align.CENTER)
-        var base = card.bottom - 22f
-        val carrier = signal.carrier
-        if (carrier != null && shows(Extra.carrier)) {
-            text(carrier, card.centerX(), base, 27f, card.width() - 40f, soft, align = Paint.Align.CENTER, keep = 0.9f, role = TextRole.NAME)
-            base -= capHeight(type(27f)) + 16f
-        }
         val level = signal.level
         val word = when {
             !signal.hasSim -> "No SIM"
             level == null -> "No signal"
             else -> WORDS[level]
+        }
+        val label = if (shows(Extra.label)) "Mobile signal" else null
+        val carrier = signal.carrier?.takeIf { shows(Extra.carrier) }
+        if (oneRow) return reading(word, joined(label, carrier), role = if (carrier == null) TextRole.WORDS else TextRole.NAME)
+        val card = card()
+        val top = title(card, label, Paint.Align.CENTER)
+        var base = card.bottom - 22f
+        if (carrier != null) {
+            text(carrier, card.centerX(), base, 27f, card.width() - 40f, soft, align = Paint.Align.CENTER, keep = 0.9f, role = TextRole.NAME)
+            base -= capHeight(type(27f)) + 16f
         }
         text(word, card.centerX(), base, 40f, card.width() - 36f, step = 100, align = Paint.Align.CENTER)
         val floor = base - capHeight(type(40f), 100) - 16f

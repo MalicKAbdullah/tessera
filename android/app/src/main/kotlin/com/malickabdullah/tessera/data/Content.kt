@@ -2,20 +2,32 @@ package com.malickabdullah.tessera.data
 
 import android.app.AlarmManager
 import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import org.json.JSONArray
+import org.json.JSONObject
 
-data class City(val name: String, val region: String, val latitude: Double, val longitude: Double) {
+data class City(
+    val name: String,
+    val region: String,
+    val latitude: Double,
+    val longitude: Double,
+    /** The city's clock. Null in content saved before cities carried one, and where the city search knows none. */
+    val zone: ZoneId?,
+) {
     /** Identifies the place a cached forecast belongs to. */
     val key: String get() = "$latitude,$longitude"
 
     fun toJson(): JSONObject = JSONObject().put("name", name).put("region", region).put("latitude", latitude).put("longitude", longitude)
+        .put("zone", zone?.id ?: JSONObject.NULL)
 
     companion object {
         fun parse(json: JSONObject) =
-            City(json.getString("name"), json.getString("region"), json.getDouble("latitude"), json.getDouble("longitude"))
+            City(
+                json.getString("name"), json.getString("region"), json.getDouble("latitude"), json.getDouble("longitude"),
+                if (json.isNull("zone")) null else ZoneId.of(json.getString("zone")),
+            )
     }
 }
 

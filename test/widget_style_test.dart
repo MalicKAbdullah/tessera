@@ -197,6 +197,7 @@ void main() {
           region: 'Punjab, Pakistan',
           latitude: 31.5,
           longitude: 74.3,
+          zone: 'Asia/Karachi',
         ),
       );
       final decoded = WidgetContent.fromJson(
@@ -204,6 +205,7 @@ void main() {
       );
       expect(decoded.countdownDate, DateTime(2027, 3, 14));
       expect(decoded.city!.name, 'Lahore');
+      expect(decoded.city!.zone, 'Asia/Karachi');
     });
   });
 }

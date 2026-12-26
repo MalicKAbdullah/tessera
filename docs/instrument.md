@@ -57,6 +57,11 @@ fonts, sizes, the provider and its slot all follow from the list.
   it. If a string is cut, meets another or leaves the tile, it leaves out as few
   extras as will do, the last in `options` first, and then sets the main value
   in smaller type and at last draws a smaller object. List a design's extras in order of importance.
+- **One row is a layout of its own.** A widget can be resized to one launcher
+  row (`oneRow`). An object that is not clean at that height is dropped: draw
+  `reading`, the main figure large over at most one short line. A drawing stays
+  only where it is the reading, as on a clock, or stands beside the figure.
+  Buttons stay large enough to press.
 - **Only names end in an ellipsis.** An event, a track or a note can be any
   length, so its text is set with `role = TextRole.NAME`. Lettering that is not
   there to be read is `TextRole.TEXTURE`.
@@ -87,6 +92,8 @@ units, never larger margins, so derive positions from `w`, `h`, `midX` and
 | `turned` | Lettering along a dial, where the layout check can follow it |
 | `fit`, `width`, `capHeight`, `type` | Measuring at the user's type |
 | `time` | A time on the user's clock |
+| `reading` | The one-row layout: a figure, its unit and one line, on the card or in a `room` of it |
+| `joined` | The extras the user keeps, as that one line |
 | `notice` | The whole tile when there is nothing true to draw |
 | `tap(rect, action, label)` | A part of the tile with its own tap, through `WidgetAction` |
 
@@ -114,7 +121,9 @@ Each face must be heavier than the one before it.
   only if a design asks. Add a source as a `DataSource` and a lazy field there,
   and fixed values for it in `visual/Fixtures.kt`.
 - What the user gave a widget (city, note, countdown, photos) is that widget's
-  own. `s.data.content`, `s.data.photos`, `s.data.weather` and
+  own. A city carries its time zone: sun times are told on the city's clock
+  (`InstrumentSun`), and a city stored without a zone is asked for again.
+  `s.data.content`, `s.data.photos`, `s.data.weather` and
   `s.data.skyPlace` are already those of the widget being drawn. In
   `data/Data.kt` a reading that is the same for every widget is `by shared`,
   one that depends on `content` is `by lazy`. A category that asks the user
@@ -164,7 +173,8 @@ From `android/`:
 ```sh
 # Rules every Instrument design keeps, for each one in the registry: nothing
 # clips or collides and only names are cut, for any font, weight, size, spacing and box, with the
-# extras on and off, and every string reads in every accent on both tiles.
+# extras on and off, and every string reads in every accent on both tiles. In one
+# row and just above it the main figure is large and no drawing meets a string.
 ./gradlew :app:testDebugUnitTest --tests '*InstrumentTest'
 
 # Snapshots: record, then look at every new picture.
@@ -183,4 +193,6 @@ From `android/`:
 `Shots.states` lists the data states of a category and `FixedData` what each
 holds. A `_bare` snapshot has every extra off. `src/test/snapshots/instrument/`
 has each design in both themes, three fonts, three accents and the smallest
-and largest text. In the app, `flutter test`.
+and largest text, and `instrument/row/` each design in one launcher row: with
+its extras, without them on the dark tile, and in the last of its data states.
+In the app, `flutter test`.

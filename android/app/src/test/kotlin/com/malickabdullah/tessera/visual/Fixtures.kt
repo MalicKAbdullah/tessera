@@ -11,20 +11,6 @@ import android.graphics.Shader
 import com.malickabdullah.tessera.data.AirHour
 import com.malickabdullah.tessera.data.AirState
 import com.malickabdullah.tessera.data.AppUse
-import com.malickabdullah.tessera.data.DayUse
-import com.malickabdullah.tessera.data.DeviceKind
-import com.malickabdullah.tessera.data.LinkedBattery
-import com.malickabdullah.tessera.data.Marks
-import com.malickabdullah.tessera.data.MediaState
-import com.malickabdullah.tessera.data.MobileSignal
-import com.malickabdullah.tessera.data.MonthData
-import com.malickabdullah.tessera.data.NotificationDay
-import com.malickabdullah.tessera.data.Ringer
-import com.malickabdullah.tessera.data.ScreenUse
-import com.malickabdullah.tessera.data.StepsDay
-import com.malickabdullah.tessera.data.StorageShares
-import com.malickabdullah.tessera.data.SwitchState
-import com.malickabdullah.tessera.data.Track
 import com.malickabdullah.tessera.data.BatterySample
 import com.malickabdullah.tessera.data.BatteryState
 import com.malickabdullah.tessera.data.CalendarEvent
@@ -35,19 +21,33 @@ import com.malickabdullah.tessera.data.Content
 import com.malickabdullah.tessera.data.CountdownEvent
 import com.malickabdullah.tessera.data.Data
 import com.malickabdullah.tessera.data.DayForecast
+import com.malickabdullah.tessera.data.DayUse
+import com.malickabdullah.tessera.data.DeviceKind
 import com.malickabdullah.tessera.data.HourForecast
 import com.malickabdullah.tessera.data.HourUsage
+import com.malickabdullah.tessera.data.LinkedBattery
+import com.malickabdullah.tessera.data.Marks
+import com.malickabdullah.tessera.data.MediaState
 import com.malickabdullah.tessera.data.MemoryState
+import com.malickabdullah.tessera.data.MobileSignal
+import com.malickabdullah.tessera.data.MonthData
 import com.malickabdullah.tessera.data.NetworkState
 import com.malickabdullah.tessera.data.NextAlarm
+import com.malickabdullah.tessera.data.NotificationDay
 import com.malickabdullah.tessera.data.Photo
 import com.malickabdullah.tessera.data.PhotoAlbum
 import com.malickabdullah.tessera.data.PlugType
+import com.malickabdullah.tessera.data.Ringer
+import com.malickabdullah.tessera.data.ScreenUse
 import com.malickabdullah.tessera.data.SkyPlace
 import com.malickabdullah.tessera.data.Speed
 import com.malickabdullah.tessera.data.SpeedMeter
 import com.malickabdullah.tessera.data.SpeedState
+import com.malickabdullah.tessera.data.StepsDay
+import com.malickabdullah.tessera.data.StorageShares
 import com.malickabdullah.tessera.data.StorageState
+import com.malickabdullah.tessera.data.SwitchState
+import com.malickabdullah.tessera.data.Track
 import com.malickabdullah.tessera.data.Transport
 import com.malickabdullah.tessera.data.UsageHistory
 import com.malickabdullah.tessera.data.WeatherState
@@ -97,7 +97,7 @@ object Fixed {
     val zone: ZoneId = ZoneId.of("Europe/Berlin")
     val now: ZonedDateTime = ZonedDateTime.of(2026, 9, 30, 9, 41, 0, 0, zone)
     val today: LocalDate = now.toLocalDate()
-    val berlin = City("Berlin", "Germany", 52.52, 13.405)
+    val berlin = City("Berlin", "Germany", 52.52, 13.405, ZoneId.of("Europe/Berlin"))
 
     private fun at(day: Long, h: Int, m: Int) = today.plusDays(day).atTime(h, m).atZone(zone).toInstant()
 
@@ -192,7 +192,7 @@ object Fixed {
             ChecklistItem("Renew the international driving permit", false),
             ChecklistItem("Book the accommodation for September", false),
         ),
-        city = City(LONG_CITY, "United Kingdom", 53.22, -4.2),
+        city = City(LONG_CITY, "United Kingdom", 53.22, -4.2, ZoneId.of("Europe/London")),
     )
 
     val longEvents = events.map { it.copy(title = "Quarterly ${it.title} with the Wednesday working group", location = "Conference Room Wolfgang") }
@@ -293,7 +293,7 @@ open class FixedData(context: Context, state: DataState, private val photoDir: F
         DataState.LONG, DataState.LONG12 -> CalendarState(true, Fixed.longEvents)
         else -> CalendarState(true, Fixed.events)
     }
-    override val skyPlace = if (empty) null else SkyPlace(Fixed.berlin.name, Fixed.berlin.latitude, Fixed.berlin.longitude)
+    override val skyPlace = if (empty) null else SkyPlace(Fixed.berlin.name, Fixed.berlin.latitude, Fixed.berlin.longitude, Fixed.berlin.zone)
     override val storage = StorageState(256_000_000_000, 81_400_000_000)
     override val memory = MemoryState(12_000_000_000, 4_600_000_000, false, 900_000_000)
     override val network = if (state == DataState.STALE) {

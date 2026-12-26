@@ -8,6 +8,8 @@ import com.malickabdullah.tessera.designs.figure
 import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.designs.instrument.InstrumentDesign
 import com.malickabdullah.tessera.designs.instrument.InstrumentKit
+import com.malickabdullah.tessera.designs.instrument.joined
+import com.malickabdullah.tessera.designs.instrument.reading
 import com.malickabdullah.tessera.designs.radiusIn
 import com.malickabdullah.tessera.designs.resting
 import com.malickabdullah.tessera.designs.screenUse
@@ -61,6 +63,10 @@ object ScreenDialInstrument : InstrumentDesign() {
             dial(card.left + r + 20f, card.centerY(), r, use)
             val left = card.left + 2 * r + 44f
             val room = card.right - left - 20f
+            if (oneRow) {
+                val line = before?.let { "${spent(it)} by now yesterday" } ?: if (shows(Extra.label)) "Screen time" else null
+                return@screenUse reading(spent(use.today.minutes), line, room = RectF(left - 8f, card.top, card.right - 8f, card.bottom))
+            }
             val cap = capHeight(type(72f), 100)
             val base = card.centerY() + when {
                 shows(Extra.label) -> if (before == null) 52f else 24f
@@ -137,14 +143,16 @@ object TopAppsInstrument : InstrumentDesign() {
     override fun InstrumentKit.draw() = screenUse({ rails(it) }) { use ->
         if (use.apps.isEmpty()) return@screenUse resting("No apps yet today") { rails(it) }
         val card = card()
-        val top = title(card, if (shows(Extra.label)) "Top apps today" else null) + 6f
+        // One row has the height of two legible apps and no title.
+        val rows = if (oneRow) 2 else ROWS
+        val top = title(card, if (shows(Extra.label) && !oneRow) "Top apps today" else null) + 6f
         val left = card.left + 24f
         val right = card.right - 24f
-        val apps = use.apps.take(ROWS)
-        val row = (card.bottom - 8f - top) / ROWS
+        val apps = use.apps.take(rows)
+        val row = (card.bottom - 8f - top) / rows
         val longest = apps.first().minutes.coerceAtLeast(1).toFloat()
         // Fewer apps than rows stand in the middle of the card, not at its head.
-        val start = top + (ROWS - apps.size) * row / 2f
+        val start = top + (rows - apps.size) * row / 2f
         apps.forEachIndexed { i, app ->
             val y = start + i * row
             val rail = y + row - 10f
@@ -180,19 +188,21 @@ object UnlockTallyInstrument : InstrumentDesign() {
     override fun liveKey(scene: SceneInputs) = UsageKit.key(scene)
 
     override fun InstrumentKit.draw() = screenUse({ counter(it, "000") }) { use ->
-        val card = card()
-        val top = title(card, "Unlocks today", Paint.Align.CENTER)
-        var base = card.bottom - 14f
         val before = if (shows(Extra.yesterday)) {
             use.on(use.today.date.minusDays(1))?.unlocksBy(UsageKit.minuteOfDay(s))
         } else {
             null
         }
+        val count = use.today.unlocks.size
+        if (oneRow) return@screenUse reading("$count", before?.let { "$it by now yesterday" } ?: "today", if (count == 1) "unlock" else "unlocks")
+        val card = card()
+        val top = title(card, "Unlocks today", Paint.Align.CENTER)
+        var base = card.bottom - 14f
         before?.let {
             text("$it by now yesterday", card.centerX(), base, 24f, card.width() - 32f, soft, align = Paint.Align.CENTER)
             base -= capHeight(type(24f)) + 12f
         }
-        counter(RectF(card.left + 10f, top, card.right - 10f, base), "%03d".format(use.today.unlocks.size))
+        counter(RectF(card.left + 10f, top, card.right - 10f, base), "%03d".format(count))
     }
 
     /** The clicker: thumb button on top, finger ring at its shoulder, the wheels across its body. */
@@ -230,15 +240,17 @@ object NotificationBellInstrument : InstrumentDesign() {
 
     override fun InstrumentKit.draw() {
         val day = s.data.notifications ?: return resting("Allow notification access") { bell(it) }
-        val card = card()
         // A count that began partway through the day says so, in the title's place.
         val since = day.since.atZone(s.now.zone)
         val partial = since > s.now.toLocalDate().atStartOfDay(s.now.zone)
         val name = if (partial) "Since ${time(since.toLocalTime())}" else if (shows(Extra.label)) "Notifications" else null
+        val waiting = if (shows(Extra.waiting)) "${day.waiting} waiting" else null
+        if (oneRow) return reading("${day.count}", joined(name, waiting))
+        val card = card()
         val top = title(card, name, Paint.Align.CENTER)
         var base = card.bottom - 18f
-        if (shows(Extra.waiting)) {
-            text("${day.waiting} waiting", card.centerX(), base, 25f, card.width() - 36f, soft, align = Paint.Align.CENTER)
+        if (waiting != null) {
+            text(waiting, card.centerX(), base, 25f, card.width() - 36f, soft, align = Paint.Align.CENTER)
             base -= capHeight(type(25f)) + 13f
         }
         figure("${day.count}", null, card.centerX(), base, 62f, card.width() - 36f)
@@ -288,20 +300,28 @@ object ScreenBlocksInstrument : InstrumentDesign() {
         val week = (0L..6L).map { monday.plusDays(it) }
         val minutes = week.map { use.on(it)?.minutes }
         val card = card()
-        title(card, "Screen time this week")
+        val barred = !oneRow || card.width() >= 520f
+        if (!oneRow) title(card, "Screen time this week")
         // Averages are of finished days only; today is still being spent.
         val finished = week.filter { it < today }.mapNotNull { use.on(it)?.minutes }
         val average = if (finished.isEmpty() || !shows(Extra.average)) null else finished.average().roundToInt()
-        average?.let { text("Average ${UsageKit.clock(it)}", card.right - 22f, card.top + 44f, 26f, card.width() * 0.4f, ink, align = Paint.Align.RIGHT) }
+        if (!oneRow) average?.let { text("Average ${UsageKit.clock(it)}", card.right - 22f, card.top + 44f, 26f, card.width() * 0.4f, ink, align = Paint.Align.RIGHT) }
 
-        val left = card.left + 16f
-        val step = (card.width() - 32f) / 7f
+        if (oneRow) {
+            // Today's time stands beside the week's bars, in the title's place.
+            val beside = if (barred) card.left + card.width() * 0.42f else card.right
+            val line = average?.let { "Average ${UsageKit.clock(it)}" } ?: "Screen time today"
+            reading(spent(use.today.minutes), line, room = RectF(card.left, card.top, beside, card.bottom), size = 80f)
+            if (!barred) return@screenUse
+        }
+        val left = card.left + if (oneRow) card.width() * 0.42f + 8f else 16f
+        val step = (card.right - 16f - left) / 7f
         var dayBase = card.bottom - 14f
-        val times = shows(Extra.times)
+        val times = shows(Extra.times) && !oneRow
         val timeBase = dayBase
         if (times) dayBase -= capHeight(type(22f)) + 12f
         val floor = dayBase - capHeight(type(25f)) - 12f
-        val top = card.top + 64f
+        val top = card.top + if (oneRow) 16f else 64f
         val hours = max(1, ceil(minutes.maxOf { it ?: 0 } / 60f).toInt())
         // A light day must not swell one block to the whole height.
         val block = min(34f, (floor - top) / hours)

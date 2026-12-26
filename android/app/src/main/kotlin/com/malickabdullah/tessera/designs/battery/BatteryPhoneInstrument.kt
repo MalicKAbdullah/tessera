@@ -8,6 +8,7 @@ import com.malickabdullah.tessera.designs.figure
 import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.designs.instrument.InstrumentDesign
 import com.malickabdullah.tessera.designs.instrument.InstrumentKit
+import com.malickabdullah.tessera.designs.instrument.reading
 import com.malickabdullah.tessera.designs.shows
 import com.malickabdullah.tessera.designs.title
 import com.malickabdullah.tessera.engine.Access
@@ -47,12 +48,13 @@ object BatteryCellInstrument : InstrumentDesign() {
 
     override fun InstrumentKit.draw() {
         val battery = s.data.battery
-        val card = card()
         val state = when {
             battery.full -> "Battery full"
             battery.charging -> "Charging"
             else -> "Battery"
         }
+        if (oneRow) return reading("${battery.level}%", state)
+        val card = card()
         val top = title(card, state, Paint.Align.CENTER)
         val value = card.bottom - 18f
         figure("${battery.level}%", null, card.centerX(), value, 62f, card.width() - 36f)
@@ -95,13 +97,15 @@ object BatteryMeterInstrument : InstrumentDesign() {
         val x = panel.centerX()
         val y = panel.bottom - 36f
         // The figures stand outside the scale, where the needle cannot reach them.
-        val r = min(y - panel.top - 58f, panel.width() * 0.52f - 48f)
+        // One row has no height for them.
+        val numbered = !oneRow
+        val r = min(y - panel.top - if (numbered) 58f else 20f, panel.width() * 0.52f - 48f)
         val start = InstrumentKit.TAU * (210f / 360f)
         val sweep = InstrumentKit.TAU / 3f
         fun angle(level: Float) = start + sweep * level / 100f
         arc(x, y, r - 30f, start, sweep * 0.2f, 9f, accent)
         scale(x, y, r, start, sweep, 20, 5)
-        for (level in listOf(0, 50, 100)) {
+        for (level in if (numbered) listOf(0, 50, 100) else emptyList()) {
             numeral("$level", x + (r + 26f) * cos(angle(level.toFloat())), y + (r + 26f) * sin(angle(level.toFloat())), soft)
         }
         needle(x, y, angle(battery.level.toFloat()), r - 2f, color = ink)
@@ -205,6 +209,17 @@ object BatteryCellsInstrument : InstrumentDesign() {
         val card = card()
         val cells = listOf("Phone" to s.data.battery.level) + s.data.linkedBatteries.map { it.name to it.level }
         val shown = cells.take(min(COLUMNS, (card.width() / 130f).toInt()))
+        if (oneRow) {
+            // Too low for the cells: the figures stand alone over their names.
+            val width = card.width() / if (cells.size == 1) 2 else shown.size
+            fun column(i: Int) = RectF(card.left + i * width, card.top, card.left + (i + 1) * width, card.bottom)
+            shown.forEachIndexed { i, (name, level) -> reading("$level%", name, room = column(i), size = 80f, role = TextRole.NAME) }
+            if (cells.size == 1) {
+                if (Access.BLUETOOTH.granted(s.context)) reading("Nothing else", "reports a battery", room = column(1), size = 40f)
+                else reading("Accessories", "Tap to allow", room = column(1), size = 40f)
+            }
+            return
+        }
         val top = title(card, if (shows(Extra.label)) "Batteries" else null) + 6f
         if (shows(Extra.label) && cells.size > shown.size) {
             text("${cells.size - shown.size} more", card.right - 22f, card.top + 44f, 24f, 140f, soft, align = Paint.Align.RIGHT)

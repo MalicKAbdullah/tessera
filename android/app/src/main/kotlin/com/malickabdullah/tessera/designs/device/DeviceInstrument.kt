@@ -9,8 +9,10 @@ import com.malickabdullah.tessera.designs.figure
 import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.designs.instrument.InstrumentDesign
 import com.malickabdullah.tessera.designs.instrument.InstrumentKit
+import com.malickabdullah.tessera.designs.instrument.reading
 import com.malickabdullah.tessera.designs.resting
 import com.malickabdullah.tessera.designs.shows
+import com.malickabdullah.tessera.designs.spent
 import com.malickabdullah.tessera.designs.title
 import com.malickabdullah.tessera.designs.wheel
 import com.malickabdullah.tessera.designs.wheelSize
@@ -45,6 +47,8 @@ object StorageBarInstrument : InstrumentDesign() {
 
     override fun InstrumentKit.draw() {
         val storage = s.data.storage
+        val (number, unit) = DeviceKit.bytesParts(storage.freeBytes)
+        if (oneRow) return reading(number, if (shows(Extra.total)) "Storage of ${DeviceKit.bytes(storage.totalBytes)}" else "Storage", "$unit free")
         val card = card()
         val parts = if (!shows(breakdown)) {
             emptyList()
@@ -62,7 +66,6 @@ object StorageBarInstrument : InstrumentDesign() {
             total("of ${DeviceKit.bytes(storage.totalBytes)}", card, "Storage")
         }
         val size = if (parts.isEmpty()) 66f else 56f
-        val (number, unit) = DeviceKit.bytesParts(storage.freeBytes)
         figure(number, "$unit free", left, base, size, right - left, centred = false)
         var floor = base - capHeight(type(size), 100) - 16f
 
@@ -112,15 +115,19 @@ object MemoryModuleInstrument : InstrumentDesign() {
 
     override fun InstrumentKit.draw() {
         val memory = s.data.memory
+        val (number, unit) = DeviceKit.bytesParts(memory.availableBytes)
+        val title = if (memory.lowMemory) "Memory is low" else "Memory"
+        if (oneRow) {
+            return reading(number, if (shows(Extra.total) && !memory.lowMemory) "Memory of ${DeviceKit.bytes(memory.totalBytes)}" else title, "$unit free")
+        }
         val card = card()
-        val top = title(card, if (memory.lowMemory) "Memory is low" else "Memory")
+        val top = title(card, title)
         val left = card.left + 22f
         val right = card.right - 22f
         val base = card.bottom - 22f
         if (shows(Extra.total)) {
             total("of ${DeviceKit.bytes(memory.totalBytes)}", card, "Memory")
         }
-        val (number, unit) = DeviceKit.bytesParts(memory.availableBytes)
         figure(number, "$unit free", left, base, 66f, right - left, centred = false)
 
         val board = RectF(card.left + 16f, top + 2f, card.right - 16f, base - capHeight(type(66f), 100) - 24f)
@@ -166,16 +173,21 @@ object UptimeCounterInstrument : InstrumentDesign() {
 
     override fun InstrumentKit.draw() {
         val up = Duration.ofMillis(s.data.uptimeMs)
+        val days = up.toDays() > 0
+        val since = if (shows(Extra.restarted)) {
+            val at = s.now.minus(up)
+            "Restarted " + if (at.toLocalDate() == s.now.toLocalDate()) "today" else at.format(DateTimeFormatter.ofPattern("d MMM"))
+        } else {
+            null
+        }
+        if (oneRow) return reading(if (days) "${up.toDays()}d ${up.toHours() % 24}h" else spent(up.toMinutes().toInt()), since ?: "Since restart")
         val card = card()
         val top = title(card, "Since restart", Paint.Align.CENTER)
-        val days = up.toDays() > 0
         val values = if (days) up.toDays() to up.toHours() % 24 else up.toHours() to up.toMinutes() % 60
         val names = if (days) "days" to "hours" else "hours" to "minutes"
         var base = card.bottom - 20f
-        if (shows(Extra.restarted)) {
-            val restarted = s.now.minus(up)
-            val date = if (restarted.toLocalDate() == s.now.toLocalDate()) "today" else restarted.format(DateTimeFormatter.ofPattern("d MMM"))
-            text("Restarted $date", card.centerX(), base, 25f, card.width() - 40f, soft, align = Paint.Align.CENTER)
+        if (since != null) {
+            text(since, card.centerX(), base, 25f, card.width() - 40f, soft, align = Paint.Align.CENTER)
             base -= capHeight(type(25f)) + 20f
         }
         val labelBase = base
@@ -225,9 +237,10 @@ object SwitchKeysInstrument : InstrumentDesign() {
         )
         val edge = InstrumentKit.EDGE
         val area = RectF(edge, edge, w - edge, h - edge)
-        val named = shows(Extra.label)
+        // One row gives the keys the height of the title and the states; a lit key says it is on.
+        val named = shows(Extra.label) && !oneRow
         val top = if (named) title(area, "Switches") else area.top
-        val state = shows(Extra.state)
+        val state = shows(Extra.state) && !oneRow
         val gap = 16f
         val width = (area.width() - gap * (keys.size - 1)) / keys.size
         val nameRise = capHeight(type(28f)) + 16f
@@ -297,14 +310,16 @@ object FlashlightInstrument : InstrumentDesign() {
 
     override fun InstrumentKit.draw() {
         val on = s.data.switches.torch ?: return resting("No flashlight") { area -> torch(area.centerX(), area.top, area.bottom, false) }
+        tap(RectF(0f, 0f, w, h), WidgetAction.intent(s.context, WidgetAction.Kind.TORCH), if (on) "Flashlight off" else "Flashlight on")
+        val title = if (shows(Extra.label)) "Flashlight" else null
+        if (oneRow) return reading(if (on) "On" else "Off", title, color = if (on) accentPrint else ink)
         val card = card()
-        val top = title(card, if (shows(Extra.label)) "Flashlight" else null, Paint.Align.CENTER)
+        val top = title(card, title, Paint.Align.CENTER)
         val base = card.bottom - 20f
         figure(if (on) "On" else "Off", null, card.centerX(), base, 52f, card.width() - 40f)
         val bottom = base - capHeight(type(52f), 100) - 14f
         val x = card.centerX()
         torch(x, top, bottom, on)
-        tap(RectF(0f, 0f, w, h), WidgetAction.intent(s.context, WidgetAction.Kind.TORCH), if (on) "Flashlight off" else "Flashlight on")
     }
 
     private fun InstrumentKit.torch(x: Float, top: Float, bottom: Float, on: Boolean) {

@@ -7,6 +7,8 @@ import com.malickabdullah.tessera.data.Astronomy
 import com.malickabdullah.tessera.data.SunAltitude
 import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.designs.instrument.InstrumentKit
+import com.malickabdullah.tessera.designs.instrument.joined
+import com.malickabdullah.tessera.designs.instrument.reading
 import com.malickabdullah.tessera.designs.span
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
@@ -53,6 +55,7 @@ object ClockLcdInstrument : InstrumentClock() {
         val top = screen.top + 14f
         val hours = s.now.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH" else "h")).padStart(2, ' ')
         val minutes = s.now.format(DateTimeFormatter.ofPattern("mm"))
+        if (oneRow && w >= h * 1.4f) return line(hours, minutes, screen, glass)
         val gap = 14f
         val height = (bottom - top - gap) / 2f
         val width = min(height * 0.9f, (screen.width() - 68f) / 2f)
@@ -63,10 +66,33 @@ object ClockLcdInstrument : InstrumentClock() {
                 digit(figure.digitToIntOrNull(), RectF(x, y, x + width, y + height), color, mix(glass, palette.ink, 0.05f))
             }
         }
-        if (!s.use24h) text(s.now.format(DateTimeFormatter.ofPattern("a")), screen.right - 14f, top + 24f, 22f, 48f, soft, align = Paint.Align.RIGHT)
+        if (!s.use24h) text(half(), screen.right - 14f, top + 24f, 22f, 48f, soft, align = Paint.Align.RIGHT)
         if (dated) {
             text(s.now.format(DateTimeFormatter.ofPattern("EEE d MMM")), midX, screen.bottom - 16f, 28f, screen.width() - 24f, soft, align = Paint.Align.CENTER)
         }
+    }
+
+    private fun InstrumentKit.half() = s.now.format(DateTimeFormatter.ofPattern("a"))
+
+    /** One row: hours and minutes side by side round a colon. */
+    private fun InstrumentKit.line(hours: String, minutes: String, screen: RectF, glass: Int) {
+        val aside = if (s.use24h) 0f else 52f
+        val gap = 20f
+        val colon = 34f
+        val height = min(screen.height() - 28f, 150f)
+        val width = min(height * 0.56f, (screen.width() - aside - 32f - 2 * gap - colon) / 4f)
+        var x = screen.centerX() - aside / 2f - (4 * width + 2 * gap + colon) / 2f
+        val off = mix(glass, palette.ink, 0.05f)
+        for ((figures, color) in listOf(hours to ink, minutes to accent)) {
+            for (figure in figures) {
+                digit(figure.digitToIntOrNull(), RectF(x, midY - height / 2f, x + width, midY + height / 2f), color, off)
+                x += width + gap
+            }
+            x += colon - gap
+        }
+        x = screen.centerX() - aside / 2f
+        for (side in listOf(-1, 1)) dot(x, midY + side * height * 0.18f, 6f, ink)
+        if (!s.use24h) text(half(), screen.right - 14f, midY - height / 2f + 18f, 22f, aside - 4f, soft, align = Paint.Align.RIGHT)
     }
 
     /** One figure in [r]; [value] null leaves every segment unlit. */
@@ -191,7 +217,8 @@ object ClockDayInstrument : InstrumentClock() {
             }
         }
         val hub = r * 0.48f
-        if (r >= 105f) {
+        // The hours stand between the daylight and the hub, once there is room for them.
+        if (r - 68f >= hub) {
             for (hour in listOf(0, 6, 12, 18)) {
                 val a = at(hour.toFloat())
                 numeral("$hour", midX + (r - 56f) * cos(a), midY + (r - 56f) * sin(a), soft)
@@ -235,6 +262,18 @@ object ClockWorldInstrument : InstrumentClock() {
                 val used = width(time(s.now.withZoneSameInstant(ZoneId.of(city.zone)).toLocalTime()), fit("00:00", type(38f), card.width() * 0.5f, step = 100), 100)
                 mid(city.name, card.left + 14f, y, 27f, card.width() - used - 40f, soft, align = Paint.Align.LEFT)
                 mid(time(s.now.withZoneSameInstant(ZoneId.of(city.zone)).toLocalTime()), card.right - 14f, y, 38f, card.width() * 0.5f, step = 100, align = Paint.Align.RIGHT)
+            }
+            return
+        }
+        if (oneRow) {
+            // Too low for the dials: the times stand alone over their cities.
+            val width = card.width() / 3f
+            chosen(s).forEachIndexed { i, city ->
+                val left = card.left + i * width
+                reading(
+                    time(s.now.withZoneSameInstant(ZoneId.of(city.zone)).toLocalTime()), city.name,
+                    room = RectF(left, card.top, left + width, card.bottom), size = 80f,
+                )
             }
             return
         }
@@ -312,11 +351,9 @@ object ClockAlarmInstrument : InstrumentClock() {
         val y = midY + size * 0.035f
         val r = size * 0.355f
         val bell = if (at == null) palette.well else accent
-        if (h < 220f) {
-            val card = card()
-            mid(if (at == null) "No alarm" else time(at.toLocalTime()), midX, midY, 80f, card.width() - 24f, if (at == null) soft else ink, step = 100)
-            return
-        }
+        val weekday = if (at != null && s.flag(Extra.weekday.key)) at.format(DateTimeFormatter.ofPattern("EEEE")) else null
+        val left = if (at != null && s.flag(Extra.timeLeft.key)) "in ${span(checkNotNull(minutes))}" else null
+        if (oneRow) return if (at == null) reading("No alarm", color = soft) else reading(time(at.toLocalTime()), joined(weekday, left))
         // Legs, then the bells and the hammer between them, then the case over their roots.
         for (side in listOf(-1, 1)) line(x + side * r * 0.62f, y + r * 0.75f, x + side * r * 0.86f, y + r * 1.14f, 16f, palette.mute)
         for (side in listOf(-1, 1)) {
@@ -340,8 +377,8 @@ object ClockAlarmInstrument : InstrumentClock() {
             return
         }
         mid(time(at.toLocalTime()), x, y, 62f, room, step = 100)
-        if (s.flag(Extra.weekday.key)) mid(at.format(DateTimeFormatter.ofPattern("EEEE")), x, y - r * 0.42f, 24f, room * 0.8f, soft)
-        if (s.flag(Extra.timeLeft.key)) mid("in ${span(checkNotNull(minutes))}", x, y + r * 0.42f, 24f, room * 0.8f, soft)
+        if (weekday != null) mid(weekday, x, y - r * 0.42f, 24f, room * 0.8f, soft)
+        if (left != null) mid(left, x, y + r * 0.42f, 24f, room * 0.8f, soft)
     }
 }
 

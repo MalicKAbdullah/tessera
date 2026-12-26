@@ -41,6 +41,9 @@ class InstrumentKit(val s: Scene, shrink: Float = 1f) {
     val midX = w / 2f
     val midY = h / 2f
 
+    /** One launcher row: too low for an object with its figure over or under it. See [reading]. */
+    val oneRow = s.h < ONE_ROW_DP
+
     val palette = InstrumentPalette.of(s.night)
     val ink get() = palette.ink
     val soft get() = palette.soft
@@ -288,6 +291,7 @@ class InstrumentKit(val s: Scene, shrink: Float = 1f) {
 
     /** What a widget shows when it has nothing true to draw: its name, what is missing, and what a tap does about it. */
     fun notice(name: String, message: String, action: String) {
+        if (oneRow) return message(message, action)
         val card = RectF(EDGE, EDGE, w - EDGE, h - EDGE)
         face(card)
         val room = card.width() - 40f
@@ -306,6 +310,7 @@ class InstrumentKit(val s: Scene, shrink: Float = 1f) {
     companion object {
         const val TAU = (2 * PI).toFloat()
         private const val TILE = 300f
+        private const val ONE_ROW_DP = 130f
         private const val MIN_UNIT = 0.5f
         private const val MAX_UNIT = 0.72f
         private const val MIN_TEXT_DP = 9f

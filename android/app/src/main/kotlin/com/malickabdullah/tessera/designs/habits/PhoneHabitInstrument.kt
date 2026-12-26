@@ -7,6 +7,9 @@ import com.malickabdullah.tessera.designs.figure
 import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.designs.instrument.InstrumentDesign
 import com.malickabdullah.tessera.designs.instrument.InstrumentKit
+import com.malickabdullah.tessera.designs.instrument.InstrumentPalette
+import com.malickabdullah.tessera.designs.instrument.message
+import com.malickabdullah.tessera.designs.instrument.reading
 import com.malickabdullah.tessera.designs.shows
 import com.malickabdullah.tessera.designs.title
 import com.malickabdullah.tessera.engine.Access
@@ -59,6 +62,12 @@ object PedometerInstrument : InstrumentDesign() {
             day == null -> "Waiting for steps"
             else -> "No steps yet today"
         }
+        val format = NumberFormat.getIntegerInstance()
+        val goal = if (shows(Extra.goal)) s.choice(goalChoice.key).toInt() else null
+        if (oneRow) {
+            if (steps == null) return message(checkNotNull(missing), name)
+            return reading(format.format(steps), goal?.let { "of ${format.format(it)}" }, "steps")
+        }
         val card = RectF(InstrumentKit.EDGE, InstrumentKit.EDGE + 18f, w - InstrumentKit.EDGE, h - InstrumentKit.EDGE)
         // The belt clip that makes it a pedometer.
         face(RectF(midX - 54f, InstrumentKit.EDGE - 4f, midX + 54f, card.top + 30f), if (palette.dark) palette.mute else palette.solid, 16f)
@@ -70,8 +79,6 @@ object PedometerInstrument : InstrumentDesign() {
             text(checkNotNull(missing), card.centerX(), card.bottom - 28f, 27f, card.width() - 40f, ink, align = Paint.Align.CENTER, keep = 0.8f)
             return
         }
-        val format = NumberFormat.getIntegerInstance()
-        val goal = if (shows(Extra.goal)) s.choice(goalChoice.key).toInt() else null
         var bottom = card.bottom - 24f
         goal?.let {
             val base = card.bottom - 22f
@@ -116,9 +123,11 @@ object WaterAbacusInstrument : InstrumentDesign() {
         val goal = s.choice(goalChoice.key).toInt()
         val drunk = glasses(s)
         val card = card()
-        val top = title(card, if (shows(Extra.label)) "Water" else null, Paint.Align.CENTER)
-        val base = card.bottom - 20f
+        val title = if (shows(Extra.label)) "Water" else null
         val caption = if (shows(Extra.goal)) "of $goal" else if (drunk == 1) "glass" else "glasses"
+        if (oneRow) return tally(card, drunk, caption, title)
+        val top = title(card, title, Paint.Align.CENTER)
+        val base = card.bottom - 20f
         figure("$drunk", caption, card.centerX(), base, 56f, card.width() - 36f)
 
         val floor = base - capHeight(type(56f), 100) - 20f
@@ -145,6 +154,18 @@ object WaterAbacusInstrument : InstrumentDesign() {
         tap(RectF(0f, 0f, w, split), WidgetAction.intent(s.context, WidgetAction.Kind.DRINK), "Add a glass")
         tap(RectF(0f, split, w, h), WidgetAction.intent(s.context, WidgetAction.Kind.UNDRINK), "Take a glass back")
     }
+
+    /** One row: a tap anywhere adds a glass, and the minus button takes one back. */
+    private fun InstrumentKit.tally(card: RectF, drunk: Int, caption: String, title: String?) {
+        val r = 32f
+        val x = card.right - 20f - r
+        reading("$drunk", title, caption, room = RectF(card).apply { right = x - r })
+        disc(x, midY, r, knobColor)
+        line(x - 12f, midY, x + 12f, midY, 6f, InstrumentPalette.LIGHT.ink)
+        val split = x - r - 10f
+        tap(RectF(0f, 0f, split, h), WidgetAction.intent(s.context, WidgetAction.Kind.DRINK), "Add a glass")
+        tap(RectF(split, 0f, w, h), WidgetAction.intent(s.context, WidgetAction.Kind.UNDRINK), "Take a glass back")
+    }
 }
 
 /** A pegboard with a hole for every day; a peg stands where the habit was done. */
@@ -165,10 +186,10 @@ object PegboardInstrument : InstrumentDesign() {
         val done = s.habitDays()
         val today = s.now.toLocalDate()
         val card = card()
-        // The board starts at the habit's first week and holds the latest four.
+        // The board starts at the habit's first week and holds the latest four, or in one row two that a finger can hit.
         val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         val first = done.minOrNull()?.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        val weeks = if (first == null) 1 else min(MOST_WEEKS, ChronoUnit.WEEKS.between(first, monday).toInt() + 1)
+        val weeks = if (first == null) 1 else min(if (oneRow) 2 else MOST_WEEKS, ChronoUnit.WEEKS.between(first, monday).toInt() + 1)
         val start = monday.minusWeeks(weeks - 1L)
         val days = (0L until weeks * 7L).map { start.plusDays(it) }
         val count = days.count { it in done && it <= today }
@@ -231,6 +252,7 @@ object HabitButtonInstrument : InstrumentDesign() {
         val run = generateSequence(from) { it.minusDays(1) }.takeWhile { it in done }.count()
         val pressed = today in done
         val card = card()
+        if (oneRow) return button(card, run, pressed)
         val top = title(card, habitTitle(), Paint.Align.CENTER)
         var base = card.bottom - 16f
         if (shows(Extra.weekTotal)) {
@@ -255,6 +277,26 @@ object HabitButtonInstrument : InstrumentDesign() {
         mid("in a row", x, face + r * 0.48f, 26f, r * 1.3f, print, maxCap = r * 0.2f)
         tap(
             RectF(x - r, y - r, x + r, y + r), WidgetAction.intent(s.context, WidgetAction.Kind.HABIT, s.choice(habitChoice.key)),
+            if (pressed) "Mark ${habitTitle()} not done" else "Mark ${habitTitle()} done",
+        )
+    }
+
+    /** One row: the button at the left with a tick once it is pressed, the run and the habit's name beside it. */
+    private fun InstrumentKit.button(card: RectF, run: Int, pressed: Boolean) {
+        val r = min(card.height() / 2f - 20f, 56f)
+        val x = card.left + 20f + r
+        dot(x, midY, r, palette.well)
+        if (pressed) {
+            dot(x, midY, r - 7f, accent)
+            line(x - r * 0.34f, midY + r * 0.04f, x - r * 0.08f, midY + r * 0.3f, 9f, onAccent)
+            line(x - r * 0.08f, midY + r * 0.3f, x + r * 0.38f, midY - r * 0.28f, 9f, onAccent)
+        } else {
+            disc(x, midY - 3f, r - 8f, knobColor)
+        }
+        val split = x + r
+        reading("$run", habitTitle(), "in a row", room = RectF(split, card.top, card.right, card.bottom))
+        tap(
+            RectF(0f, 0f, split, h), WidgetAction.intent(s.context, WidgetAction.Kind.HABIT, s.choice(habitChoice.key)),
             if (pressed) "Mark ${habitTitle()} not done" else "Mark ${habitTitle()} done",
         )
     }

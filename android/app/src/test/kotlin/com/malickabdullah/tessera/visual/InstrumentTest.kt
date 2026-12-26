@@ -10,10 +10,12 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.malickabdullah.tessera.data.City
+import com.malickabdullah.tessera.data.SkyPlace
 import com.malickabdullah.tessera.designs.DotText
 import com.malickabdullah.tessera.designs.instrument.InstrumentDesign.Companion.MARGIN
 import com.malickabdullah.tessera.designs.instrument.InstrumentPalette
 import com.malickabdullah.tessera.engine.AccentColour
+import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Fonts
 import com.malickabdullah.tessera.engine.Registry
 import com.malickabdullah.tessera.engine.Renderer
@@ -21,12 +23,15 @@ import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
+import com.malickabdullah.tessera.engine.TextMark
 import com.malickabdullah.tessera.engine.TextRole
 import com.malickabdullah.tessera.engine.WidgetCollection
 import com.malickabdullah.tessera.engine.WidgetDesign
 import com.malickabdullah.tessera.engine.contrastLuminance
 import com.malickabdullah.tessera.engine.liveToggle
 import com.malickabdullah.tessera.engine.themeToggle
+import java.time.ZoneId
+import kotlin.math.ceil
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -35,7 +40,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import kotlin.math.ceil
 
 /** The rules every Instrument design keeps, checked for each design in the registry. */
 @RunWith(RobolectricTestRunner::class)
@@ -72,7 +76,7 @@ class InstrumentTest {
 
     @Test
     fun nothingClipsOrCollidesAndOnlyNamesAreCut() {
-        val cities = listOf(null, City("Thiruvananthapuram Metropolitan Region", "", 8.5, 76.9), City("القاهرة الجديدة", "", 30.0, 31.5))
+        val cities = listOf(null, City("Thiruvananthapuram Metropolitan Region", "", 8.5, 76.9, ZoneId.of("Asia/Kolkata")), City("القاهرة الجديدة", "", 30.0, 31.5, ZoneId.of("Africa/Cairo")))
         val failures = sortedSetOf<String>()
         for (design in designs) for ((w, h) in boxes(design)) for (state in Shots.states(design.category) + DataState.LONG + DataState.LONG12) {
             for (font in Fonts.families) for (weight in listOf(font.faces.minOf { it.weight }, font.faces.maxOf { it.weight })) for ((scale, tracking) in listOf(0.8f to -0.05f, 1.3f to 0.2f)) {
@@ -100,53 +104,130 @@ class InstrumentTest {
         assertTrue("${failures.size} failures\n" + told.joinToString("\n"), failures.isEmpty())
     }
 
-    /** Every string's contrast with what is drawn behind it, at its least favourable tenth. */
-    private fun contrasts(design: WidgetDesign, size: SizeClass, state: DataState, theme: String, accent: AccentColour): List<Pair<String, Float>> {
-        val w = size.widthDp.toFloat()
-        val h = size.heightDp.toFloat()
-        val palette = InstrumentPalette.of(theme == "dark")
-        val style = palette.applyTo(design.defaults.copy(accent = accent.argb)).with(themeToggle.key, theme).with(liveToggle.key, state.live)
+    /** A string of a widget and its solid pixels. */
+    private class Lettering(val mark: TextMark, val color: Int, val solid: List<Int>)
+
+    /** A widget at two pixels to the dp: as drawn, as drawn without its strings, and those strings one by one. */
+    private class Layers(val width: Int, val front: IntArray, val back: IntArray, val letterings: List<Lettering>)
+
+    private fun layers(design: WidgetDesign, style: Style, w: Float, h: Float, state: DataState, dark: Boolean): Layers {
         val inputs = SceneInputs(context, design, style, data(state, null), state.now)
         fun bitmap() = Bitmap.createBitmap((w * 2).toInt(), (h * 2).toInt(), Bitmap.Config.ARGB_8888)
 
+        /** The pixels, giving up the bitmap: thousands are drawn here. */
+        fun Bitmap.take() = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height); recycle() }
+
         /** The tile, and a [covers] entry for each string apart; with [words] false the strings are left out of the tile. */
         class Tile(bitmap: Bitmap, val words: Boolean) : Canvas(bitmap) {
-            val covers = mutableListOf<Bitmap>()
+            val covers = mutableListOf<Pair<Int, List<Int>>>()
 
             override fun drawText(text: String, x: Float, y: Float, paint: Paint) {
                 if (words) return super.drawText(text, x, y, paint)
-                covers += bitmap().also { cover ->
-                    @Suppress("DEPRECATION")
-                    Canvas(cover).apply { setMatrix(this@Tile.matrix) }.drawText(text, x, y, Paint(paint).apply { shader = null; color = Color.WHITE })
-                }
+                val cover = bitmap()
+                @Suppress("DEPRECATION")
+                Canvas(cover).apply { setMatrix(this@Tile.matrix) }.drawText(text, x, y, Paint(paint).apply { shader = null; color = Color.WHITE })
+                val inside = cover.take()
+                covers += paint.color to inside.indices.filter { Color.alpha(inside[it]) == 255 }
             }
         }
 
-        fun draw(words: Boolean): Triple<Bitmap, Tile, Scene> {
+        fun draw(words: Boolean): Triple<IntArray, Tile, Scene> {
             val bitmap = bitmap()
             val canvas = Tile(bitmap, words)
-            canvas.drawColor(palette.tileTop)
+            canvas.drawColor(InstrumentPalette.of(dark).tileTop)
             canvas.scale(2f, 2f)
-            return Triple(bitmap, canvas, Scene(inputs, canvas, w, h, 2f, Long.MAX_VALUE).also(design::draw))
+            val scene = Scene(inputs, canvas, w, h, 2f, Long.MAX_VALUE).also(design::draw)
+            return Triple(bitmap.take(), canvas, scene)
         }
-        val (with, _, scene) = draw(words = true)
-        val (without, tile, _) = draw(words = false)
+        val (front, _, scene) = draw(words = true)
+        val (back, tile, _) = draw(words = false)
         assertEquals("one drawText per string", scene.texts.size, tile.covers.size)
-        /** The pixels, giving up the bitmap: thousands are drawn here. */
-        fun Bitmap.take() = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height); recycle() }
-        val front = with.take()
-        val back = without.take()
-        return scene.texts.zip(tile.covers).filter { (mark, _) -> mark.role != TextRole.TEXTURE }.map { (mark, cover) ->
-            val inside = cover.take()
-            val ratios = inside.indices.filter { Color.alpha(inside[it]) == 255 }.map { i ->
-                val a = contrastLuminance(front[i])
-                val b = contrastLuminance(back[i])
-                (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
-            }.sorted()
-            assertTrue("\"${mark.text}\" has no solid pixel to judge", ratios.isNotEmpty())
-            mark.text to ratios[ratios.size / 10]
+        return Layers((w * 2).toInt(), front, back, scene.texts.zip(tile.covers) { mark, (color, solid) -> Lettering(mark, color, solid) })
+    }
+
+    private fun ratio(a: Int, b: Int): Float {
+        val (x, y) = contrastLuminance(a) to contrastLuminance(b)
+        return (maxOf(x, y) + 0.05f) / (minOf(x, y) + 0.05f)
+    }
+
+    /** Every string's contrast with what is drawn behind it, at its least favourable tenth. */
+    private fun contrasts(design: WidgetDesign, size: SizeClass, state: DataState, theme: String, accent: AccentColour): List<Pair<String, Float>> {
+        val dark = theme == "dark"
+        val style = InstrumentPalette.of(dark).applyTo(design.defaults.copy(accent = accent.argb)).with(themeToggle.key, theme).with(liveToggle.key, state.live)
+        val layers = layers(design, style, size.widthDp.toFloat(), size.heightDp.toFloat(), state, dark)
+        return layers.letterings.filter { it.mark.role != TextRole.TEXTURE }.map { lettering ->
+            val ratios = lettering.solid.map { ratio(layers.front[it], layers.back[it]) }.sorted()
+            assertTrue("\"${lettering.mark.text}\" has no solid pixel to judge", ratios.isNotEmpty())
+            lettering.mark.text to ratios[ratios.size / 10]
         }
     }
+
+    /**
+     * One launcher row, the lowest tile that is not one, and the size a widget
+     * is placed at, where the hand of a clock may pass over its numbers.
+     */
+    private fun heights(design: WidgetDesign) = listOf(ROW, 131f) + if (design.category == Category.CLOCK) emptyList() else listOf(170f)
+
+    /**
+     * No drawing runs over or under a string, and in one row the main figure
+     * is there at a size read at arm's length.
+     */
+    @Test
+    fun noDrawingMeetsAStringAndOneRowReads() {
+        val failures = sortedSetOf<String>()
+        for (design in designs) for (size in design.sizes - SizeClass.LARGE) for (h in heights(design)) for (state in Shots.states(design.category) + DataState.LONG + DataState.LONG12) {
+            for (scale in listOf(1f, 1.3f)) for (extras in listOf(true, false)) {
+                val chosen = InstrumentPalette.of(false).applyTo(design.defaults).copy(scale = scale).with(themeToggle.key, "light").with(liveToggle.key, state.live)
+                val style = if (extras) chosen else bare(design, chosen)
+                val at = "${design.id} ${size.id} ${h.toInt()} ${state.id} x$scale${if (extras) "" else " bare"}"
+                val layers = layers(design, style, rowWidth(size), h, state, dark = false)
+                val words = layers.letterings.filter { it.mark.role != TextRole.TEXTURE }
+                val tallest = words.maxOfOrNull { it.mark.box.height() } ?: 0f
+                if (h == ROW && tallest < FIGURE_DP && design.id !in drawn) failures += "$at: small: the largest string is $tallest dp high"
+                for (lettering in words) {
+                    val text = lettering.mark.text
+                    val over = lettering.solid.count { ratio(layers.front[it], lettering.color) > SEEN } / lettering.solid.size.toFloat()
+                    if (over > HINGE) failures += "$at: over: a drawing covers ${(over * 100).toInt()}% of \"$text\""
+                    val box = lettering.mark.box
+                    val behind = (0 until (box.height() * 2).toInt()).flatMap { y ->
+                        val row = ((box.top * 2).toInt() + y) * layers.width
+                        (0 until (box.width() * 2).toInt()).map { x -> layers.back[row + (box.left * 2).toInt() + x] }
+                    }
+                    val ground = behind.groupingBy { it }.eachCount().maxBy { it.value }.key
+                    val met = behind.count { ratio(it, ground) > SEEN } / behind.size.toFloat()
+                    if (met > HINGE) failures += "$at: under: a drawing runs through ${(met * 100).toInt()}% of the ground of \"$text\""
+                }
+            }
+        }
+        val told = failures.groupBy { it.substringBefore(' ') to it.substringAfter(": ").substringBefore(':') }.map { (_, at) -> "${at.size} like ${at.first()}" }
+        assertTrue("${failures.size} failures\n" + told.joinToString("\n"), failures.isEmpty())
+    }
+
+    /** Every design with a layout of its own for one launcher row: with its secondary lines, without them, and in its last data state. */
+    @Test
+    fun oneRow() {
+        for (design in designs.filter { it.id !in sameInARow }) for (size in design.sizes - SizeClass.LARGE) {
+            val w = ceil(rowWidth(size) * Shots.DENSITY).toInt()
+            val h = ceil(ROW * Shots.DENSITY).toInt()
+            val sheet = Bitmap.createBitmap(w + 48, 3 * (h + 24) + 24, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(sheet).apply { drawColor(0xFF7C8088.toInt()) }
+            val full = design.defaults.with(themeToggle.key, "light")
+            listOf(full to DataState.FULL, bare(design, full).with(themeToggle.key, "dark") to DataState.FULL, full to Shots.states(design.category).last()).forEachIndexed { row, (style, state) ->
+                val (bitmap, _) = Renderer.draw(
+                    context, design, style.with(liveToggle.key, state.live), rowWidth(size), ROW, Shots.DENSITY, state.now, data(state, null), Long.MAX_VALUE,
+                )
+                canvas.drawBitmap(bitmap, 24f, 24f + row * (h + 24f), null)
+                bitmap.recycle()
+            }
+            sheet.captureRoboImage(
+                "src/test/snapshots/instrument/row/${design.id}_${size.id}.png",
+                RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5), compareOptions = ScreenshotEnv.compareOptions),
+            )
+            sheet.recycle()
+        }
+    }
+
+    private fun rowWidth(size: SizeClass) = if (size == SizeClass.SMALL) 179f else 391f
 
     @Test
     fun everyStringReadsInEveryAccent() {
@@ -157,6 +238,32 @@ class InstrumentTest {
             }
         }
         assertTrue("${failures.size} failures\n" + failures.sorted().joinToString("\n"), failures.isEmpty())
+    }
+
+    /** The data of a full widget for a city in [zone], or in one it was stored without. */
+    private class Tokyo(context: Context, zone: ZoneId?) : FixedData(context, DataState.FULL, ScreenshotEnv.photoDir) {
+        override val skyPlace = SkyPlace("Tokyo", 35.69, 139.69, zone)
+    }
+
+    private fun sunWords(id: String, zone: ZoneId?): List<String> {
+        val design = designs.single { it.id == id }
+        val (bitmap, scene) = Renderer.draw(context, design, design.defaults, 350f, 170f, 1f, Fixed.now, Tokyo(context, zone), Long.MAX_VALUE)
+        bitmap.recycle()
+        return scene.texts.map { it.text }
+    }
+
+    /** The phone is in Berlin at 09:41, where it is 16:41 in Tokyo and the sun sets there at 17:27. */
+    @Test
+    fun theSunIsToldOnTheCitysClock() {
+        val tokyo = ZoneId.of("Asia/Tokyo")
+        val window = sunWords("sky.window_instrument", tokyo)
+        assertTrue("$window", window.containsAll(listOf("05:35", "17:27", "Sunset in 47 min")))
+        val golden = sunWords("sky.golden_instrument", tokyo)
+        assertTrue("$golden", golden.any { it.startsWith("16:") || it.startsWith("17:") })
+        for (id in listOf("sky.window_instrument", "sky.golden_instrument")) {
+            val unzoned = sunWords(id, null)
+            assertTrue("$unzoned", unzoned.any { it.startsWith("Tap to choose") } && unzoned.none { ':' in it })
+        }
     }
 
     /** What the weight slider steps through is really there: every face of a family is heavier than the one before. */
@@ -205,5 +312,32 @@ class InstrumentTest {
     private companion object {
         /** WCAG AA for large text and interface marks, 3:1 to one decimal. */
         const val READABLE = 2.95f
+
+        /** The height in dp of one row on a phone's launcher. */
+        const val ROW = 95f
+
+        /** The least capital height in dp of the largest string in one row. */
+        const val FIGURE_DP = 10f
+
+        /** A luminance ratio the eye separates; squared paper and shadows stay under it. */
+        const val SEEN = 1.6f
+
+        /** The share of a string a flip card's hinge may take. */
+        const val HINGE = 0.06f
+
+        /** Designs that draw one row as they draw every other size. */
+        val sameInARow = setOf(
+            "clock.dial_instrument", "clock.day_instrument", "clock.flip_instrument", "clock.ruler_instrument", "clock.station_instrument",
+            "clock.words_instrument", "battery.recorder_instrument", "calendar.wall_instrument", "calendar.glass_instrument",
+            "note.typewriter_instrument", "habits.switches_instrument",
+        )
+
+        /** Designs with no figure to be large: the drawing is the reading, or the words are the user's or a quotation. */
+        val drawn = setOf(
+            "clock.dial_instrument", "clock.day_instrument", "clock.lcd_instrument", "clock.station_instrument",
+            "calendar.wall_instrument", "calendar.ruler_instrument", "habits.pegboard_instrument", "habits.switches_instrument",
+            "photo.frame_instrument", "sky.porthole_instrument",
+            "note.sticky_instrument", "note.typewriter_instrument", "note.clipboard_instrument",
+        )
     }
 }

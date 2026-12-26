@@ -9,6 +9,7 @@ import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.designs.instrument.InstrumentDesign
 import com.malickabdullah.tessera.designs.instrument.InstrumentKit
 import com.malickabdullah.tessera.designs.instrument.InstrumentPalette
+import com.malickabdullah.tessera.designs.instrument.reading
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
@@ -19,6 +20,7 @@ import com.malickabdullah.tessera.engine.hourFormatToggle
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
@@ -50,17 +52,29 @@ object RecorderInstrument : InstrumentForecast() {
         val card = card()
         val hours = weather.hoursFrom(s.now.toInstant()).take(25)
         val today = weather.daysFrom(s.now.toInstant()).first()
+        val ranged = if (s.flag(Extra.highLow.key)) "High ${shown(today.high)}° Low ${shown(today.low)}°" else null
+        if (oneRow) {
+            // The reading stands beside its trace, or alone on a narrow tile.
+            val beside = if (w < 560f) card.right else card.left + card.width() * 0.36f
+            reading("${shown(weather.temperature)}°", ranged, room = RectF(card.left, card.top, beside, card.bottom))
+            if (beside < card.right) trace(hours, RectF(beside + 16f, card.top + 14f, card.right - 24f, card.bottom - 44f), card.bottom - 14f)
+            return
+        }
         val head = card.top + 66f
         val used = text("${shown(weather.temperature)}°", card.left + 24f, head, 64f, card.width() * 0.3f, step = 100)
         // A narrow tile has the reading and its trace.
         val aside = if (w < 320f) emptyList() else listOfNotNull(
             place(weather)?.let { it to TextRole.NAME },
-            if (s.flag(Extra.highLow.key)) "High ${shown(today.high)}° Low ${shown(today.low)}°" to TextRole.WORDS else null,
+            ranged?.let { it to TextRole.WORDS },
         )
         aside.forEachIndexed { i, (line, role) ->
             text(line, card.right - 24f, head - 30f * (aside.size - 1 - i), 27f, card.width() - used - 72f, soft, align = Paint.Align.RIGHT, role = role)
         }
-        val paper = RectF(card.left + 24f, head + 22f, card.right - 24f, card.bottom - 46f)
+        trace(hours, RectF(card.left + 24f, head + 22f, card.right - 24f, card.bottom - 46f), card.bottom - 16f)
+    }
+
+    /** The pen's line over [hours] on squared [paper], the hours printed on baseline [foot]. */
+    private fun InstrumentKit.trace(hours: List<HourForecast>, paper: RectF, foot: Float) {
         val step = paper.width() / (hours.size - 1)
         val (low, high) = WeatherMath.niceRange(hours.map { it.temperature })
         fun x(i: Int) = paper.left + step * i
@@ -94,9 +108,9 @@ object RecorderInstrument : InstrumentForecast() {
             dot(x(i), y(hours[i].temperature), 7f, ink)
             val room = step * 6f
             text("${shown(hours[i].temperature)}°", x(i), y(hours[i].temperature) - 16f, 24f, room, step = 100, align = if (i == hours.lastIndex) Paint.Align.RIGHT else Paint.Align.CENTER)
-            text(hourLabel(hours[i].time), x(i), card.bottom - 16f, 22f, room, soft, align = if (i == hours.lastIndex) Paint.Align.RIGHT else Paint.Align.CENTER)
+            text(hourLabel(hours[i].time), x(i), foot, 22f, room, soft, align = if (i == hours.lastIndex) Paint.Align.RIGHT else Paint.Align.CENTER)
         }
-        if (w >= 360f) text("Now", x(0), card.bottom - 16f, 22f, step * 4f, ink, step = 100)
+        if (w >= 360f) text("Now", x(0), foot, 22f, step * 4f, ink, step = 100)
     }
 }
 
@@ -198,6 +212,9 @@ object CompassInstrument : InstrumentForecast() {
         val imperial = WeatherKit.fahrenheit(s)
         val (speed, unit) = WeatherMath.speed(weather.windKmh, imperial).split(" ")
         val r = min(w, h) / 2f - InstrumentKit.EDGE
+        // One row is too low for a figure inside the dial: the dial stands left and the figure beside it.
+        val beside = oneRow && w >= h * 1.4f
+        val midX = if (beside) InstrumentKit.EDGE + r else midX
         disc(midX, midY, r)
         fun angle(degrees: Float) = degrees / 360f * InstrumentKit.TAU - InstrumentKit.TAU / 4
         scale(midX, midY, r - 8f, angle(0f), InstrumentKit.TAU, 72, 9)
@@ -212,7 +229,7 @@ object CompassInstrument : InstrumentForecast() {
                 mid(letter, midX + (r - 42f) * cos(a), midY + (r - 42f) * sin(a), 27f, 40f, if (i == 0) accentPrint else soft, step = 200)
             }
         }
-        val hub = r * 0.48f
+        val hub = if (beside) 6f else r * 0.48f
         val to = angle(weather.windDirection + 180f)
         // Head and tail stand outside the hub, so neither crosses the figure.
         fun px(along: Float, across: Float) = midX + along * cos(to) - across * sin(to)
@@ -228,6 +245,11 @@ object CompassInstrument : InstrumentForecast() {
             accent,
         )
         line(px(-hub - 2f, 0f), py(-hub - 2f, 0f), px(-tip + 8f, 0f), py(-tip + 8f, 0f), 12f, accent)
+        val gusts = if (s.flag(Extra.gusts.key)) "gusts ${WeatherMath.speed(weather.gustsKmh, imperial).substringBefore(' ')}" else null
+        if (beside) {
+            reading(speed, gusts?.replaceFirstChar(Char::uppercase) ?: "Wind", unit, room = RectF(midX + r, InstrumentKit.EDGE, w - InstrumentKit.EDGE, h - InstrumentKit.EDGE))
+            return
+        }
         disc(midX, midY, hub, knobColor)
         val print = InstrumentPalette.LIGHT.ink
         val quiet = InstrumentPalette.LIGHT.soft
@@ -235,10 +257,10 @@ object CompassInstrument : InstrumentForecast() {
             mid(speed, midX, midY, 58f, hub * 1.7f, print, step = 200)
             return
         }
-        val gusted = r >= 100f && s.flag(Extra.gusts.key)
+        val gusted = r >= 100f && gusts != null
         mid(speed, midX, midY - if (gusted) 14f else 8f, 58f, hub * 1.5f, print, step = 200)
         mid(unit, midX, midY + if (gusted) 20f else 30f, 21f, hub * 1.5f, quiet)
-        if (gusted) mid("gusts ${WeatherMath.speed(weather.gustsKmh, imperial).substringBefore(' ')}", midX, midY + 42f, 18f, hub * 1.3f, quiet)
+        if (gusted) mid(checkNotNull(gusts), midX, midY + 42f, 18f, hub * 1.3f, quiet)
     }
 }
 
@@ -300,14 +322,10 @@ object HygrometerInstrument : InstrumentForecast() {
     override val extras = listOf(Extra.label, Extra.feelsLike)
 
     override fun InstrumentKit.forecast(weather: WeatherState) {
-        val card = card()
         val titled = s.flag(Extra.label.key)
         val felt = s.flag(Extra.feelsLike.key)
-        if (h < LOW_TILE) {
-            mid("${weather.humidity}%", midX, midY - if (titled) 16f else 0f, 90f, card.width() - 30f, step = 200)
-            if (titled) text("Humidity", midX, card.bottom - 16f, 26f, card.width() - 30f, soft, align = Paint.Align.CENTER)
-            return
-        }
+        if (oneRow) return reading("${weather.humidity}%", if (titled) "Humidity" else null)
+        val card = card()
         // The lines under the dial are placed first; the dial takes what is left.
         var base = card.bottom - 14f
         val feltBase = base
@@ -321,8 +339,12 @@ object HygrometerInstrument : InstrumentForecast() {
         val sweep = InstrumentKit.TAU / 2
         scale(midX, pivotY, r, start, sweep, 20, 5)
         for (value in listOf(0, 50, 100)) {
+            // The end numbers stand above the needle at rest on them.
+            val lift = if (value == 50) 0f else 12f
+            // A number the needle would run through is left out; the needle points at its mark.
+            if (abs(value - weather.humidity) <= 10 && lift < capHeight(type(InstrumentKit.NUMERAL)) / 2f + 3f) continue
             val a = start + sweep * value / 100f
-            numeral("$value", midX + (r - 34f) * cos(a), pivotY + (r - 34f) * sin(a) - if (value == 50) 0f else 12f, soft)
+            numeral("$value", midX + (r - 34f) * cos(a), pivotY + (r - 34f) * sin(a) - lift, soft)
         }
         needle(midX, pivotY, start + sweep * weather.humidity / 100f, r - 20f)
         pivot(midX, pivotY)
@@ -345,6 +367,10 @@ object BarometerInstrument : InstrumentForecast() {
     private const val HIGH = 1060f
 
     override fun InstrumentKit.forecast(weather: WeatherState) {
+        val imperial = WeatherKit.fahrenheit(s)
+        val figure = if (imperial) String.format(Locale.getDefault(), "%.2f", weather.pressureHpa * 0.02953f) else "${weather.pressureHpa.roundToInt()}"
+        val unit = if (imperial) "inHg" else "hPa"
+        if (oneRow) return reading(figure, "Air pressure", unit)
         val r = min(w, h) / 2f - InstrumentKit.EDGE
         disc(midX, midY, r)
         val start = InstrumentKit.TAU * 0.375f
@@ -363,14 +389,12 @@ object BarometerInstrument : InstrumentForecast() {
             needle(midX, midY, angle(weather.pressureHpa), r - 62f)
             pivot(midX, midY)
         }
-        val imperial = WeatherKit.fahrenheit(s)
-        val figure = if (imperial) String.format(Locale.getDefault(), "%.2f", weather.pressureHpa * 0.02953f) else "${weather.pressureHpa.roundToInt()}"
         if (r < 70f) {
             mid(figure, midX, midY, 52f, r * 1.4f, step = 200)
             return
         }
         mid(figure, midX, midY + r * 0.48f, 52f, r * 1.0f, step = 200)
-        mid(if (imperial) "inHg" else "hPa", midX, midY + r * 0.76f, 22f, r * 0.7f, soft)
+        mid(unit, midX, midY + r * 0.76f, 22f, r * 0.7f, soft)
     }
 }
 
@@ -395,12 +419,8 @@ object AirTunerInstrument : InstrumentDesign() {
         val hour = air.at(s.now.toInstant()) ?: return notice(name, "Forecast out of date", "Needs internet")
         val kind = AirScale.entries.first { it.id == s.choice("scale") }
         val index = kind.of(hour)
+        if (oneRow) return reading("$index", kind.name(index))
         val card = card()
-        if (h < LOW_TILE) {
-            mid("$index", midX, midY - 18f, 100f, card.width() - 30f, step = 200)
-            text(kind.name(index), midX, card.bottom - 16f, 28f, card.width() - 24f, step = 100, align = Paint.Align.CENTER)
-            return
-        }
         val titled = s.flag(Extra.label.key)
         val window = RectF(card.left + 16f, card.bottom - 92f, card.right - 16f, card.bottom - 16f)
         val room = card.width() - 32f

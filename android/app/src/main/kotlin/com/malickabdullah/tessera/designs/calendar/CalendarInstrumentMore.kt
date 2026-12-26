@@ -135,6 +135,8 @@ object CalendarBoardInstrument : InstrumentEvents() {
         }
         // A low tile has room for the days alone.
         val listed = h >= 250f && s.flag(Extra.eventNames.key)
+        // Room for strips or not, the day's events are at least dots under its number.
+        val dotted = listed || oneRow
         val bottom = if (listed) top + 98f else card.bottom - 10f
         // A narrow tile shows today and the two days after it.
         val shownDays = if (w < 320f) List(3) { today.plusDays(it.toLong()) } else CalendarMath.week(today, firstDayOfWeek())
@@ -146,8 +148,8 @@ object CalendarBoardInstrument : InstrumentEvents() {
             text(date.dayOfWeek.getDisplayName(if (step < 60f) TextStyle.NARROW else TextStyle.SHORT, Locale.getDefault()), x, top + 26f, 23f, step - 10f, if (now) ink else soft, align = Paint.Align.CENTER)
             text("${date.dayOfMonth}", x, top + 70f, 42f, step - 12f, step = 100, align = Paint.Align.CENTER)
             val count = days[date].orEmpty().size
-            if (listed) {
-                // Up to three dots: the list below carries the names.
+            if (dotted) {
+                // Up to three dots: how many there are beyond that is for the list or a taller tile.
                 val dots = min(count, 3)
                 repeat(dots) { dot(x + (it - (dots - 1) / 2f) * 14f, top + 86f, 5f, accent) }
             } else {
@@ -285,8 +287,8 @@ object CalendarRulerInstrument : InstrumentEvents() {
         fun endOf(event: CalendarEvent) = if (event.end.atZone(s.now.zone).toLocalDate() != today) 24f else hourOf(event.end)
         val timed = s.data.calendar.events.filter { !it.allDay && it.begin.atZone(s.now.zone).toLocalDate() == today }
         val card = card()
-        val listed = h >= 220f && s.flag(Extra.nextEvent.key)
-        val bottom = if (listed) card.bottom - 74f else card.bottom - 14f
+        val listed = s.flag(Extra.nextEvent.key)
+        val bottom = card.bottom - if (!listed) 14f else if (oneRow) 50f else 74f
         // The ruler shows the waking day, and stretches to whatever lies outside it.
         val from = minOf(7, s.now.hour, timed.minOfOrNull { hourOf(it.begin).toInt() } ?: 7)
         val to = maxOf(21, s.now.hour + 1, timed.maxOfOrNull { kotlin.math.ceil(endOf(it)).toInt() } ?: 21)
@@ -302,7 +304,7 @@ object CalendarRulerInstrument : InstrumentEvents() {
             val hour = quarter / 4
             if (whole && (hour - from) % (if (w < 360f) 4 else 2) == 0) mid("${if (s.use24h) hour % 24 else (hour + 11) % 12 + 1}", at, numbers, 22f, 40f, soft)
         }
-        val band = RectF(left, card.top + 20f, right, rule - 24f)
+        val band = RectF(left, card.top + 20f, right, rule - if (oneRow) 20f else 24f)
         val overlapping = timed.zipWithNext().any { (first, second) -> second.begin.isBefore(first.end) }
         val lane = if (overlapping) min(64f, band.height() / 2f) else min(96f, band.height())
         var ends = from.toFloat()
@@ -316,7 +318,8 @@ object CalendarRulerInstrument : InstrumentEvents() {
             val block = RectF(x(start), band.bottom - lane * (row + 1) + 6f, max(x(start) + 12f, x(end) - 2f), band.bottom - lane * row)
             val ahead = event.end.isAfter(now)
             flat(block, if (ahead) accent else palette.well, 9f)
-            if (block.width() >= 60f) {
+            // One row names what fits whole; a stub of a name says nothing.
+            if (block.width() >= 60f && (!oneRow || width(event.title, type(20f)) <= block.width() - 14f)) {
                 mid(event.title, block.left + 8f, block.centerY(), 20f, block.width() - 14f, if (ahead) onAccent else ink, align = Paint.Align.LEFT, role = TextRole.NAME)
             }
         }
@@ -325,15 +328,16 @@ object CalendarRulerInstrument : InstrumentEvents() {
         dot(at, card.top + 14f, 8f, ink)
         if (!listed) return
         val event = CalendarMath.nextTimed(s.data.calendar.events, now)
-        val base = card.bottom - 24f
+        val base = card.bottom - if (oneRow) 14f else 24f
         if (event == null) {
             text("Nothing more in the next two weeks", card.left + 24f, base, 30f, card.width() - 48f, soft)
             return
         }
         val date = CalendarMath.dayOf(event, s.now.zone, today)
         val stamp = if (date == today) clock(event.begin) else "${day(date)} ${clock(event.begin)}"
-        val used = text(stamp, card.left + 24f, base, 34f, card.width() * 0.45f, step = 100)
-        text(event.title, card.left + 40f + used, base, 34f, card.width() - 64f - used, keep = 0.7f, role = TextRole.NAME)
+        val size = if (oneRow) 29f else 34f
+        val used = text(stamp, card.left + 24f, base, size, card.width() * 0.45f, step = 100)
+        text(event.title, card.left + 40f + used, base, size, card.width() - 64f - used, keep = 0.7f, role = TextRole.NAME)
     }
 }
 

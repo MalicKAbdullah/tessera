@@ -3,6 +3,7 @@ package com.malickabdullah.tessera.designs.battery
 import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.designs.instrument.InstrumentDesign
 import com.malickabdullah.tessera.designs.instrument.InstrumentKit
+import com.malickabdullah.tessera.designs.instrument.reading
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
@@ -25,6 +26,12 @@ object BatteryGaugeInstrument : InstrumentDesign() {
 
     override fun InstrumentKit.draw() {
         val battery = s.data.battery
+        val state = when {
+            battery.full -> "Full"
+            battery.charging -> "Charging"
+            else -> "Battery"
+        }
+        if (oneRow) return reading("${battery.level}%", state.takeIf { s.flag(Extra.label.key) })
         val r = min(w, h) / 2f - InstrumentKit.EDGE
         disc(midX, midY, r)
         val start = InstrumentKit.TAU * 0.375f
@@ -41,11 +48,6 @@ object BatteryGaugeInstrument : InstrumentDesign() {
         pivot(midX, midY)
         val titled = s.flag(Extra.label.key) && r >= 105f
         mid("${battery.level}%", midX, midY + r * if (titled) 0.49f else 0.57f, 60f, r * 0.9f, step = 100, maxCap = r * 0.32f)
-        val state = when {
-            battery.full -> "Full"
-            battery.charging -> "Charging"
-            else -> "Battery"
-        }
         if (titled) mid(state, midX, midY + r * 0.84f, 22f, r * 0.8f, soft)
     }
 }
