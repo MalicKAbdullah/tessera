@@ -1,117 +1,151 @@
 <div align="center">
 
-# ◼️ Tessera: customizable home-screen widgets for Android
+<img src="assets/icon/icon.png" alt="Tessera icon" width="96">
 
-### Widgets, quietly yours.
+# Tessera
 
-Tessera, by Offlyne.
+Beautiful widgets for your home screen, from clocks and weather to battery and calendar, styled the way you like.
 
-A growing library of home-screen widgets for time, weather, the calendar, your phone and your habits, each drawn natively, alive where Android allows, and styled exactly the way you like.
-
-[![Get it on Offlyne](https://img.shields.io/badge/Get_it_on-Offlyne-4D7C0F?style=for-the-badge)](https://offlyne-store.vercel.app/tessera)
-[![Download APK](https://img.shields.io/github/v/release/MalicKAbdullah/tessera?label=Download%20APK&style=for-the-badge&color=4D7C0F)](https://github.com/MalicKAbdullah/tessera/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/MalicKAbdullah/tessera)](https://github.com/MalicKAbdullah/tessera/releases/latest)
+[![MIT licence](https://img.shields.io/github/license/MalicKAbdullah/tessera)](LICENSE)
+[Tessera on the Offlyne store](https://offlyne-store.vercel.app/tessera)
 
 </div>
 
-> ### ◼️ Simple, but effective
-> No accounts, no ads, no tracking. Tessera keeps your notes, photos and styles encrypted on your phone, never in a cloud backup, and only talks to the network for the weather and air quality of the cities **you** type in, and an update check you can switch off.
+<table>
+  <tr>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/1-dark.webp"><img src="docs/screenshots/1-light.webp" alt="An Android home screen with a flip clock, thermometer, battery gauge, tear-off calendar and sunset widget from Tessera." width="100%"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/2-dark.webp"><img src="docs/screenshots/2-light.webp" alt="The Tessera gallery with placed widgets, ten accent colours, category tabs and a flip clock shown dark and light." width="100%"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/3-dark.webp"><img src="docs/screenshots/3-light.webp" alt="The editor with a battery gauge preview above theme, label, font and weight controls." width="100%"></picture></td>
+  </tr>
+  <tr>
+    <td align="center">Home screen</td>
+    <td align="center">Widget gallery</td>
+    <td align="center">Widget editor</td>
+  </tr>
+</table>
 
-Every widget is drawn by a native Kotlin engine at the widget's real size, and the app's previews are that same rendering — what you tune is what lands on your home screen.
+Tessera is a free, open-source set of home screen widgets for Android. Put a clock, the weather, your calendar or a photo on your home screen, then choose fonts and colours so they match. It works on Android 8.0 or newer, has no ads and needs no account.
 
-## ✨ Features
+## Features
 
-**Instrument**, the collection new widgets start in: flip clocks, gauges, dials and paper, drawn as real objects in warm neutrals with one accent colour you choose. It follows your phone's dark and light theme, and the lines around the main value can be switched off one by one.
+- **Time**: flip clock, dial, digital, world clocks, station clock, word clock and next alarm.
+- **Weather**: temperature, the week ahead, rain, wind, UV, humidity, pressure and air quality for a city you type.
+- **Sun and moon**: sunrise, sunset, golden hour and the moon tonight.
+- **Calendar and dates**: today, the month, your next event and days left to a date.
+- **Phone and network**: battery, connected earbuds or watch, storage, memory, live speed, data used and signal.
+- **Screen time**: today, the week, top apps, unlocks and notifications.
+- **Habits and health**: habits, steps and glasses of water, with buttons that work from the home screen.
+- **Music, notes and photos**: player controls, checklists, notes, quotes and framed photos.
+- **One look**: pick one accent colour, light or dark, and every widget matches. Each can still have its own font, weight and size, and you can switch off the extra lines.
+- **Easy on the battery**: widgets redraw when something changes, and rest while the screen is off.
 
-- **Time:** flip clock, printed dial, segment display, slide rule, day dial, world clocks, station clock, word clock, next alarm
-- **Weather:** thermometer, week sliders, a 24-hour temperature recorder, rain gauge, wind compass, UV meter, hygrometer, barometer, air quality
-- **Sun and moon:** where the sun is, the next golden hour, the moon as it looks from your city
-- **Calendar and dates:** tear-off date, wall calendar, week board, next ticket, day ruler, year glass, day counter, departure board
-- **Battery:** gauge, cell, panel meter, a day's recording, connected accessories
-- **Phone:** storage, memory, time since restart, switch keys, flashlight
-- **Network:** speed and data used today, mobile data against your limit, Wi-Fi and mobile signal
-- **Phone use:** screen time today and this week, top apps, unlocks, notifications
-- **You:** habit switches, pegboard and button, steps, glasses of water, a record player that controls your music
-- **Notes and photos:** clipboard checklist, pinned note, a new quotation each day, framed photos
+<table>
+  <tr>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/4-dark.webp"><img src="docs/screenshots/4-light.webp" alt="A home screen with a dial clock, water counter, framed photo, day counter and checklist, with a teal accent." width="100%"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/5-dark.webp"><img src="docs/screenshots/5-light.webp" alt="Two battery widgets with storage, memory and mobile speed on a home screen." width="100%"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/6-dark.webp"><img src="docs/screenshots/6-light.webp" alt="Golden hour, moon phase, a six-day forecast, wind and air pressure on a home screen." width="100%"></picture></td>
+  </tr>
+  <tr>
+    <td align="center">Another accent colour</td>
+    <td align="center">Battery and device</td>
+    <td align="center">Sun, moon and weather</td>
+  </tr>
+</table>
 
-**Classic**, the earlier collection:
+## Install
 
-**Clock** — Dot Matrix · Bold Stack · Chronograph (live analog hands) · Word Clock · Dual Time · Minimal with next alarm
+1. On your phone, open the [latest release](https://github.com/MalicKAbdullah/tessera/releases/latest).
+2. Under Assets, download the file whose name ends in `arm64-v8a.apk`. It fits most phones made since 2017. If Android says the app is not compatible, download the one ending in `universal.apk`.
+3. Open the downloaded file. Android says your browser is not allowed to install unknown apps. Tap Settings, allow it, go back and tap Install.
+4. Google Play Protect may warn about an app it has not seen or ask to scan it. The source for this app is in this repository if you want to check it first.
+5. Open Tessera, pick a design and tap Add to home screen. You can also long-press the home screen, tap Widgets and choose Tessera.
+6. Tessera tells you when a new version is out. Tap the card to download it, then confirm the install. You can switch the check off in Settings.
 
-**Battery** — Dot Cell · Ring Gauge with time to full · Segments with temperature, health and voltage · Big Numeric · 24-hour History
+## Privacy and permissions
 
-**Sun & Moon** — Moon Phase with a true terminator · Sun Arc · Sky Clock (24-hour day/night dial) · Golden Hour timeline · Day Length through the year — computed on the phone, no network
+Your widget designs, notes, dates, habits, cities, photos, last forecast and battery history stay on the phone, encrypted with AES-256-GCM. Android cloud backup and device transfer are switched off. Calendar events, notifications, steps and app use are read on the phone to draw a widget, and are never sent anywhere.
 
-**Device** — System dashboard · Storage · Memory · Network with Wi-Fi signal · Uptime — no permissions to grant
+Network requests:
 
-**Also** — Calendar, Weather, Countdown and Note tiles
+- When you search for a city, the text you type goes to Open-Meteo.
+- While a weather widget is on your home screen, Tessera asks Open-Meteo for that city's forecast or air quality about once an hour. It sends the city's coordinates, not yours.
+- Tessera asks `api.github.com` for the latest version when the app opens. You can switch this off.
+- It downloads an update only when you tap to update.
 
-**Live, without draining you**
-- Clocks turn on the minute while the screen is on and never wake the phone
-- Battery reads the system's state at every draw and refreshes the moment you plug in and as soon as the screen wakes
-- Subtle motion where Android supports it: pulsing LEDs, charging fills, a rippling level
-- Weather from [Open-Meteo](https://open-meteo.com), with how fresh the reading is
+There are no accounts, ads, analytics or crash reporting.
 
-**Make it yours**
-- Six bundled families — Doto (dot matrix), Space Grotesk, Inter Tight, JetBrains Mono, Instrument Serif, Oswald — with a weight slider that steps through the weights each one has
-- Size, letter spacing, accent, opacity and corners on every widget
-- Classic widgets also take a text colour, padding and a solid, gradient, dot-grid, grain, photo or clear surface
-- Per-design options: 12/24-hour, seconds, numerals, second city, and more
-- Every widget on your home screen keeps its own design, style and content, so two weather widgets can show two cities; tap one to edit it in place
+| Permission | Why | Optional |
+| --- | --- | --- |
+| Internet | Weather, air quality and updates | Used only for those |
+| Network and Wi-Fi state | Show your connection, signal and link speed | No |
+| Run at boot | Redraw widgets after a restart | No |
+| Exact alarms | Turn clocks on the minute, without waking the phone | No |
+| Foreground service, notifications | Keep a widget live, after you switch Live on | Yes |
+| Calendar | Show events on calendar widgets | Yes |
+| Usage access | Screen time, top apps, unlocks and data used | Yes |
+| Notification access | Count notifications and control your music | Yes |
+| Steps | Show your steps from Health Connect, on Android 15 or newer | Yes |
+| Nearby devices | Show the battery of connected accessories | Yes |
+| Install packages | Hand a downloaded update to Android's installer | Used only when you update |
 
-**Place it**
-- **Add to home screen** from the editor at the size you picked, or long-press your home screen → Widgets → Tessera
+A widget that needs access asks for it when you set it up. The rest work without it.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the engine works and how to add a design.
+## Limits
 
-## 🔑 Permissions — and why
+- Widgets are Android only. There are no iOS widgets.
+- Weather needs a connection. Offline, the last forecast stays.
+- There is no backup or export of your widgets.
+- Android does not let widgets animate freely, so motion is limited to a few short loops.
 
-| Permission | Why |
-| --- | --- |
-| **Internet** | City search, weather and air quality from Open-Meteo, and the optional update check, which contacts GitHub only, sends nothing about you and can be switched off in Settings. Nothing else is sent. |
-| **Run at startup** | Redraws your widgets and restarts their refresh after the phone reboots. |
-| **Calendar** | Asked for only when you add a calendar widget. Events are read on the phone and never leave it. |
-| **Exact alarms** | Turns the minute on clocks drawn in your font. It never wakes the phone. |
-| **Foreground service, notifications** | Only for widgets that update live, only after you switch Live on. Android requires a notification while it runs. |
-| **Usage access** | Asked for only by screen time, app, unlock, monthly data and storage-share widgets. Read on the phone and never uploaded. |
-| **Notification access** | Asked for only by the notification counter and the music widget. What a notification says is never stored or sent. |
-| **Steps** (Health Connect, Android 15 and later) | Asked for only by the steps widget. Read-only. |
-| **Nearby devices** | Asked for only to show the battery of connected accessories. It never scans or reads your location. |
-| **Network and Wi-Fi state** | Shows whether you are connected, the Wi-Fi signal and the link speed. |
+## Questions
 
-Weather uses the city you type, not your location — **no location permission**.
+### Is Tessera free?
 
-## 🚀 Getting Started
+Yes. It is free, open source under the MIT licence, and has no ads or paid tier.
 
-**Prerequisites:** [Flutter SDK](https://docs.flutter.dev/get-started/install) and Android Studio.
+### Does Tessera need my location?
+
+No. For weather you type a city name. Tessera has no location permission.
+
+### Do the widgets work offline?
+
+Yes, except weather. The forecast comes from Open-Meteo and the last one stays on screen when you are offline.
+
+### How do I add a widget?
+
+Choose a design in Tessera and tap Add to home screen. You can also long-press the home screen, tap Widgets and pick Tessera.
+
+### Can I back up my widgets?
+
+No. Tessera has no backup or export.
+
+## Build from source
+
+You need Flutter 3.41.3 and the Android SDK.
 
 ```sh
+git clone https://github.com/MalicKAbdullah/tessera.git
+cd tessera
 flutter pub get
-flutter run
-```
-
-**Build a debug/release APK:**
-
-```sh
-flutter build apk --debug
+flutter test
 flutter build apk --release
 ```
 
-Run the checks:
+Without `android/key.properties` the release build is signed with your debug key, so it cannot update an installed copy from GitHub.
 
-```sh
-flutter analyze
-flutter test
-```
+[How it works](docs/how-it-works.md) describes the design.
 
-> Home-screen widgets are **Android-only** for now. The app runs on iOS, but there are no iOS widget extensions yet.
+## More from Offlyne
 
-## 🧱 Built With
+- [OpenLock](https://offlyne-store.vercel.app/openlock): Keeps your private apps private. Lock any app with a PIN or fingerprint, keep its notifications private and choose when it locks.
+- [Vaultly](https://offlyne-store.vercel.app/vaultly): One safe place for your passwords, passkeys, cards and two-factor codes, ready to fill in when you sign in.
+- [Aithra](https://offlyne-store.vercel.app/aithra): A private AI assistant that lives on your phone. Talk to it, ask about your photos and documents, and let it help with everyday tasks.
+- [Budgetly](https://offlyne-store.vercel.app/budgetly): A complete picture of your money: spending, budgets, accounts and what you share with friends, all in one place.
+- [Reflect](https://offlyne-store.vercel.app/reflect): A private journal for your thoughts, photos and moods over time.
+- [Ledgerly](https://offlyne-store.vercel.app/ledgerly): Helps freelancers send invoices, follow payments and see what they earn.
+- [DoseWise](https://offlyne-store.vercel.app/dosewise): Medication reminders for you and the people you care for.
 
-- **Kotlin** — the widget engine: Canvas rendering, RemoteViews overlays, WorkManager refresh
-- **Flutter** & **Dart** — the gallery and editor, on the Offlyne design system ([secure-suite-core](https://github.com/MalicKAbdullah/secure-suite-core))
-- **Riverpod** (state) · **go_router** (navigation) · **Open-Meteo** (weather & geocoding)
-- Fonts under the SIL Open Font License — see `android/app/src/main/assets/licenses/`
+## Licence
 
-## 📄 License
-
-[MIT](LICENSE) © 2026 Abdullah Malik — part of the [Secure Suite](https://github.com/MalicKAbdullah/secure-suite-core).
+[MIT](LICENSE), copyright 2026 Abdullah Malik.

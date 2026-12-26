@@ -1,0 +1,1 @@
+Home-screen widgets: clock, battery, calendar, weather, notes and photos.
