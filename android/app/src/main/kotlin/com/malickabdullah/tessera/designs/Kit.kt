@@ -13,7 +13,7 @@ object Kit {
     fun widest(s: Scene, pattern: String, font: String = s.style.font, weight: Int = s.style.weight): String {
         val p = s.paint(100f, font = font, weight = weight)
         val digit = ('0'..'9').maxBy { p.measureText(it.toString()) }
-        return pattern.map { if (it.isLetter()) digit else it }.joinToString("")
+        return pattern.map { if (it.isDigit()) digit else it }.joinToString("")
     }
 
     fun bolt(canvas: Canvas, cx: Float, cy: Float, height: Float, paint: Paint) {

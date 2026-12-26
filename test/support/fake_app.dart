@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:core_star/core_star.dart';
 import 'package:core_theme/core_theme.dart';
 import 'package:core_update/core_update.dart';
 import 'package:flutter/material.dart';
@@ -11,9 +12,16 @@ import 'package:tessera/src/features/settings/settings_providers.dart';
 import 'package:tessera/src/features/widgets/data/tessera_store.dart';
 import 'package:tessera/src/features/widgets/data/vault.dart';
 import 'package:tessera/src/features/widgets/models/catalog.dart';
+import 'package:tessera/src/features/widgets/models/photo_album.dart';
+import 'package:tessera/src/features/widgets/models/widget_content.dart';
 import 'package:tessera/src/features/widgets/models/widget_style.dart';
 import 'package:tessera/src/features/widgets/providers/widget_providers.dart';
 import 'package:tessera/src/features/widgets/services/engine.dart';
+
+/// A widget the user has not filled in.
+const empty = WidgetContent(
+  album: PhotoAlbum(photos: [], caption: '', max: 12),
+);
 
 /// A 1×1 transparent PNG.
 final pixel = base64Decode(
@@ -37,16 +45,56 @@ const style = WidgetStyle(
   padding: 16,
 );
 
+const access = AccessInfo(
+  id: 'notifications',
+  title: 'Notifications',
+  on: null,
+  off: 'Allow notifications.',
+  blocked: 'Notifications are off.',
+  pitch: 'Show when live speed is running',
+  points: ['It is silent.'],
+);
+
 const catalog = Catalog(
   fonts: [
     FontInfo('sans', 'Inter Tight', [100, 400, 700]),
     FontInfo('mono', 'JetBrains Mono', [400, 700]),
+    FontInfo('serif', 'Instrument Serif', [400]),
   ],
+  collections: [
+    CollectionInfo('instrument', 'Instrument'),
+    CollectionInfo('classic', 'Classic'),
+  ],
+  accents: [
+    AccentInfo('Amber', Color(0xFFFFA62B)),
+    AccentInfo('Sky', Color(0xFF3AA0FF)),
+  ],
+  accent: Color(0xFFFFA62B),
   categories: [CategoryInfo('clock', 'Clock'), CategoryInfo('note', 'Note')],
   designs: [
     DesignInfo(
+      id: 'clock.flip_instrument',
+      category: 'clock',
+      collection: 'instrument',
+      name: 'Flip clock',
+      blurb: 'Split-flap cards.',
+      motion: null,
+      sizes: [SizeInfo('wide', 4, 2, 350, 170)],
+      defaults: style,
+      toggles: [
+        ChoiceToggle('theme', 'Theme', {
+          'system': 'System',
+          'dark': 'Dark',
+          'light': 'Light',
+        }, 'system'),
+        SwitchToggle('date', 'Date', true),
+        SwitchToggle('live', 'Live', false, note: 'Costs.', access: access),
+      ],
+    ),
+    DesignInfo(
       id: 'clock.minimal',
       category: 'clock',
+      collection: 'classic',
       name: 'Minimal',
       blurb: 'Time and date.',
       motion: null,
@@ -60,10 +108,14 @@ const catalog = Catalog(
     DesignInfo(
       id: 'note.classic',
       category: 'note',
+      collection: 'classic',
       name: 'Note',
       blurb: 'A line worth keeping.',
       motion: null,
-      sizes: [SizeInfo('wide', 4, 2, 350, 170)],
+      sizes: [
+        SizeInfo('wide', 4, 2, 350, 170),
+        SizeInfo('small', 2, 2, 170, 170),
+      ],
       defaults: style,
       toggles: [],
     ),
@@ -81,8 +133,44 @@ class FakeEngine extends Engine {
   final Map<String, Uint8List> specimens = {};
 
   @override
-  Future<Uint8List> render(String design, WidgetStyle style, SizeInfo size) =>
-      Future.value(previews[size.id] ?? pixel);
+  Future<Uint8List> render(
+    String design,
+    WidgetStyle style,
+    SizeInfo size, {
+    WidgetContent? content,
+    int? widgetId,
+  }) => Future.value(previews[size.id] ?? pixel);
+
+  /// Content per placed widget id; null is the next widget's.
+  final Map<int?, WidgetContent> contents = {};
+
+  @override
+  Future<WidgetContent> content(String design, {int? widgetId}) =>
+      Future.value(contents[widgetId] ?? empty);
+
+  @override
+  Future<void> setContent(
+    String design,
+    WidgetContent content, {
+    int? widgetId,
+  }) async => contents[widgetId] = content;
+
+  /// Content handed over from an earlier version.
+  final List<Map<String, dynamic>> settled = [];
+
+  @override
+  Future<void> settleContent(Map<String, dynamic> content) async =>
+      settled.add(content);
+
+  /// What the launcher's configure step placed.
+  WidgetContent? configured;
+
+  @override
+  Future<void> finishConfigure(
+    String design,
+    WidgetStyle style,
+    WidgetContent? content,
+  ) async => configured = content;
 
   @override
   Future<Uint8List> specimen(
@@ -106,6 +194,22 @@ class FakeEngine extends Engine {
     return true;
   }
 
+  /// What the user has allowed, and what they answer when asked.
+  AccessState accessState = AccessState.ask;
+  AccessState answer = AccessState.granted;
+
+  @override
+  Future<AccessState> access(String id) => Future.value(accessState);
+
+  @override
+  Future<AccessState> requestAccess(String id) =>
+      Future.value(accessState = answer);
+
+  Color? accent;
+
+  @override
+  Future<void> setAccent(Color color) async => accent = color;
+
   /// What the photo picker returns; null is a cancelled pick.
   String? pickedBackground;
 
@@ -116,8 +220,12 @@ class FakeEngine extends Engine {
   Future<bool> canPin() => Future.value(true);
 
   @override
-  Future<bool> pin(String design, WidgetStyle style, SizeInfo size) =>
-      Future.value(pinAccepted);
+  Future<bool> pin(
+    String design,
+    WidgetStyle style,
+    SizeInfo size,
+    WidgetContent? content,
+  ) => Future.value(pinAccepted);
 }
 
 /// Documents kept in memory, as JSON round-trips like the encrypted vault.
@@ -148,10 +256,37 @@ class FakeUpdateService implements IUpdateService {
   }
 }
 
+class _MemoryStarStore implements StarStore {
+  String? value;
+
+  @override
+  Future<String?> read() async => value;
+
+  @override
+  Future<void> write(String value) async => this.value = value;
+}
+
+/// The star request of an app installed at [installedAt], just now unless
+/// given. Pages it opens are added to [opened].
+StarPrompt fakeStar({DateTime? installedAt, List<Uri>? opened}) => StarPrompt(
+  const StarProject(
+    appName: 'Tessera',
+    owner: 'MalicKAbdullah',
+    repo: 'tessera',
+  ),
+  store: _MemoryStarStore(),
+  installTime: () async => installedAt ?? DateTime.now(),
+  launch: (link) async {
+    opened?.add(link);
+    return true;
+  },
+);
+
 Future<ProviderContainer> fakeContainer(
   FakeEngine engine, {
   Map<String, Object> prefs = const {},
   IUpdateService? updates,
+  StarPrompt? star,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final sp = await SharedPreferences.getInstance();
@@ -167,6 +302,7 @@ Future<ProviderContainer> fakeContainer(
       appearanceProvider.overrideWithValue(appearance),
       updateServiceProvider.overrideWithValue(updates ?? FakeUpdateService()),
       appVersionProvider.overrideWith((ref) => '0.2.1'),
+      starPromptProvider.overrideWithValue(star ?? fakeStar()),
     ],
   );
 }

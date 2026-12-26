@@ -1,3 +1,4 @@
+import 'package:core_star/core_star.dart';
 import 'package:core_theme/core_theme.dart';
 import 'package:core_update/core_update.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,3 +42,30 @@ final updateCheckProvider = FutureProvider<UpdateInfo?>((ref) async {
 
 /// The update banner was dismissed for this session.
 final updateDismissedProvider = StateProvider<bool>((ref) => false);
+
+/// The quiet request for a GitHub star (core_star).
+final starPromptProvider = Provider<StarPrompt>((ref) {
+  final prompt = StarPrompt(
+    const StarProject(
+      appName: 'Tessera',
+      owner: 'MalicKAbdullah',
+      repo: 'tessera',
+    ),
+  );
+  ref.onDispose(prompt.dispose);
+  return prompt;
+});
+
+/// Whether Tessera is doing its job and the gallery has nothing else to say:
+/// a widget is on the home screen and no update banner shows. False while
+/// either is still being read.
+final starReadyProvider = Provider<bool>((ref) {
+  final placed = ref.watch(placedProvider).valueOrNull;
+  final update = ref.watch(updateCheckProvider);
+  final dismissed = ref.watch(updateDismissedProvider);
+  return placed != null &&
+      placed.isNotEmpty &&
+      // While the check is still out, its banner may yet take the place.
+      !update.isLoading &&
+      (update.valueOrNull == null || dismissed);
+});

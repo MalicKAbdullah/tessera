@@ -66,6 +66,9 @@ data class Style(
         .put("padding", padding.toDouble())
         .put("toggles", JSONObject(toggles.toString()))
 
+    /** This style with option [key] set to [value]. */
+    fun with(key: String, value: Any) = copy(toggles = JSONObject(toggles.toString()).put(key, value))
+
     companion object {
         const val VERSION = 2
 

@@ -1,9 +1,43 @@
-/// User-provided content for the widgets that show user data.
+import 'photo_album.dart';
+
+/// What a category's widgets ask the user for; each widget keeps its own
+/// (android/.../data/ContentStore.kt).
+enum ContentKind {
+  city('Choose a city first'),
+  note('Write something first'),
+  countdown('Pick a date first'),
+  photos('Add a photo first');
+
+  const ContentKind(this.missing);
+
+  /// What the editor's main button says until the widget has [isIn].
+  final String missing;
+
+  /// Null for a category that shows nothing of the user's own.
+  static ContentKind? of(String category) => switch (category) {
+    'weather' || 'sky' => city,
+    'note' => note,
+    'countdown' => countdown,
+    'photo' => photos,
+    _ => null,
+  };
+
+  /// Whether [content] gives a widget of this kind something to show.
+  bool isIn(WidgetContent content) => switch (this) {
+    city => content.city != null,
+    note => content.note.trim().isNotEmpty || content.checklist.isNotEmpty,
+    countdown => content.countdownDate != null || content.events.isNotEmpty,
+    photos => content.album.photos.isNotEmpty,
+  };
+}
+
+/// What the user gave one widget.
 class WidgetContent {
   const WidgetContent({
-    this.note = 'Less, but better.',
-    this.noteAuthor = 'Dieter Rams',
-    this.countdownTitle = 'New Year',
+    required this.album,
+    this.note = '',
+    this.noteAuthor = '',
+    this.countdownTitle = '',
     this.countdownDate,
     this.countdownStart,
     this.events = const [],
@@ -11,6 +45,7 @@ class WidgetContent {
     this.city,
   });
 
+  final PhotoAlbum album;
   final String note;
   final String noteAuthor;
   final String countdownTitle;
@@ -24,11 +59,8 @@ class WidgetContent {
   final List<ChecklistItem> checklist;
   final City? city;
 
-  /// Countdown target when the user has not picked one: next January 1st.
-  DateTime effectiveCountdownDate(DateTime now) =>
-      countdownDate ?? DateTime(now.year + 1);
-
   WidgetContent copyWith({
+    PhotoAlbum? album,
     String? note,
     String? noteAuthor,
     String? countdownTitle,
@@ -38,6 +70,7 @@ class WidgetContent {
     List<ChecklistItem>? checklist,
     City? city,
   }) => WidgetContent(
+    album: album ?? this.album,
     note: note ?? this.note,
     noteAuthor: noteAuthor ?? this.noteAuthor,
     countdownTitle: countdownTitle ?? this.countdownTitle,
@@ -55,6 +88,7 @@ class WidgetContent {
   );
 
   Map<String, Object?> toJson() => {
+    'album': album.toJson(),
     'note': note,
     'noteAuthor': noteAuthor,
     'countdownTitle': countdownTitle,
@@ -66,6 +100,7 @@ class WidgetContent {
   };
 
   factory WidgetContent.fromJson(Map<String, dynamic> json) => WidgetContent(
+    album: PhotoAlbum.fromJson(json['album'] as Map<String, dynamic>),
     note: json['note'] as String,
     noteAuthor: json['noteAuthor'] as String,
     countdownTitle: json['countdownTitle'] as String,
@@ -128,6 +163,7 @@ class City {
     required this.region,
     required this.latitude,
     required this.longitude,
+    required this.zone,
   });
 
   final String name;
@@ -135,11 +171,16 @@ class City {
   final double latitude;
   final double longitude;
 
-  Map<String, Object> toJson() => {
+  /// The city's time zone, such as Europe/Lisbon. Null in content saved before
+  /// cities carried one, and where the city search knows none.
+  final String? zone;
+
+  Map<String, Object?> toJson() => {
     'name': name,
     'region': region,
     'latitude': latitude,
     'longitude': longitude,
+    'zone': zone,
   };
 
   factory City.fromJson(Map<String, dynamic> json) => City(
@@ -147,6 +188,7 @@ class City {
     region: json['region'] as String,
     latitude: (json['latitude'] as num).toDouble(),
     longitude: (json['longitude'] as num).toDouble(),
+    zone: json['zone'] as String?,
   );
 }
 

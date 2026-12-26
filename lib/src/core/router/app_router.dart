@@ -81,27 +81,39 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
               widgetId: int.parse(state.pathParameters['id']!),
             ),
           ),
-        ),
-        GoRoute(
-          path: 'configure/:id',
-          pageBuilder: (context, state) => _page(
-            context,
-            state,
-            GalleryScreen(configuring: int.parse(state.pathParameters['id']!)),
-          ),
           routes: [
             GoRoute(
-              path: ':design',
+              path: 'designs',
               pageBuilder: (context, state) => _page(
                 context,
                 state,
-                PlacedEditorScreen(
-                  widgetId: int.parse(state.pathParameters['id']!),
-                  configureDesign: state.pathParameters['design'],
-                ),
+                GalleryScreen(changing: int.parse(state.pathParameters['id']!)),
               ),
             ),
           ],
+        ),
+      ],
+    ),
+    // Not under the gallery: backing out of the launcher's configure step
+    // has to leave the app, not reach designs that would pin another widget.
+    GoRoute(
+      path: '/configure/:id',
+      pageBuilder: (context, state) => _page(
+        context,
+        state,
+        GalleryScreen(configuring: int.parse(state.pathParameters['id']!)),
+      ),
+      routes: [
+        GoRoute(
+          path: ':design',
+          pageBuilder: (context, state) => _page(
+            context,
+            state,
+            PlacedEditorScreen(
+              widgetId: int.parse(state.pathParameters['id']!),
+              configureDesign: state.pathParameters['design'],
+            ),
+          ),
         ),
       ],
     ),

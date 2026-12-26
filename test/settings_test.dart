@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tessera/src/features/gallery/screens/gallery_screen.dart';
 import 'package:tessera/src/features/settings/settings_providers.dart';
 import 'package:tessera/src/features/settings/settings_screen.dart';
+import 'package:tessera/src/features/widgets/models/catalog.dart';
 
 import 'support/fake_app.dart';
 
@@ -13,6 +14,15 @@ const _update = UpdateInfo(
   notes: '',
   downloadUrl: 'https://example.invalid/app.apk',
   releaseUrl: 'https://example.invalid/release',
+);
+
+const _clock = PlacedWidget(
+  id: 3,
+  category: 'clock',
+  size: 'wide',
+  bound: true,
+  design: 'clock.minimal',
+  style: style,
 );
 
 void main() {
@@ -104,6 +114,61 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     });
   }
+
+  group('the star request', () {
+    const cardTitle = 'Tessera is free, with no ads or tracking.';
+
+    Future<void> openGallery(
+      WidgetTester tester, {
+      bool placed = true,
+      UpdateCheck update = const UpToDate(),
+    }) async {
+      final engine = FakeEngine();
+      if (placed) engine.placedWidgets.add(_clock);
+      final container = await fakeContainer(
+        engine,
+        prefs: {'introSeen': true},
+        updates: FakeUpdateService()..next = update,
+        star: fakeStar(installedAt: DateTime(2000)),
+      );
+      await tester.pumpWidget(themed(container, const GalleryScreen()));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows on the gallery with a widget placed', (tester) async {
+      await openGallery(tester);
+      expect(find.text(cardTitle), findsOneWidget);
+    });
+
+    testWidgets('waits until a widget is placed', (tester) async {
+      await openGallery(tester, placed: false);
+      expect(find.text(cardTitle), findsNothing);
+    });
+
+    testWidgets('yields to the update banner', (tester) async {
+      await openGallery(tester, update: const UpdateAvailable(_update));
+      expect(find.text(cardTitle), findsNothing);
+      await tester.tap(find.text('Remind later'));
+      await tester.pumpAndSettle();
+      expect(find.text(cardTitle), findsOneWidget);
+    });
+
+    testWidgets('has a row in Settings that opens this repository', (
+      tester,
+    ) async {
+      final opened = <Uri>[];
+      final container = await fakeContainer(
+        FakeEngine(),
+        star: fakeStar(opened: opened),
+      );
+      await tester.pumpWidget(themed(container, const SettingsScreen()));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Star on GitHub'), 200);
+      await tester.tap(find.text('Star on GitHub'));
+      await tester.pumpAndSettle();
+      expect(opened, [Uri.parse('https://github.com/MalicKAbdullah/tessera')]);
+    });
+  });
 
   group('Check now', () {
     Future<FakeUpdateService> tapCheckNow(

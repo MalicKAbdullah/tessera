@@ -19,7 +19,8 @@ void main() {
   test('an album at its maximum is full', () {
     final album = PhotoAlbum.fromJson({
       'photos': [
-        for (var i = 0; i < 2; i++) {'id': '$i', 'date': '2025-01-0${i + 1}'},
+        for (var i = 0; i < 2; i++)
+          {'id': '$i', 'width': 3, 'height': 4, 'date': '2025-01-0${i + 1}'},
       ],
       'caption': '',
       'max': 2,

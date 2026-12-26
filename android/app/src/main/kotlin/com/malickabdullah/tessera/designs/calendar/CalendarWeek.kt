@@ -2,6 +2,7 @@ package com.malickabdullah.tessera.designs.calendar
 
 import android.graphics.Paint
 import android.graphics.RectF
+import com.malickabdullah.tessera.engine.Access
 import com.malickabdullah.tessera.engine.BgKind
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
@@ -18,6 +19,7 @@ import kotlin.math.min
 object CalendarWeek : WidgetDesign {
     override val id = "calendar.week"
     override val category = Category.CALENDAR
+    override val access = Access.CALENDAR
     override val name = "Week Strip"
     override val blurb = "This week as seven columns of hour cells, lit where you're busy, with a marker at the current hour."
     override val sizes = listOf(SizeClass.WIDE, SizeClass.LARGE)

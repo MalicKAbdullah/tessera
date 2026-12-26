@@ -6,6 +6,8 @@ import 'package:tessera/src/features/widgets/models/catalog.dart';
 import 'package:tessera/src/features/widgets/models/widget_content.dart';
 import 'package:tessera/src/features/widgets/models/widget_style.dart';
 
+import 'support/fake_app.dart' show empty;
+
 const _style = WidgetStyle(
   font: 'dot',
   weight: 700,
@@ -120,6 +122,14 @@ void main() {
           'weights': [300, 700],
         },
       ],
+      'collections': [
+        {'id': 'instrument', 'label': 'Instrument'},
+        {'id': 'classic', 'label': 'Classic'},
+      ],
+      'accents': [
+        {'label': 'Amber', 'color': 0xFFFFA62B},
+      ],
+      'accent': 0xFFFFA62B,
       'categories': [
         {'id': 'clock', 'label': 'Clock'},
       ],
@@ -127,6 +137,8 @@ void main() {
         {
           'id': 'clock.matrix',
           'category': 'clock',
+          'collection': 'classic',
+          'access': null,
           'name': 'Dot Matrix',
           'blurb': 'b',
           'motion': null,
@@ -146,6 +158,8 @@ void main() {
               'label': 'Pulse',
               'type': 'switch',
               'default': true,
+              'note': null,
+              'access': null,
             },
             {
               'key': 'hours',
@@ -173,7 +187,7 @@ void main() {
 
   group('WidgetContent', () {
     test('round-trips with city and date', () {
-      final content = WidgetContent(
+      final content = empty.copyWith(
         note: 'Hi',
         noteAuthor: '',
         countdownTitle: 'Trip',
@@ -183,6 +197,7 @@ void main() {
           region: 'Punjab, Pakistan',
           latitude: 31.5,
           longitude: 74.3,
+          zone: 'Asia/Karachi',
         ),
       );
       final decoded = WidgetContent.fromJson(
@@ -190,6 +205,7 @@ void main() {
       );
       expect(decoded.countdownDate, DateTime(2027, 3, 14));
       expect(decoded.city!.name, 'Lahore');
+      expect(decoded.city!.zone, 'Asia/Karachi');
     });
   });
 }

@@ -14,6 +14,21 @@ enum class Category(val id: String, val label: String) {
     PHOTO("photo", "Photo"),
     SKY("sky", "Sun & Moon"),
     DEVICE("device", "Device"),
+    NETWORK("network", "Network"),
+    USAGE("usage", "Phone use"),
+    MUSIC("music", "Music"),
+    HABITS("habits", "Habits and health"),
+}
+
+/** A family of designs that share one look; the gallery shows one at a time. */
+enum class WidgetCollection(val id: String, val label: String) {
+    /** Real objects in warm neutrals and the user's accent (designs/instrument). The default for new widgets. */
+    INSTRUMENT("instrument", "Instrument"),
+    CLASSIC("classic", "Classic"),
+    ;
+
+    /** Its surface and colour belong to the collection: the theme's tile and the one accent the user picked. */
+    val themed: Boolean get() = this != CLASSIC
 }
 
 /** Launcher footprint a provider is registered at; designs adapt to any resize from there. */
@@ -24,14 +39,36 @@ enum class SizeClass(val id: String, val cols: Int, val rows: Int, val widthDp: 
 }
 
 /** Data changes that make a design redraw. */
-enum class Signal { BATTERY, WEATHER, CONTENT, ALARM, CALENDAR }
+enum class Signal { BATTERY, WEATHER, CONTENT, ALARM, CALENDAR, NETWORK, AIR, LINKS, NOTIFICATIONS, MEDIA, STEPS, MARKS }
+
+/** How closely a design's bitmap must follow the clock. */
+enum class Cadence {
+    /** Checked about once a minute; a redraw may come a little late. */
+    RELAXED,
+
+    /** Shows the time in the bitmap, so it is redrawn as each minute turns. */
+    MINUTE,
+}
 
 sealed class Toggle(val key: String, val label: String) {
     abstract fun toJson(): JSONObject
 
-    class Switch(key: String, label: String, val default: Boolean) : Toggle(key, label) {
-        override fun toJson(): JSONObject =
-            JSONObject().put("key", key).put("label", label).put("type", "switch").put("default", default)
+    /**
+     * [note] explains the cost of switching it on; [access] is asked for when
+     * the user does. [signal] is what the widget has to be redrawn on only
+     * while this is on.
+     */
+    class Switch(
+        key: String,
+        label: String,
+        val default: Boolean,
+        val note: String? = null,
+        val access: Access? = null,
+        val signal: Signal? = null,
+    ) : Toggle(key, label) {
+        override fun toJson(): JSONObject = JSONObject()
+            .put("key", key).put("label", label).put("type", "switch").put("default", default)
+            .put("note", note ?: JSONObject.NULL).put("access", access?.toJson() ?: JSONObject.NULL)
     }
 
     class Choice(key: String, label: String, val options: List<Pair<String, String>>, val default: String) :
@@ -53,6 +90,27 @@ val hourFormatToggle = Toggle.Choice(
     "system",
 )
 
+/** Shared toggle: the tile follows the phone's dark theme or keeps one. */
+val themeToggle = Toggle.Choice(
+    "theme",
+    "Theme",
+    listOf("system" to "System", "dark" to "Dark", "light" to "Light"),
+    "system",
+)
+
+/**
+ * Shared toggle: a design that has it may be redrawn every
+ * [LiveService.INTERVAL_MS] while the screen is on. Off until the user asks
+ * for it, because Android then keeps a notification up.
+ */
+val liveToggle = Toggle.Switch(
+    "live",
+    "Live",
+    default = false,
+    note = "Updates every two seconds while the screen is on and unlocked. Android shows a silent notification while it is on.",
+    access = Access.NOTIFICATIONS,
+)
+
 /**
  * One widget design. Register it in [Registry] and it appears in the gallery,
  * the pin flow and the configure screen with no other wiring.
@@ -66,6 +124,11 @@ interface WidgetDesign {
     val defaults: Style
     val toggles: List<Toggle> get() = emptyList()
     val signals: Set<Signal> get() = emptySet()
+    val collection: WidgetCollection get() = WidgetCollection.CLASSIC
+    val cadence: Cadence get() = Cadence.RELAXED
+
+    /** What the design cannot show its data without; the editor offers to grant it. */
+    val access: Access? get() = null
 
     /** Human-readable description of any motion, shown in the gallery. */
     val motion: String? get() = null
@@ -79,4 +142,9 @@ interface WidgetDesign {
     fun liveKey(scene: SceneInputs): String? = null
 
     fun draw(s: Scene)
+
+    /** What a widget of this design drawn in [style] depends on: its own [signals] and those of the switches that are on. */
+    fun signalsFor(style: Style): Set<Signal> = signals + toggles.filterIsInstance<Toggle.Switch>()
+        .filter { it.signal != null && if (style.toggles.has(it.key)) style.toggles.getBoolean(it.key) else it.default }
+        .map { checkNotNull(it.signal) }
 }

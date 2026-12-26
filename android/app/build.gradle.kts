@@ -71,6 +71,8 @@ android {
                 it.maxHeapSize = "4g"
                 // Optional folder for the per-category contact sheets (docs/ARCHITECTURE.md, Visual verification).
                 it.systemProperty("tessera.sheets", (project.findProperty("tessera.sheets") ?: "").toString())
+                // Present to redraw the launcher picker's images (docs/instrument.md).
+                it.systemProperty("tessera.previews", project.hasProperty("tessera.previews").toString())
             }
         }
     }

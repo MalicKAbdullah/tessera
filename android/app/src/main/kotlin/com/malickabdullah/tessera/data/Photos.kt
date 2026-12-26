@@ -25,14 +25,26 @@ data class Photo(val id: String, val width: Int, val height: Int, val date: Loca
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("width", width).put("height", height)
         .put("date", date.toString())
+
+    companion object {
+        fun parse(json: JSONObject) =
+            Photo(json.getString("id"), json.getInt("width"), json.getInt("height"), LocalDate.parse(json.getString("date")))
+    }
 }
 
-/** The photos the photo designs show, newest first, and an optional caption. */
+/** The photos one widget shows, newest first, and an optional caption. */
 data class PhotoAlbum(val photos: List<Photo>, val caption: String) {
     fun toJson(): JSONObject = JSONObject()
         .put("photos", JSONArray(photos.map { it.toJson() }))
         .put("caption", caption)
         .put("max", PhotoStore.MAX)
+
+    companion object {
+        fun parse(json: JSONObject): PhotoAlbum {
+            val photos = json.getJSONArray("photos")
+            return PhotoAlbum((0 until photos.length()).map { Photo.parse(photos.getJSONObject(it)) }, json.getString("caption"))
+        }
+    }
 }
 
 /**
@@ -41,30 +53,14 @@ data class PhotoAlbum(val photos: List<Photo>, val caption: String) {
  * rotated upright, downscaled to what a widget can show and sealed into the
  * [Vault]. Widgets read only those copies.
  */
-object PhotoStore : DataSource<PhotoAlbum> {
+object PhotoStore {
+    /** Most photos one widget holds. */
     const val MAX = 12
-    const val ALBUM = "album"
+    internal const val PHOTOS = "photos"
 
-    fun photoName(id: String) = "photos/$id"
+    fun photoName(id: String) = "$PHOTOS/$id"
 
     fun backgroundName(id: String) = "backgrounds/$id"
-
-    override fun read(context: Context): PhotoAlbum {
-        val json = Vault.readText(context, ALBUM)?.let(::JSONObject) ?: return PhotoAlbum(emptyList(), "")
-        val photos = json.getJSONArray("photos")
-        return PhotoAlbum(
-            (0 until photos.length()).map { i ->
-                val p = photos.getJSONObject(i)
-                Photo(
-                    p.getString("id"),
-                    p.getInt("width"),
-                    p.getInt("height"),
-                    LocalDate.parse(p.getString("date")),
-                )
-            },
-            json.getString("caption"),
-        )
-    }
 
     fun bytes(context: Context, id: String): ByteArray =
         checkNotNull(Vault.read(context, photoName(id))) { "Photo $id is missing" }
@@ -73,43 +69,11 @@ object PhotoStore : DataSource<PhotoAlbum> {
     fun background(context: Context, id: String): ByteArray =
         checkNotNull(Vault.read(context, backgroundName(id))) { "Photo surface $id is missing" }
 
-    /** The index is replaced before any photo is deleted, so a render never lists a photo that is gone. */
-    private fun write(context: Context, album: PhotoAlbum) {
-        val json = JSONObject()
-            .put("caption", album.caption)
-            .put(
-                "photos",
-                JSONArray(
-                    album.photos.map {
-                        JSONObject().put("id", it.id).put("width", it.width).put("height", it.height).put("date", it.date.toString())
-                    },
-                ),
-            )
-        Vault.writeText(context, ALBUM, json.toString())
-    }
-
-    /** Imports [uris] ahead of the existing photos; the album keeps at most [MAX]. Runs off the main thread. */
-    fun import(context: Context, uris: List<Uri>): PhotoAlbum {
-        val album = read(context)
+    /** Seals a copy of each of [uris], for the caller to list in a widget's content. Runs off the main thread. */
+    fun import(context: Context, uris: List<Uri>): List<Photo> {
         val maxShort = context.resources.displayMetrics.let { min(it.widthPixels, it.heightPixels) }
-        val added = uris.take(MAX).map { importOne(context, it, maxShort) }
-        val kept = added + album.photos
-        val next = album.copy(photos = kept.take(MAX))
-        write(context, next)
-        kept.drop(MAX).forEach { Vault.delete(context, photoName(it.id)) }
-        return next
+        return uris.take(MAX).map { importOne(context, it, maxShort) }
     }
-
-    fun remove(context: Context, id: String): PhotoAlbum {
-        val album = read(context)
-        val next = album.copy(photos = album.photos.filter { it.id != id })
-        write(context, next)
-        album.photos.filter { it.id == id }.forEach { Vault.delete(context, photoName(it.id)) }
-        return next
-    }
-
-    fun setCaption(context: Context, caption: String): PhotoAlbum =
-        read(context).copy(caption = caption.trim()).also { write(context, it) }
 
     private fun importOne(context: Context, uri: Uri, maxShort: Int): Photo {
         val exif = context.contentResolver.openInputStream(uri).use { ExifInterface(checkNotNull(it)) }

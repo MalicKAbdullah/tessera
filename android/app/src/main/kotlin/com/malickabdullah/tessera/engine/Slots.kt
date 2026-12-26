@@ -19,6 +19,15 @@ import com.malickabdullah.tessera.widgets.CountdownWidget
 import com.malickabdullah.tessera.widgets.DeviceLargeWidget
 import com.malickabdullah.tessera.widgets.DeviceSmallWidget
 import com.malickabdullah.tessera.widgets.DeviceWidget
+import com.malickabdullah.tessera.widgets.HabitsLargeWidget
+import com.malickabdullah.tessera.widgets.HabitsSmallWidget
+import com.malickabdullah.tessera.widgets.HabitsWidget
+import com.malickabdullah.tessera.widgets.MusicLargeWidget
+import com.malickabdullah.tessera.widgets.MusicSmallWidget
+import com.malickabdullah.tessera.widgets.MusicWidget
+import com.malickabdullah.tessera.widgets.NetworkLargeWidget
+import com.malickabdullah.tessera.widgets.NetworkSmallWidget
+import com.malickabdullah.tessera.widgets.NetworkWidget
 import com.malickabdullah.tessera.widgets.NoteLargeWidget
 import com.malickabdullah.tessera.widgets.NoteSmallWidget
 import com.malickabdullah.tessera.widgets.NoteWidget
@@ -29,6 +38,9 @@ import com.malickabdullah.tessera.widgets.SkyLargeWidget
 import com.malickabdullah.tessera.widgets.SkySmallWidget
 import com.malickabdullah.tessera.widgets.SkyWidget
 import com.malickabdullah.tessera.widgets.TesseraProvider
+import com.malickabdullah.tessera.widgets.UsageLargeWidget
+import com.malickabdullah.tessera.widgets.UsageSmallWidget
+import com.malickabdullah.tessera.widgets.UsageWidget
 import com.malickabdullah.tessera.widgets.WeatherLargeWidget
 import com.malickabdullah.tessera.widgets.WeatherSmallWidget
 import com.malickabdullah.tessera.widgets.WeatherWidget
@@ -74,7 +86,22 @@ object Slots {
         Slot(Category.DEVICE, SizeClass.SMALL, DeviceSmallWidget::class.java),
         Slot(Category.DEVICE, SizeClass.WIDE, DeviceWidget::class.java),
         Slot(Category.DEVICE, SizeClass.LARGE, DeviceLargeWidget::class.java),
+        Slot(Category.NETWORK, SizeClass.SMALL, NetworkSmallWidget::class.java),
+        Slot(Category.NETWORK, SizeClass.WIDE, NetworkWidget::class.java),
+        Slot(Category.NETWORK, SizeClass.LARGE, NetworkLargeWidget::class.java),
+        Slot(Category.USAGE, SizeClass.SMALL, UsageSmallWidget::class.java),
+        Slot(Category.USAGE, SizeClass.WIDE, UsageWidget::class.java),
+        Slot(Category.USAGE, SizeClass.LARGE, UsageLargeWidget::class.java),
+        Slot(Category.MUSIC, SizeClass.SMALL, MusicSmallWidget::class.java),
+        Slot(Category.MUSIC, SizeClass.WIDE, MusicWidget::class.java),
+        Slot(Category.MUSIC, SizeClass.LARGE, MusicLargeWidget::class.java),
+        Slot(Category.HABITS, SizeClass.SMALL, HabitsSmallWidget::class.java),
+        Slot(Category.HABITS, SizeClass.WIDE, HabitsWidget::class.java),
+        Slot(Category.HABITS, SizeClass.LARGE, HabitsLargeWidget::class.java),
     )
+
+    /** The slots some design fills. */
+    val filled: List<Slot> get() = all.filter { slot -> Registry.designs.any { it.category == slot.category && slot.size in it.sizes } }
 
     fun of(provider: ComponentName): Slot = all.first { it.provider.name == provider.className }
 
@@ -96,8 +123,9 @@ object Slots {
      */
     fun syncEnabled(context: Context) {
         val pm = context.packageManager
+        val filled = filled.toSet()
         all.forEach { slot ->
-            val state = if (Registry.designs.any { it.category == slot.category && slot.size in it.sizes }) {
+            val state = if (slot in filled) {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED
             } else {
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED

@@ -4,6 +4,7 @@ import android.content.Context
 import java.io.File
 import java.io.FileOutputStream
 import java.security.SecureRandom
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -29,7 +30,9 @@ internal object Payload {
         return salt + nonce + cipher.doFinal(plain)
     }
 
+    /** Throws [AEADBadTagException] for anything [seal] did not write with [key], a file cut short included. */
     fun open(key: ByteArray, payload: ByteArray): ByteArray {
+        if (payload.size < HEADER + TAG_BITS / 8) throw AEADBadTagException("Payload of ${payload.size} bytes is cut short")
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, payload, SALT_BYTES, NONCE_BYTES))
         return cipher.doFinal(payload, HEADER, payload.size - HEADER)
@@ -37,15 +40,29 @@ internal object Payload {
 }
 
 internal object Files {
-    /** Writes through a synced temp file and a rename, so a crash never leaves half a file. */
-    fun writeAtomically(file: File, bytes: ByteArray) {
+    /** Where files are written before they replace the real one: apart from the documents, so listing those never finds an unfinished one. */
+    fun staging(context: Context) = File(context.filesDir, "staging")
+
+    /**
+     * Writes through a synced temp file and a rename, so a crash never leaves
+     * half a file. Workers, receivers and the app write at the same moment:
+     * each write has a temp file of its own, and they take turns. A lock is
+     * enough for that because all of Tessera runs in one process.
+     */
+    @Synchronized
+    fun writeAtomically(context: Context, file: File, bytes: ByteArray) {
         file.parentFile!!.mkdirs()
-        val tmp = File(file.path + ".tmp")
-        FileOutputStream(tmp).use {
-            it.write(bytes)
-            it.fd.sync()
+        val tmp = File.createTempFile("write", null, staging(context).apply { mkdirs() })
+        try {
+            FileOutputStream(tmp).use {
+                it.write(bytes)
+                it.fd.sync()
+            }
+            check(tmp.renameTo(file)) { "Could not replace ${file.name}" }
+        } finally {
+            // Gone already once renamed; a failed write must not leave its copy behind.
+            tmp.delete()
         }
-        check(tmp.renameTo(file)) { "Could not replace ${file.name}" }
     }
 }
 
@@ -73,6 +90,8 @@ object Vault {
     fun key(context: Context): ByteArray = key ?: synchronized(this) {
         key ?: run {
             val app = context.applicationContext
+            // Nothing writes before the key is loaded, so what is here was left by a process that died while writing.
+            Files.staging(app).deleteRecursively()
             val loaded = DataKey.load(app, dataExists = root(app).walk().any { it.isFile })
             LegacyPlaintext.migrate(app, loaded)
             key = loaded
@@ -98,12 +117,18 @@ object Vault {
         File(engine(context), name).delete()
     }
 
+    /** Names of the documents in [dir], as the other calls take them. */
+    fun list(context: Context, dir: String): Set<String> {
+        key(context)
+        return File(engine(context), dir).list().orEmpty().map { "$dir/$it" }.toSet()
+    }
+
     fun readText(context: Context, name: String): String? = read(context, name)?.toString(Charsets.UTF_8)
 
     fun writeText(context: Context, name: String, text: String) = write(context, name, text.toByteArray(Charsets.UTF_8))
 
     /** Writes with an explicit key: the migration runs inside [key] and must not re-enter it. */
     internal fun put(context: Context, key: ByteArray, name: String, bytes: ByteArray) {
-        Files.writeAtomically(File(engine(context), name), Payload.seal(key, bytes))
+        Files.writeAtomically(context, File(engine(context), name), Payload.seal(key, bytes))
     }
 }

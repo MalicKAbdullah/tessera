@@ -4,6 +4,7 @@ import android.graphics.RectF
 import android.view.Gravity
 import com.malickabdullah.tessera.designs.classic.classicStyle
 import com.malickabdullah.tessera.designs.classic.heroArea
+import com.malickabdullah.tessera.engine.Access
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SizeClass
@@ -12,6 +13,7 @@ import com.malickabdullah.tessera.engine.WidgetDesign
 object CalendarClassic : WidgetDesign {
     override val id = "calendar.classic"
     override val category = Category.CALENDAR
+    override val access = Access.CALENDAR
     override val name = "Classic Day"
     override val blurb = "Month, day and weekday at a glance."
     override val sizes = listOf(SizeClass.WIDE)

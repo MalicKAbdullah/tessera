@@ -5,6 +5,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import com.malickabdullah.tessera.data.CalendarEvent
 import com.malickabdullah.tessera.data.CalendarSource
+import com.malickabdullah.tessera.engine.Access
 import com.malickabdullah.tessera.engine.BgKind
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
@@ -19,6 +20,7 @@ import java.time.format.TextStyle
 object CalendarNext : WidgetDesign {
     override val id = "calendar.next"
     override val category = Category.CALENDAR
+    override val access = Access.CALENDAR
     override val name = "Next Up"
     override val blurb = "A countdown to your next event, with its time and place; the wide size cycles through what follows."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE)

@@ -1,3 +1,4 @@
+import 'package:core_star/core_star.dart';
 import 'package:core_theme/core_theme.dart';
 import 'package:core_ui/core_ui.dart';
 import 'package:core_update/core_update.dart';
@@ -87,6 +88,7 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+              StarTile(prompt: ref.watch(starPromptProvider)),
             ],
           ),
         ],

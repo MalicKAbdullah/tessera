@@ -9,4 +9,8 @@
     <string name="widget_photo">Your photos — framed, masked, dotted and shuffled</string>
     <string name="widget_sky">Sun and moon — daylight, golden hour and phase, offline</string>
     <string name="widget_device">Storage, memory, network and uptime</string>
+    <string name="widget_network">Network speed, live if you want it, and data used today</string>
+    <string name="widget_usage">Screen time and how the phone is used</string>
+    <string name="widget_music">What is playing</string>
+    <string name="widget_habits">Habits and health, day by day</string>
 </resources>

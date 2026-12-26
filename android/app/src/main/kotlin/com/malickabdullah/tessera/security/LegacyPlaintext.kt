@@ -2,9 +2,8 @@ package com.malickabdullah.tessera.security
 
 import android.content.Context
 import com.malickabdullah.tessera.data.BatteryHistory
-import com.malickabdullah.tessera.data.ContentSource
 import com.malickabdullah.tessera.data.PhotoStore
-import com.malickabdullah.tessera.data.WeatherSource
+import com.malickabdullah.tessera.data.SharedContent
 import com.malickabdullah.tessera.engine.Instances
 import org.json.JSONObject
 import java.io.File
@@ -43,7 +42,7 @@ internal object LegacyPlaintext {
     private fun content(context: Context, key: ByteArray) {
         if (!prefsExist(context, CONTENT_PREFS)) return
         context.getSharedPreferences(CONTENT_PREFS, Context.MODE_PRIVATE).getString("content", null)?.let {
-            Vault.put(context, key, ContentSource.DOC, it.toByteArray())
+            Vault.put(context, key, SharedContent.CONTENT, it.toByteArray())
         }
         check(context.deleteSharedPreferences(CONTENT_PREFS)) { "Could not delete $CONTENT_PREFS" }
     }
@@ -75,7 +74,7 @@ internal object LegacyPlaintext {
                 .put("city", prefs.getString("city", null))
                 .put("version", prefs.getInt("version", 0))
                 .put("fetchedAt", prefs.getLong("fetchedAt", 0))
-            Vault.put(context, key, WeatherSource.DOC, doc.toString().toByteArray())
+            Vault.put(context, key, SharedContent.WEATHER, doc.toString().toByteArray())
         }
         check(context.deleteSharedPreferences(WEATHER_PREFS)) { "Could not delete $WEATHER_PREFS" }
     }
@@ -99,7 +98,7 @@ internal object LegacyPlaintext {
                 val id = photos.getJSONObject(i).getString("id")
                 Vault.put(context, key, PhotoStore.photoName(id), File(dir, "$id.jpg").readBytes())
             }
-            Vault.put(context, key, PhotoStore.ALBUM, album.toString().toByteArray())
+            Vault.put(context, key, SharedContent.ALBUM, album.toString().toByteArray())
         }
         check(dir.deleteRecursively()) { "Could not delete plaintext photos" }
     }

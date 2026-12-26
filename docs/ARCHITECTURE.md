@@ -39,7 +39,8 @@ widgets placed on v0.1 survive the update. They hold no logic.
 ### How a widget is drawn
 
 1. `Engine.render(id)` finds the slot (from the provider class), the binding
-   (or the slot's default design when unbound) and every box the launcher
+   (a widget placed without choosing is bound to its slot's default at its
+   first draw) and every box the launcher
    lays the widget out in (`WidgetSizes`). Android 12+ launchers report each
    size (portrait, landscape, each display of a foldable or tablet) in
    `OPTION_APPWIDGET_SIZES`; Tessera draws one RemoteViews per size and hands
@@ -61,6 +62,9 @@ widgets placed on v0.1 survive the update. They hold no logic.
    Rectangular designs share a 30 dp corner (`Style.CORNER`) and 16 dp
    padding by default; dials, the sticky note and the boarding pass choose
    their own shape, and photo designs and the month grid pad tighter.
+   Instrument designs that follow the phone's theme are drawn twice, sharing
+   the budget, and the launcher shows the bitmap for its own theme
+   (`RemoteViews.setIcon`, Android 12+); see [instrument.md](instrument.md).
 4. Overlays the design declared are added as nested RemoteViews in
    `widget_frame.xml`'s overlay container, positioned by padding in px.
    Each overlay fills the frame, so each carries the widget's tap as well as
@@ -93,11 +97,12 @@ The engine stores the key per instance and redraws only when it changes.
 
 | Trigger | What happens |
 | --- | --- |
-| **Live ticker** (`LiveTicker`, ~1 min, `AlarmManager.RTC`) | Non-wakeup: never wakes the device, fires as soon as it wakes. Runs only while some placed widget has a live key. Replaces `ACTION_SCREEN_ON`, which manifest receivers cannot get. |
+| **Live ticker** (`LiveTicker`, ~1 min, `AlarmManager.RTC`) | Non-wakeup: never wakes the device, fires as soon as it wakes. Runs only while some placed widget has a live key. Exact, on the minute, while a placed design has `Cadence.MINUTE`. Replaces `ACTION_SCREEN_ON`, which manifest receivers cannot get. |
 | **Charging trigger** (WorkManager, `requiresCharging`) | Armed whenever a battery design renders unplugged; runs the moment power connects. `ACTION_POWER_CONNECTED`/`DISCONNECTED`/`BATTERY_LOW`/`OKAY` are not delivered to manifest receivers since Android 8. |
 | **Periodic refresh** (WorkManager, 15 min) | `Engine.tick`: redraws anything whose key moved. |
-| **Weather** (WorkManager, 60 min, network; scheduled only while a placed widget shows the forecast) | Fetches Open-Meteo into the cache, then redraws `Signal.WEATHER` designs. Also runs once when the city changes, when the app opens, and from the live ticker and 15-minute refresh whenever a weather widget is placed and the cache is stale (>30 min, another city, or an older `CACHE_VERSION`). A failed fetch (network, non-200, unparseable body) retries and keeps the last good forecast. |
+| **Weather** (WorkManager, 60 min, network; scheduled only while a placed widget shows the forecast) | Fetches Open-Meteo for every city a placed widget shows, one cached forecast per city, then redraws `Signal.WEATHER` designs. For the cities of widgets with `Signal.AIR` the same worker fetches the air quality forecast (`data/Air.kt`). Also runs when a city is chosen, when the app opens, and from the live ticker and 15-minute refresh whenever a weather widget is placed and a city's cache is stale (>30 min or an older `CACHE_VERSION`). A failed fetch (network, non-200, unparseable body) retries, keeps the last good forecast and does not hold up the other cities. |
 | **Calendar changes** (WorkManager content-URI trigger on `CalendarContract.CONTENT_URI`) | Runs a few seconds after any event is added, edited or removed, even with the app closed; redraws `Signal.CALENDAR` designs and re-arms itself (triggers are one-shot). Armed only while READ_CALENDAR is granted. |
+| **Live service** (`LiveService`, 2 s, foreground service) | Runs only while a placed widget has the Live option on, and ticks only while the screen is on and unlocked; see [instrument.md](instrument.md). |
 | **App foreground** (`MainActivity.onResume`) | Redraws everything; a runtime battery receiver redraws on every level/plug change while the app is open. |
 | **System events** (`SystemEventsReceiver`) | Boot, package update, time set, time zone and locale changes run `Engine.restore` on a worker thread (`goAsync`): enable slots, schedule the jobs, redraw every widget and re-arm the ticker, without the app being opened. |
 
@@ -115,10 +120,11 @@ query over the next 14 days (visible calendars, declined invitations dropped,
 all-day events re-anchored to local midnight); calendar live keys include an
 event fingerprint, so the live ticker also catches changes within a minute.
 
-**Calendar permission.** READ_CALENDAR is requested from the editor's Calendar
-section: a rationale sheet first, then the system dialog (`requestCalendar`),
-or system settings once it is denied for good (`calendarAccess` reports
-`granted`, `ask` or `blocked`). Without it every calendar design draws its
+**Access.** `engine/Access.kt` lists everything the user must allow, with the
+words that explain it. A design names one in `access`, or an option in
+`Toggle.Switch.access`; the editor then shows a rationale sheet, the system
+dialog (`requestAccess`), or the settings page once the system no longer asks
+(`access` reports `granted`, `ask` or `blocked`). Without READ_CALENDAR every calendar design draws its
 date-only state with a small "connect calendar" hint.
 
 Sun & Moon is computed offline in `data/Astronomy.kt` (NOAA solar equations;
@@ -137,9 +143,9 @@ The editor's photo controls open the system photo picker (`ACTION_PICK_IMAGES`,
 or the document picker before it), so no storage permission is requested.
 `PhotoStore` (`data/Photos.kt`) decodes each pick once, rotates it upright
 from EXIF, downscales it so its short side is at most the screen's short side
-(`PhotoMath.storedSize`) and seals the JPEG into the vault (see Data at rest)
-with an album index. The album (up to 12 photos and a caption) is shared by every photo
-widget; changing it refreshes `Signal.CONTENT`. At render time a design
+(`PhotoMath.storedSize`) and seals the JPEG into the vault (see Data at rest).
+Each photo widget lists its own album of up to 12 photos and a caption in its
+content; a photo is deleted with the last widget that lists it. At render time a design
 decodes one photo at a time with an `inSampleSize` just large enough for its
 region and recycles it after drawing. A RemoteViews may carry at most 1.5
 screens of ARGB bitmap memory (`PhotoMath.remoteViewsBudget`);
@@ -150,6 +156,28 @@ The editor's Photo surface picks one image through the same pipeline into
 the vault, with an id that is a hash of its content. Styles (drafts and
 placed widgets) refer to it by that id and outlive any album change, so these
 images are never deleted.
+
+### Content per widget
+
+What the user gives a widget (a city, a note or checklist, a countdown, photos)
+belongs to that placed widget. `ContentStore` keeps one vault document per
+owner: `contents/<widget id>`, or `contents/draft.<kind>` for the next widget
+of a `ContentKind`, filled in before it is placed. `Data.of(content)` gives each
+widget its own view while the phone's readings are shared across a pass.
+
+- The editor's `contentProvider` is keyed by what is being edited. A placed
+  widget is saved shortly after each edit; content chosen in the launcher's
+  configure step travels with `finishConfigure`, and a pinned widget's with
+  the pin callback, which also empties the draft.
+- A new widget's main button names what is missing until there is something
+  to show (`ContentKind.isIn`).
+- Previews of a design that belongs to no widget use the newest widget's
+  content of that kind, then the draft, then a sample.
+- Versions up to 0.5.0 shared one set of content. `Instances.settleExisting`
+  runs once and gives every placed widget a copy of what it showed
+  (`data/SharedContent.kt`); content no widget showed becomes the draft.
+  `ContentStore.sweep`, once per process with the first window, removes the
+  shared documents, photos no widget lists and forecasts for unused cities.
 
 ### Data at rest
 
@@ -163,12 +191,12 @@ tag), so either side of the channel opens the other's files.
   `no_backup`. A missing key while sealed data exists throws `DataKeyLost`
   rather than starting an empty store.
 - **The engine's documents** (`security/Vault.kt`, `files/vault/engine`):
-  content, placed-widget bindings, the forecast for the user's city, battery
-  history, the photo album and its JPEGs, and photo surfaces. `Vault.key` is the single entry
+  each widget's content and binding, a forecast per city, battery
+  history, photos, and photo surfaces. `Vault.key` is the single entry
   point, so whichever runs first after an update (the app, a launcher update,
   the boot or package-replaced receiver, a worker) seals v0.3.0's plaintext
   first (`security/LegacyPlaintext.kt`).
-- **The app's documents** (`data/vault.dart`, `files/vault/app`): content,
+- **The app's documents** (`data/vault.dart`, `files/vault/app`):
   style drafts and settings, sealed with core_crypto under the key the
   `vault` channel call returns. `TesseraStore` keeps them in memory for
   synchronous reads; `migratePlaintext` moves v0.3.0's shared preferences in.
@@ -180,6 +208,10 @@ Backup and device-to-device transfer are off (`allowBackup="false"`,
 `data_extraction_rules.xml`), so nothing leaves the phone.
 
 ### Previews are the widget
+
+The launcher's widget picker shows generated previews from Android 15
+(`PickerPreviews`) and each provider's `previewImage` before it, drawn from the
+same designs by `PickerImagesTest` (see [instrument.md](instrument.md)).
 
 `EngineChannel.render` builds the exact `RemoteViews` the launcher receives,
 inflates it with `RemoteViews.apply`, attaches it off-screen (TextClock and
@@ -193,10 +225,12 @@ screen therefore show the same pixels.
   chosen size with a mutable callback to `PinReceiver`, which binds the new id
   to the design and style.
 - **From the launcher picker:** providers declare `ConfigureActivity` with
-  `reconfigurable|configuration_optional`. On Android 12+ the widget appears
-  immediately with the slot's default design and can be reconfigured by
-  long-press; earlier, the configure screen opens first. The configure screen
-  is the Flutter gallery filtered to the slot.
+  `reconfigurable`, so the configure screen opens as the widget is added and
+  again from the launcher's long-press menu. It is the Flutter gallery
+  filtered to the slot.
+- **Changing the design** of a placed widget: its editor's "Change design"
+  opens the same filtered gallery (`/widget/<id>/designs`) and binds the
+  design tapped.
 - **Editing a placed widget:** tapping a widget fires `WidgetTap`'s
   PendingIntent: explicit to `MainActivity`, the widget id as request code
   and extra, immutable, `CLEAR_TOP|SINGLE_TOP` so a running app gets it in
@@ -212,7 +246,7 @@ screen therefore show the same pixels.
 
 The chrome is an Offlyne app ("Tessera, by Offlyne") built on
 [secure-suite-core](https://github.com/MalicKAbdullah/secure-suite-core)'s
-`core_theme`, `core_ui` and `core_update`, pinned by commit in `pubspec.yaml`.
+`core_theme`, `core_ui`, `core_star` and `core_update`, pinned by commit in `pubspec.yaml`.
 The widgets are the user's content and keep their own faces and colours.
 
 | Piece | Where | Role |
@@ -222,6 +256,7 @@ The widgets are the user's content and keep their own faces and colours.
 | Motion | `motion/motion.dart` | `Pressable` (spring press to 0.97 + selection haptic), `Entrance` (staggered rise and fade), `SpringResponse` (stage spring on each edit). |
 | Appearance | `features/settings/` | `AppearanceController` is loaded before `runApp` and bound to `themeMode`; Settings offers System, Light and Dark first. On resume the stored choice is re-read, since the launcher's configure screen runs a second engine. |
 | Updates | `features/settings/settings_providers.dart` | `GithubUpdateService` for this repo; the gallery shows `UpdateBanner` for a newer release (installs need `REQUEST_INSTALL_PACKAGES`), and Settings has "Check on open" and "Check now". |
+| Star request | `features/settings/settings_providers.dart` | `core_star`'s card on the gallery, once a widget is placed and no update banner shows, and its row in Settings. It sends nothing; the buttons open the project page. |
 
 - Buttons, segmented controls, chips, settings rows, banners and empty states
   come from `core_ui`. The editor-only controls (swatches, sliders, font
@@ -327,10 +362,18 @@ Doto's colon and full stop are crosses of dots that read as "‡" and "+";
 dot-matrix designs draw text containing them with `DotText`, and a live
 clock splits into hour and minute TextClocks around a drawn colon.
 
+## Taps inside a widget
+
+A design marks a rectangle with `InstrumentKit.tap`; `Renderer` lays a clickable
+view over it, above the widget's own tap, and `WidgetAction` carries the action
+out. Android lets an app switch the torch and control a media session, but not
+toggle Wi-Fi or Bluetooth, so those zones open the system's control.
+
 ## Designs are self-contained per category
 
 ```
 designs/
+  instrument/               the Instrument collection: kit, palette, extras, base design
   Kit.kt                    shared drawing helpers (read-only for design work)
   DotText.kt                Doto text with its colon and full stop drawn as round grid dots
   classic/ClassicTile.kt    the v0.1 tile shared by the *.classic designs
@@ -348,6 +391,10 @@ enables a slot once a design supports its size. Adding a design to an existing
 category therefore touches only `designs/<category>/` and tests.
 
 ## How to add a design
+
+New designs belong to the Instrument collection and follow
+[instrument.md](instrument.md). The steps below apply to both collections;
+only the drawing differs.
 
 Work only inside `designs/<category>/` (plus a test file). Steps:
 
@@ -367,7 +414,7 @@ Work only inside `designs/<category>/` (plus a test file). Steps:
    - `toggles`: `Toggle.Switch` / `Toggle.Choice` (reuse `hourFormatToggle`
      for clocks); read with `s.flag(key)` / `s.choice(key)`. The editor shows
      them automatically.
-   - `signals`: data it depends on (`BATTERY`, `WEATHER`, `CONTENT`, `ALARM`, `CALENDAR`).
+   - `signals`: data it depends on (`Signal` in `engine/Model.kt`).
    - `liveKey`: only if the bitmap shows something time- or data-varying that
      no TextClock covers.
    - `motion`: one sentence if it uses `s.flipper`; shown in the gallery.
@@ -378,8 +425,9 @@ Work only inside `designs/<category>/` (plus a test file). Steps:
      permission, first run) must draw something meaningful.
 2. **Register** it: add the object to `<category>Designs` in
    `designs/<category>/<Category>Designs.kt`, in gallery order. The first
-   design that fits a size is that slot's default for widgets placed from the
-   launcher picker.
+   design of a collection that fits a size is its default there, and
+   Instrument comes before Classic. Changing the order never changes a widget
+   already placed: its default was stored when it was placed.
 3. **Preview**: nothing to do. The gallery and editor render the catalog
    through `EngineChannel.render`; check the design at every size it lists in
    the gallery and after resizing on a home screen.
@@ -399,8 +447,8 @@ Changes outside a category folder (shared files, one owner at a time):
 - **New data**: a `DataSource<T>` in `data/`, exposed lazily on `Data`, a
   `Signal` if something outside a render changes it, and
   `Engine.refresh(context, signal)` from whatever observes the change.
-  Runtime permissions (e.g. calendar) are requested from Flutter; the design
-  draws a "grant access" state when denied.
+  A permission it needs is an `Access` entry; the design draws a state that
+  says so while it is missing.
 - **Content shape**: `WidgetContent` (Dart) and `Content` (`data/Content.kt`) carry the countdown date and its start day, extra countdown events and checklist items; the editor's list controls live in `editor/widgets/content_controls.dart`.
 - **Content controls** for a category's user content (a city, a note, a
   date) go in `lib/src/features/editor/widgets/content_controls.dart`: one
@@ -418,6 +466,65 @@ Changes outside a category folder (shared files, one owner at a time):
 
 | Category | Design | Sizes | Motion / live parts |
 | --- | --- | --- | --- |
+| Clock | Flip clock `clock.flip_instrument` (Instrument) | 4×2 | Split-flap cards, the date and your next alarm |
+| Clock | Dial clock `clock.dial_instrument` (Instrument) | 2×2 | A printed dial, the minute hand in your colour |
+| Clock | Digital `clock.lcd_instrument` (Instrument) | 2×2 | A segment display, hours over minutes |
+| Clock | Slide rule `clock.ruler_instrument` (Instrument) | 4×2 | The hour and the minute, read under one cursor |
+| Clock | Day dial `clock.day_instrument` (Instrument) | 2×2 | The whole day in one turn, with your city's daylight |
+| Clock | World clocks `clock.world_instrument` (Instrument) | 4×2 | Three cities on three dials, dark where it is night |
+| Clock | Alarm `clock.alarm_instrument` (Instrument) | 2×2 | When your next alarm rings, and how long is left |
+| Clock | Station clock `clock.station_instrument` (Instrument) | 2×2 | Bold bars and hands, the date in a window |
+| Clock | Word clock `clock.words_instrument` (Instrument) | 2×2 | The time in words, with a dot for each minute past them |
+| Weather | Thermometer `weather.thermometer_instrument` (Instrument) | 2×2 | The temperature now between today's high and low |
+| Weather | Week sliders `weather.sliders_instrument` (Instrument) | 4×2 | Each day's low to high on its own slider; wet days run blue and carry a drop |
+| Weather | Temperature recorder `weather.recorder_instrument` (Instrument) | 4×2 | The next 24 hours traced on chart paper |
+| Weather | Rain gauge `weather.rain_instrument` (Instrument) | 2×2 | How much rain the next 12 hours bring, and when |
+| Weather | Wind compass `weather.compass_instrument` (Instrument) | 2×2 | Which way the wind blows and how hard |
+| Weather | UV meter `weather.uv_instrument` (Instrument) | 2×2 | How strong the sun is now and until when |
+| Weather | Hygrometer `weather.hygrometer_instrument` (Instrument) | 2×2 | How humid it is and what it feels like |
+| Weather | Barometer `weather.barometer_instrument` (Instrument) | 2×2 | Air pressure over your city on a barometer dial |
+| Weather | Air tuner `weather.tuner_instrument` (Instrument) | 2×2 | The air over your city this hour, on the US or European index |
+| Sky | Sun window `sky.window_instrument` (Instrument) | 2×2 4×2 | Where the sun is now and when it next rises or sets |
+| Sky | Golden hour `sky.golden_instrument` (Instrument) | 2×2 | When the next golden hour starts and ends |
+| Sky | Porthole moon `sky.porthole_instrument` (Instrument) | 2×2 | The moon as it looks from your city |
+| Calendar | Tear-off date `calendar.tear_instrument` (Instrument) | 2×2 | Today on the top sheet of a desk pad |
+| Calendar | Wall calendar `calendar.wall_instrument` (Instrument) | 2×2 | The whole month, with today marked |
+| Calendar | Week board `calendar.board_instrument` (Instrument) | 4×2 | This week with its events marked, and the next ones named |
+| Calendar | Next ticket `calendar.ticket_instrument` (Instrument) | 4×2 2×2 | What is next, when, and how long until it starts |
+| Calendar | Day ruler `calendar.ruler_instrument` (Instrument) | 4×2 | Today's events along the hours, and what comes next |
+| Calendar | Year glass `calendar.glass_instrument` (Instrument) | 2×2 | How much of the year has run through |
+| Countdown | Day counter `countdown.counter_instrument` (Instrument) | 2×2 4×2 | The days to your date on a mechanical counter |
+| Countdown | Departure board `countdown.board_instrument` (Instrument) | 4×2 | All your dates in order, with the days to each |
+| Battery | Battery gauge `battery.gauge_instrument` (Instrument) | 2×2 | A needle from empty to full, the figure under it |
+| Battery | Battery cell `battery.cell_instrument` (Instrument) | 2×2 | A battery that fills with your charge |
+| Battery | Battery meter `battery.meter_instrument` (Instrument) | 4×2 | A panel meter, with how long the charge will last |
+| Battery | Battery recorder `battery.recorder_instrument` (Instrument) | 4×2 | A pen draws your last day of charge |
+| Battery | Connected batteries `battery.cells_instrument` (Instrument) | 4×2 | The phone beside your earbuds, watch and other accessories that report a charge |
+| Device | Storage rule `device.storage_instrument` (Instrument) | 2×2 | What is free, and what takes the rest |
+| Device | Memory module `device.memory_instrument` (Instrument) | 2×2 | How much of the phone's memory is in use |
+| Device | Running counter `device.uptime_instrument` (Instrument) | 2×2 | How long since this phone last restarted |
+| Device | Switch keys `device.keys_instrument` (Instrument) | 4×2 | Torch on a tap; Wi-Fi, Bluetooth and sound one tap from their controls |
+| Device | Flashlight `device.torch_instrument` (Instrument) | 2×2 | Tap the torch to light the phone's flash, tap again to put it out |
+| Network | Speed meter `network.speed_instrument` (Instrument) | 2×2 | Data used today on a counter, or your speed on a needle once you switch Live on |
+| Network | Data display `network.today_instrument` (Instrument) | 2×2 | Data used hour by hour today, with no permission to grant |
+| Network | Data tape `network.month_instrument` (Instrument) | 4×2 | Mobile data since your plan renewed, measured against your limit |
+| Network | Wi-Fi fan `network.wifi_instrument` (Instrument) | 2×2 | How strong your Wi-Fi is, without asking where you are |
+| Network | Signal pegs `network.signal_instrument` (Instrument) | 2×2 | How strong your mobile signal is |
+| Usage | Screen dial `usage.screen_instrument` (Instrument) | 2×2 4×2 | Time on screen today, and when, round a 24-hour dial |
+| Usage | App rails `usage.apps_instrument` (Instrument) | 4×2 | The apps that took the most time today |
+| Usage | Unlock counter `usage.unlocks_instrument` (Instrument) | 2×2 | How often you have unlocked your phone today |
+| Usage | Desk bell `usage.notifications_instrument` (Instrument) | 2×2 | How many notifications today, and how many still wait |
+| Usage | Week blocks `usage.week_instrument` (Instrument) | 4×2 | This week's screen time day by day, a block for each hour |
+| Habits | Habit switches `habits.switches_instrument` (Instrument) | 4×2 | A switch a day; tap today's when it is done |
+| Habits | Habit button `habits.button_instrument` (Instrument) | 2×2 | One press when it is done, and the days in a row |
+| Habits | Habit pegboard `habits.pegboard_instrument` (Instrument) | 2×2 4×2 | Weeks of a habit at a glance; tap today's hole when it is done |
+| Habits | Water beads `habits.abacus_instrument` (Instrument) | 2×2 | Slide a bead for every glass. Tap the figure to take one back |
+| Habits | Pedometer `habits.pedometer_instrument` (Instrument) | 2×2 | Steps so far today. Needs Android 15 |
+| Music | Record player `music.record_instrument` (Instrument) | 4×2 | The track that is playing, with play, pause and skip |
+| Note | Clipboard `note.clipboard_instrument` (Instrument) | 2×2 4×2 | Your checklist with what is left to do |
+| Note | Pinned note `note.sticky_instrument` (Instrument) | 2×2 4×2 | Your note on a pinned sheet of paper |
+| Note | Typewriter `note.typewriter_instrument` (Instrument) | 4×2 | A new quotation every day, typed on a fresh sheet |
+| Photo | Framed photo `photo.frame_instrument` (Instrument) | 2×2 4×2 4×4 | One of your photos in a frame, changing as often as you like |
 | Clock | Dot Matrix `clock.matrix` | 2×2 4×2 4×4 | Hour and minute TextClocks in Doto with a drawn dot colon (stacked on 2×2); LED pulse flipper; hourly day track |
 | Clock | Bold Stack `clock.stack` | 2×2 4×4 | Stacked TextClocks; hourly ruler |
 | Clock | Chronograph `clock.dial` | 2×2 4×4 | AnalogClock hands over bitmap dial; TextClock date window |

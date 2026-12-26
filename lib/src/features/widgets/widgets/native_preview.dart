@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design/tokens.dart';
 import '../models/catalog.dart';
+import '../models/widget_content.dart';
 import '../models/widget_style.dart';
 import '../providers/widget_providers.dart';
 
@@ -22,12 +23,19 @@ class NativePreview extends ConsumerStatefulWidget {
     required this.style,
     required this.size,
     required this.width,
+    this.content,
+    this.widgetId,
   });
 
   final String design;
   final WidgetStyle style;
   final SizeInfo size;
   final double width;
+
+  /// What it shows of the user's: [content], else that of placed widget
+  /// [widgetId], else the latest the user gave any widget of the kind.
+  final WidgetContent? content;
+  final int? widgetId;
 
   @override
   ConsumerState<NativePreview> createState() => _NativePreviewState();
@@ -48,7 +56,15 @@ class _NativePreviewState extends ConsumerState<NativePreview> {
   Widget build(BuildContext context) {
     final height = widget.width * widget.size.heightDp / widget.size.widthDp;
     final png = ref.watch(
-      previewProvider(PreviewRequest(widget.design, widget.style, widget.size)),
+      previewProvider(
+        PreviewRequest(
+          widget.design,
+          widget.style,
+          widget.size,
+          content: widget.content,
+          widgetId: widget.widgetId,
+        ),
+      ),
     );
     final latest = png.valueOrNull;
     if (latest != null && (_frames.isEmpty || _frames.last != latest)) {

@@ -4,12 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tessera/src/core/theme.dart';
 import 'package:tessera/src/features/editor/screens/editor_screen.dart';
-import 'package:tessera/src/features/editor/widgets/calendar_access.dart';
 import 'package:tessera/src/features/editor/widgets/content_controls.dart';
+import 'package:tessera/src/features/editor/widgets/controls.dart';
 import 'package:tessera/src/features/editor/widgets/photo_controls.dart';
 import 'package:tessera/src/features/widgets/models/catalog.dart';
 import 'package:tessera/src/features/widgets/models/widget_style.dart';
 import 'package:tessera/src/features/widgets/providers/widget_providers.dart';
+import 'package:tessera/src/features/widgets/widgets/native_preview.dart';
+import 'package:tessera/src/features/widgets/services/engine.dart';
 
 import 'support/fake_app.dart';
 
@@ -17,15 +19,17 @@ const _target = DraftTarget('clock.minimal');
 
 Future<ProviderContainer> _pumpEditor(
   WidgetTester tester,
-  FakeEngine engine,
-) async {
+  FakeEngine engine, {
+  String design = 'clock.minimal',
+  Size screen = const Size(420, 3200),
+}) async {
   tester.view
-    ..physicalSize = const Size(420, 3200)
+    ..physicalSize = screen
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final container = await fakeContainer(engine);
   final router = GoRouter(
-    initialLocation: '/design/clock.minimal',
+    initialLocation: '/design/$design',
     routes: [
       GoRoute(
         path: '/',
@@ -54,6 +58,41 @@ Future<ProviderContainer> _pumpEditor(
 }
 
 void main() {
+  testWidgets('nothing covers a focused field while the keyboard is up', (
+    tester,
+  ) async {
+    const screen = Size(411, 914);
+    const keyboard = 340.0;
+    await _pumpEditor(
+      tester,
+      FakeEngine(),
+      design: 'note.classic',
+      screen: screen,
+    );
+    // The status bar.
+    tester.view.padding = const FakeViewPadding(top: 52);
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField).first;
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    await tester.tap(field);
+    tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+    await tester.pumpAndSettle();
+
+    final box = tester.getRect(field);
+    expect(box.bottom, lessThanOrEqualTo(screen.height - keyboard));
+    for (final point in [box.topCenter, box.center, box.bottomCenter]) {
+      final hit = tester.hitTestOnBinding(
+        point.translate(0, point == box.bottomCenter ? -1 : 1),
+      );
+      expect(
+        hit.path.map((e) => e.target),
+        contains(tester.renderObject(field)),
+        reason: 'something is drawn over the field at $point',
+      );
+    }
+  });
+
   testWidgets('a surface choice updates the preview style and the draft', (
     tester,
   ) async {
@@ -161,19 +200,116 @@ void main() {
     expect(find.text('gallery'), findsOneWidget);
   });
 
+  testWidgets(
+    'an Instrument design offers its accent, theme and extras but no surface',
+    (tester) async {
+      tester.view
+        ..physicalSize = const Size(411, 2600)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final container = await fakeContainer(FakeEngine());
+      await tester.pumpWidget(
+        themed(
+          container,
+          const DraftEditorScreen(design: 'clock.flip_instrument'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('ACCENT'), findsOneWidget);
+      expect(find.text('Theme'), findsOneWidget);
+      expect(find.text('Date'), findsOneWidget);
+      expect(find.text('Size'), findsOneWidget);
+      expect(find.text('Spacing'), findsOneWidget);
+      expect(find.text('Opacity'), findsOneWidget);
+      expect(find.text('Weight'), findsOneWidget);
+      expect(find.text('Corners'), findsOneWidget);
+      expect(find.text('SURFACE'), findsNothing);
+      expect(find.text('Padding'), findsNothing);
+
+      WidgetStyle shown() =>
+          tester.widget<NativePreview>(find.byType(NativePreview)).style;
+      await tester.tap(find.text('Dark'));
+      await tester.tap(find.text('Date'));
+      await tester.pumpAndSettle();
+      expect(shown().toggles, {'theme': 'dark', 'date': false});
+    },
+  );
+
+  testWidgets('an option asks for its access when switched on, once', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(411, 2600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final engine = FakeEngine();
+    final container = await fakeContainer(engine);
+    await tester.pumpWidget(
+      themed(
+        container,
+        const DraftEditorScreen(design: 'clock.flip_instrument'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(access.off), findsNothing);
+
+    await tester.tap(find.text('Live'));
+    await tester.pumpAndSettle();
+    expect(find.text(access.pitch), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    // Declining the explanation leaves the option on and the offer standing.
+    expect(find.text(access.off), findsOneWidget);
+    await tester.tap(find.text('Allow'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(engine.accessState, AccessState.granted);
+    expect(find.text(access.off), findsNothing);
+  });
+
+  testWidgets('the weight slider rests only on weights the font has', (
+    tester,
+  ) async {
+    final chosen = <int>[];
+    final container = await fakeContainer(FakeEngine());
+    Future<void> show(String font) => tester.pumpWidget(
+      themed(
+        container,
+        Scaffold(
+          body: WeightSlider(
+            font: catalog.font(font),
+            weight: 400,
+            onChanged: chosen.add,
+          ),
+        ),
+      ),
+    );
+    await show('sans');
+    await tester.drag(find.byType(Slider), const Offset(600, 0));
+    await tester.drag(find.byType(Slider), const Offset(-600, 0));
+    expect(chosen, isNotEmpty);
+    expect(chosen.toSet().difference({100, 400, 700}), isEmpty);
+
+    await show('serif');
+    expect(find.byType(Slider), findsNothing);
+    expect(find.text('Instrument Serif comes in one weight'), findsOneWidget);
+  });
+
   test('content controls plug in per category', () {
-    expect(contentControls('note'), [
+    const target = DraftTarget('note.classic');
+    expect(contentControls('note', target), [
       isA<NoteControls>(),
       isA<ChecklistControls>(),
     ]);
-    expect(contentControls('weather').single, isA<WeatherControls>());
-    expect(contentControls('countdown'), [
+    expect(contentControls('weather', target).single, isA<WeatherControls>());
+    expect(contentControls('countdown', target), [
       isA<CountdownControls>(),
       isA<EventsControls>(),
     ]);
-    expect(contentControls('photo').single, isA<PhotoControls>());
-    expect(contentControls('calendar').single, isA<CalendarAccessControls>());
-    expect(contentControls('sky').single, isA<WeatherControls>());
-    expect(contentControls('clock'), isEmpty);
+    expect(contentControls('photo', target).single, isA<PhotoControls>());
+    expect(contentControls('calendar', target), isEmpty);
+    expect(contentControls('sky', target).single, isA<WeatherControls>());
+    expect(contentControls('clock', target), isEmpty);
   });
 }

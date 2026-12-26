@@ -139,7 +139,7 @@ void main() {
       atPhoneSize(tester);
       final container = await fakeContainer(await engine());
       final router = GoRouter(
-        initialLocation: '/design/clock.minimal',
+        initialLocation: '/design/clock.flip_instrument',
         routes: [
           GoRoute(
             path: '/',
