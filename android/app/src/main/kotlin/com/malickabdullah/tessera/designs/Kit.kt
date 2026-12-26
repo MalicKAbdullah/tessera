@@ -9,11 +9,28 @@ import kotlin.math.max
 
 /** Small shared drawing vocabulary for designs. */
 object Kit {
-    /** Sample string of a numeric pattern at its widest, for sizing live TextClock text. */
+    /** Sample string of a numeric pattern at its widest, for sizing a clock. */
     fun widest(s: Scene, pattern: String, font: String = s.style.font, weight: Int = s.style.weight): String {
         val p = s.paint(100f, font = font, weight = weight)
         val digit = ('0'..'9').maxBy { p.measureText(it.toString()) }
         return pattern.map { if (it.isDigit()) digit else it }.joinToString("")
+    }
+
+    /** The least height in dp a chart can be read at; a tile with less room for one shows its figures as a [strip]. */
+    const val MIN_CHART = 48f
+
+    /** A tile too low for its chart: its two figures on one line, under [title] where there is a row for it. */
+    fun strip(s: Scene, title: String, left: String, right: String) {
+        val b = s.box
+        val titled = b.height() >= 44f
+        if (titled) s.canvas.drawText(title, b.left, b.top + 9f, s.paint(9f, s.ink(0.6f), tracking = 0f))
+        val sample = s.paint(100f)
+        val room = b.height() - if (titled) 14f else 0f
+        val line = (sample.measureText(left) + sample.measureText(right)) / 100f
+        val size = minOf(22f * s.k, room, (b.width() - 12f) / line)
+        val mid = b.bottom - room / 2f
+        s.textMid(left, b.left, mid, s.paint(size))
+        s.textMid(right, b.right, mid, s.paint(size, s.accent, align = Paint.Align.RIGHT))
     }
 
     fun bolt(canvas: Canvas, cx: Float, cy: Float, height: Float, paint: Paint) {

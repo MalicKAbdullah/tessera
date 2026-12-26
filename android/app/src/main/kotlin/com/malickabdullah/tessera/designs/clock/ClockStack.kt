@@ -7,14 +7,12 @@ import android.view.Gravity
 import com.malickabdullah.tessera.designs.Kit
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
-import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
-import com.malickabdullah.tessera.engine.WidgetDesign
 import com.malickabdullah.tessera.engine.hourFormatToggle
 
-object ClockStack : WidgetDesign {
+object ClockStack : DrawnClock() {
     override val id = "clock.stack"
     override val category = Category.CLOCK
     override val name = "Bold Stack"
@@ -23,16 +21,19 @@ object ClockStack : WidgetDesign {
     override val defaults = Style.of("grotesk", 700, text = 0xFF141414, accent = 0xFF2F6BFF, background = 0xFFEEF0F3, tracking = -0.02f)
     override val toggles = listOf(hourFormatToggle, Toggle.Switch("ruler", "Hour ruler", true))
 
-    override fun liveKey(scene: SceneInputs) = if (scene.flag("ruler")) "${scene.now.hour}" else null
-
-    override fun draw(s: Scene) {
+    override fun clock(s: Scene) {
         val b = s.box
+        // Too low to stack: the time on one line.
+        if (b.height() < 60f) {
+            s.clock(b, s.timePattern("h:mm", "HH:mm"), b.height(), gravity = Gravity.START or Gravity.CENTER_VERTICAL)
+            return
+        }
         val ruler = s.flag("ruler")
         val rulerW = if (ruler) 18f else 0f
         val metaH = 14f * s.k
-        s.textClock(
+        s.clock(
             RectF(b.left, b.top, b.right - rulerW, b.top + metaH),
-            "EEEE" to "EEEE",
+            "EEEE",
             10.5f * s.k,
             s.ink(0.6f),
             font = "mono",
@@ -40,9 +41,9 @@ object ClockStack : WidgetDesign {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL,
             caps = true,
         )
-        s.textClock(
+        s.clock(
             RectF(b.left, b.top, b.right - rulerW - 4f, b.top + metaH),
-            "d MMM" to "d MMM",
+            "d MMM",
             10.5f * s.k,
             s.accent,
             font = "mono",
@@ -53,10 +54,10 @@ object ClockStack : WidgetDesign {
 
         val area = RectF(b.left - 2f, b.top + metaH + 2f, b.right - rulerW - 4f, b.bottom)
         val rowH = area.height() / 2f
-        val hours = s.timeFormats("hh", "HH")
-        val size = s.clockSize(hours.toList() + "mm", area.width(), rowH, s.fit(Kit.widest(s, "88"), area.width(), rowH) * s.hero)
-        s.textClock(RectF(area.left, area.top, area.right, area.top + rowH), hours, size, gravity = Gravity.START or Gravity.CENTER_VERTICAL)
-        s.textClock(RectF(area.left, area.top + rowH, area.right, area.bottom), "mm" to "mm", size, s.accent, gravity = Gravity.START or Gravity.CENTER_VERTICAL)
+        val hours = s.timePattern("hh", "HH")
+        val size = s.clockSize(listOf(hours, "mm"), area.width(), rowH, s.fit(Kit.widest(s, "88"), area.width(), rowH) * s.hero)
+        s.clock(RectF(area.left, area.top, area.right, area.top + rowH), hours, size, gravity = Gravity.START or Gravity.CENTER_VERTICAL)
+        s.clock(RectF(area.left, area.top + rowH, area.right, area.bottom), "mm", size, s.accent, gravity = Gravity.START or Gravity.CENTER_VERTICAL)
         s.canvas.drawLine(b.left, area.top + rowH, area.right, area.top + rowH, s.stroke(s.ink(0.1f), 1f))
 
         if (ruler) drawRuler(s, RectF(b.right - 10f, b.top + 2f, b.right, b.bottom - 2f))

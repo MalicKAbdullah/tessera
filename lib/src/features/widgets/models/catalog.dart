@@ -1,5 +1,6 @@
 import 'package:flutter/painting.dart';
 
+import 'widget_content.dart';
 import 'widget_style.dart';
 
 /// The design catalog, served by the native registry (engine/Registry.kt) so
@@ -213,6 +214,7 @@ class DesignInfo {
     required this.sizes,
     required this.defaults,
     required this.toggles,
+    this.asks = const [],
     this.access,
   });
 
@@ -229,6 +231,9 @@ class DesignInfo {
   final List<SizeInfo> sizes;
   final WidgetStyle defaults;
   final List<ToggleInfo> toggles;
+
+  /// What the design shows of the user's own, in the editor's order.
+  final List<ContentField> asks;
   final AccessInfo? access;
 
   bool get isThemed => collection == instrumentCollection;
@@ -240,6 +245,10 @@ class DesignInfo {
     category: json['category'] as String,
     collection: json['collection'] as String,
     access: AccessInfo.fromJson(json['access'] as Map<String, dynamic>?),
+    asks: [
+      for (final f in json['asks'] as List<dynamic>)
+        ContentField.values.byName(f as String),
+    ],
     name: json['name'] as String,
     blurb: json['blurb'] as String,
     motion: json['motion'] as String?,

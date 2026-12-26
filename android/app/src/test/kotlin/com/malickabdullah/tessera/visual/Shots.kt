@@ -6,11 +6,10 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.provider.Settings
-import android.text.format.DateFormat
-import android.view.Gravity
 import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.engine.BgKind
 import com.malickabdullah.tessera.engine.Category
+import com.malickabdullah.tessera.engine.Fonts
 import com.malickabdullah.tessera.engine.Overlay
 import com.malickabdullah.tessera.engine.Registry
 import com.malickabdullah.tessera.engine.Renderer
@@ -21,8 +20,6 @@ import com.malickabdullah.tessera.engine.liveToggle
 import com.malickabdullah.tessera.engine.luminance
 import com.malickabdullah.tessera.engine.themeToggle
 import java.io.File
-import java.util.Calendar
-import java.util.TimeZone
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -93,8 +90,6 @@ object Shots {
     }
 
     /** Problems a render reveals that a picture might hide, e.g. clock text wider than its overlay. */
-    val warnings = mutableListOf<String>()
-
     /** The widget exactly as the launcher shows it, overlays included, at [pxPerDp]. */
     fun render(context: Context, shot: Shot, photoDir: File, pxPerDp: Float? = null): Bitmap {
         val w = shot.size.widthDp.toFloat()
@@ -111,50 +106,25 @@ object Shots {
         )
         val canvas = Canvas(bitmap)
         canvas.scale(scale, scale)
-        val use24h = DateFormat.is24HourFormat(context)
-        scene.overlays.forEach { composite(context, canvas, it, use24h, shot) }
+        scene.overlays.forEach { composite(context, canvas, it, shot) }
         Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, "24")
         return bitmap
     }
 
     /**
-     * Draws an overlay the way its RemoteViews view would: a TextClock shows
-     * the fixed time in its face and size with `includeFontPadding=false`
-     * line metrics, AnalogClock hands point at the fixed time, and a flipper
-     * shows its first frame.
+     * Draws an overlay the way its RemoteViews view would: seconds and
+     * AnalogClock hands show the fixed time, and a flipper its first frame.
      */
-    private fun composite(context: Context, c: Canvas, o: Overlay, use24h: Boolean, shot: Shot) {
+    private fun composite(context: Context, c: Canvas, o: Overlay, shot: Shot) {
         when (o) {
-            is Overlay.Clock -> {
-                val zone = TimeZone.getTimeZone(o.zone ?: Fixed.zone.id)
-                val cal = Calendar.getInstance(zone).apply { timeInMillis = shot.state.now.toInstant().toEpochMilli() }
-                var text = DateFormat.format(if (use24h) o.format24 else o.format12, cal).toString()
-                if (o.caps) text = text.uppercase()
+            is Overlay.Seconds -> {
                 val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-                    typeface = context.resources.getFont(o.face.font)
+                    typeface = Fonts.system(context)
                     textSize = o.size
                     color = o.color
+                    textAlign = Paint.Align.RIGHT
                 }
-                val fm = p.fontMetrics
-                val tw = p.measureText(text)
-                val r = o.rect
-                val x = when (o.gravity and Gravity.HORIZONTAL_GRAVITY_MASK) {
-                    Gravity.CENTER_HORIZONTAL -> r.left + (r.width() - tw) / 2f
-                    Gravity.RIGHT, Gravity.END -> r.right - tw
-                    else -> r.left
-                }
-                val lineH = fm.descent - fm.ascent
-                val baseline = when (o.gravity and Gravity.VERTICAL_GRAVITY_MASK) {
-                    Gravity.CENTER_VERTICAL -> r.top + (r.height() - lineH) / 2f - fm.ascent
-                    Gravity.BOTTOM -> r.bottom - fm.descent
-                    else -> r.top - fm.ascent
-                }
-                if (tw > r.width() + 0.5f) warnings += "${shot.name}: clock \"$text\" is ${tw.toInt()}dp wide in a ${r.width().toInt()}dp box"
-                if (lineH > r.height() + 0.5f) warnings += "${shot.name}: clock \"$text\" is ${lineH.toInt()}dp tall in a ${r.height().toInt()}dp box"
-                c.save()
-                c.clipRect(r)
-                c.drawText(text, x, baseline, p)
-                c.restore()
+                c.drawText("%02d".format(shot.state.now.second), o.rect.right, o.rect.bottom - p.fontMetrics.descent, p)
             }
             is Overlay.Analog -> {
                 val cx = o.rect.centerX()

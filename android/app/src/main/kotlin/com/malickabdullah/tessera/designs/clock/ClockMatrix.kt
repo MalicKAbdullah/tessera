@@ -7,17 +7,15 @@ import com.malickabdullah.tessera.designs.DotText
 import com.malickabdullah.tessera.designs.Kit
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.ClockText
-import com.malickabdullah.tessera.engine.Fonts
 import com.malickabdullah.tessera.engine.Scene
-import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
-import com.malickabdullah.tessera.engine.WidgetDesign
 import com.malickabdullah.tessera.engine.hourFormatToggle
 import java.time.temporal.IsoFields
+import kotlin.math.min
 
-object ClockMatrix : WidgetDesign {
+object ClockMatrix : DrawnClock() {
     override val id = "clock.matrix"
     override val category = Category.CLOCK
     override val name = "Dot Matrix"
@@ -31,16 +29,14 @@ object ClockMatrix : WidgetDesign {
     )
     override val motion = "The LED beside the date pulses once a second."
 
-    override fun liveKey(scene: SceneInputs) = "${scene.now.toLocalDate()}|${scene.now.hour}"
-
-    override fun draw(s: Scene) {
+    override fun clock(s: Scene) {
         val b = s.box
         s.dotGrid(RectF(0f, 0f, s.w, s.h), 6.5f, 0.85f, s.ink(0.07f))
 
         val headerH = 14f * s.k
-        s.textClock(
+        s.clock(
             RectF(b.left, b.top, b.right - 14f, b.top + headerH),
-            "EEE dd MMM" to "EEE dd MMM",
+            "EEE dd MMM",
             10.5f * s.k,
             s.ink(0.72f),
             font = "mono",
@@ -64,9 +60,9 @@ object ClockMatrix : WidgetDesign {
         val stacked = s.h >= s.w * 0.8f
         if (stacked) {
             // Hours over minutes, sized by cap height so the digits fill the tile, two grid rows apart.
-            val hours = s.timeFormats("hh", "HH")
+            val hours = s.timePattern("hh", "HH")
             val size = s.clockSize(
-                hours.toList() + "mm",
+                listOf(hours, "mm"),
                 area.width(),
                 s.h,
                 s.fitCaps(Kit.widest(s, "88"), area.width(), area.height() / (2f + 2f / 7f)) * s.hero,
@@ -74,25 +70,24 @@ object ClockMatrix : WidgetDesign {
             val cap = s.capHeight(s.paint(size))
             val gap = cap * 2f / 7f
             val top = area.centerY() - cap - gap / 2f
-            val center = Gravity.CENTER_HORIZONTAL
-            clockLine(s, area.left, area.right, top + cap, size, hours, s.text, center)
-            clockLine(s, area.left, area.right, top + cap * 2f + gap, size, "mm" to "mm", s.accent, center)
+            val center = Paint.Align.CENTER
+            digits(s, hours, area.centerX(), top + cap, s.paint(size, align = center))
+            digits(s, "mm", area.centerX(), top + cap * 2f + gap, s.paint(size, s.accent, align = center))
         } else {
-            // Hours and minutes are separate clocks so the colon can be drawn as two round dots:
-            // Doto's own colon reads as a dagger. They sit either side of a colon cell in the middle.
-            val hours = s.timeFormats("h", "HH")
-            val text = ClockText(s.context, Fonts.face(s.style.font, s.style.weight))
-            val size = ClockText.largest(s.fitCaps(Kit.widest(s, "88:88"), area.width(), area.height() * 0.8f) * s.hero) {
-                val side = (area.width() - s.paint(it).measureText("8")) / 2f
-                text.lineHeightDp(it) <= s.h && text.fitsWidth(hours.toList() + "mm", false, it, side)
-            }
+            // Hours and minutes sit either side of a colon cell in the middle, so the colon stays put.
+            val hours = s.timePattern("h", "HH")
+            // Two halves, each with room for the wider one, and the colon's cell between them.
+            val sample = s.paint(100f)
+            val half = maxOf(ClockText.widest(hours, false, sample), ClockText.widest("mm", false, sample))
+            val room = area.width() / (2f * half + sample.measureText("8")) * 100f
+            val size = min(room, s.fitCaps(Kit.widest(s, "88:88"), area.width(), area.height() * 0.8f) * s.hero)
             val p = s.paint(size)
             val cell = p.measureText("8")
             val colon = area.centerX() - cell / 2f
             val baseline = area.centerY() + s.capHeight(p) / 2f
-            clockLine(s, area.left, colon, baseline, size, hours, s.text, Gravity.END)
+            digits(s, hours, colon, baseline, s.paint(size, align = Paint.Align.RIGHT))
             DotText.draw(s.canvas, ":", colon, baseline, p, s.style.font)
-            clockLine(s, colon + cell, area.right, baseline, size, "mm" to "mm", s.text, Gravity.START)
+            digits(s, "mm", colon + cell, baseline, p)
         }
 
         if (track) drawDayTrack(s, RectF(b.left, b.bottom - 8f, b.right, b.bottom))
@@ -104,12 +99,8 @@ object ClockMatrix : WidgetDesign {
         }
     }
 
-    /** A live clock whose text sits on [baseline] between [left] and [right], in a box one line tall. */
-    private fun clockLine(s: Scene, left: Float, right: Float, baseline: Float, size: Float, formats: Pair<String, String>, color: Int, gravity: Int) {
-        val top = baseline + s.paint(size).fontMetrics.ascent
-        val height = ClockText(s.context, Fonts.face(s.style.font, s.style.weight)).lineHeightDp(size)
-        s.textClock(RectF(left, top, right, top + height), formats, size, color, gravity = gravity or Gravity.TOP)
-    }
+    private fun digits(s: Scene, pattern: String, x: Float, baseline: Float, p: Paint) =
+        s.canvas.drawText(ClockText.format(pattern, s.now, caps = false), x, baseline, p)
 
     private fun drawDayTrack(s: Scene, r: RectF) {
         val step = r.width() / 23f

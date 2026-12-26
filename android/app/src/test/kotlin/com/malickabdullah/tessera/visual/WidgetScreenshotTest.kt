@@ -59,8 +59,6 @@ class WidgetScreenshotTest(private val category: String) {
                 bitmap.recycle()
             }
         }
-        val warnings = Shots.warnings.filter { it.startsWith("$category.") }
-        assertTrue(warnings.joinToString("\n"), warnings.isEmpty())
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 

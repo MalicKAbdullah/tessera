@@ -56,11 +56,13 @@ object WeatherSun : WidgetDesign {
         val b = s.box
         val now = w.localTime(s.now.toInstant())
         val sun = sky(now, days)
-        WeatherKit.header(s, RectF(b.left, b.top, b.right, b.top + 12f), w.city, w)
-
         val wide = s.w >= 280f
         val footH = 30f * s.k
         val arcBox = if (wide) RectF(b.left + b.width() * 0.4f, b.top + 22f, b.right, b.bottom - 16f) else RectF(b.left, b.top + 22f, b.right, b.bottom - footH - 6f)
+        if (arcBox.height() < Kit.MIN_CHART) {
+            return Kit.strip(s, w.city, "Rise ${WeatherKit.clockLabel(s, sun.rise)}", "Set ${WeatherKit.clockLabel(s, sun.set)}")
+        }
+        WeatherKit.header(s, RectF(b.left, b.top, b.right, b.top + 12f), w.city, w)
         val baseline = arcBox.bottom - arcBox.height() * 0.22f
         val height = min(arcBox.height() * 0.7f, arcBox.width() * 0.5f)
         val left = arcBox.left + 6f

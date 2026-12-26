@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tessera/src/features/gallery/screens/gallery_screen.dart';
 import 'package:tessera/src/features/widgets/models/catalog.dart';
@@ -154,5 +155,58 @@ void main() {
     await store.saveDraft(design.design, style.copyWith(accent: own));
     await container.read(accentProvider.notifier).choose(catalog.accent);
     expect(container.read(styleProvider(design)).accent, own);
+  });
+
+  testWidgets('only cards near the screen have their pictures drawn', (
+    tester,
+  ) async {
+    const many = 20;
+    final engine = FakeEngine();
+    final container = await fakeContainer(
+      engine,
+      prefs: {'introSeen': true},
+      designs: Catalog(
+        fonts: catalog.fonts,
+        collections: catalog.collections,
+        accents: catalog.accents,
+        accent: catalog.accent,
+        categories: [
+          for (var i = 0; i < many; i++) CategoryInfo('c$i', 'Category $i'),
+        ],
+        designs: [
+          for (var i = 0; i < many; i++)
+            DesignInfo(
+              id: 'c$i.only',
+              category: 'c$i',
+              collection: catalog.collections.first.id,
+              name: 'Design $i',
+              blurb: 'One of many.',
+              motion: null,
+              sizes: const [SizeInfo('small', 2, 2, 170, 170)],
+              defaults: style,
+              toggles: const [],
+            ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(themed(container, const GalleryScreen()));
+    await tester.pumpAndSettle();
+    expect(engine.rendered.toSet(), contains('c0.only'));
+    expect(engine.rendered.toSet().length, lessThan(5));
+
+    await tester.dragUntilVisible(
+      find.text('Design ${many - 1}'),
+      find.byType(CustomScrollView),
+      const Offset(0, -400),
+    );
+    expect(engine.rendered, contains('c${many - 1}.only'));
+  });
+
+  test('the minute is silent until it turns', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.listen(minuteProvider, (_, _) {});
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(minuteProvider).isLoading, isTrue);
   });
 }

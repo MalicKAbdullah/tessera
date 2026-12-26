@@ -127,8 +127,9 @@ Each face must be heavier than the one before it.
   `s.data.skyPlace` are already those of the widget being drawn. In
   `data/Data.kt` a reading that is the same for every widget is `by shared`,
   one that depends on `content` is `by lazy`. A category that asks the user
-  for something is listed in `ContentKind` (`data/ContentStore.kt`, and
-  `widget_content.dart` for what the editor asks first).
+  for something is listed in `ContentKind` (`data/ContentStore.kt` and
+  `widget_content.dart`). A design that shows other fields than its category's
+  usual one names them in `asks`, so the editor asks for exactly those.
 - `liveKey` returns what the picture shows, rounded as it is shown. The widget
   is redrawn only when it changes, checked about once a minute while the
   screen is on. Never put a raw number in it that changes faster than the

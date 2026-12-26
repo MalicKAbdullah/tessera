@@ -74,6 +74,7 @@ object Registry {
                         .put("category", d.category.id)
                         .put("collection", d.collection.id)
                         .put("access", d.access?.toJson() ?: JSONObject.NULL)
+                        .put("asks", JSONArray(d.asks.map { it.id }))
                         .put("name", d.name)
                         .put("blurb", d.blurb)
                         .put("motion", d.motion ?: JSONObject.NULL)

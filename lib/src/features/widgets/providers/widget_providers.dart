@@ -38,14 +38,15 @@ final weatherServiceProvider = Provider((ref) => WeatherService());
 final dataRevisionProvider = StateProvider<int>((ref) => 0);
 
 /// Ticks on each minute boundary so previews show the time the home-screen
-/// TextClocks show.
+/// widgets show. Silent until the first boundary: a tick on subscribing would
+/// have every preview drawn twice.
 final minuteProvider = StreamProvider<DateTime>((ref) async* {
   while (true) {
     final now = DateTime.now();
-    yield now;
     await Future<void>.delayed(
       Duration(seconds: 60 - now.second, milliseconds: -now.millisecond),
     );
+    yield DateTime.now();
   }
 });
 

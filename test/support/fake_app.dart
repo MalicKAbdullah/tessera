@@ -118,6 +118,7 @@ const catalog = Catalog(
       ],
       defaults: style,
       toggles: [],
+      asks: [ContentField.note],
     ),
   ],
 );
@@ -129,6 +130,9 @@ class FakeEngine extends Engine {
   /// Preview PNG per size id; sizes without one render [pixel].
   final Map<String, Uint8List> previews = {};
 
+  /// The design of every preview asked for, in order.
+  final List<String> rendered = [];
+
   /// Specimen PNG per font key; fonts without one render [pixel].
   final Map<String, Uint8List> specimens = {};
 
@@ -139,7 +143,10 @@ class FakeEngine extends Engine {
     SizeInfo size, {
     WidgetContent? content,
     int? widgetId,
-  }) => Future.value(previews[size.id] ?? pixel);
+  }) {
+    rendered.add(design);
+    return Future.value(previews[size.id] ?? pixel);
+  }
 
   /// Content per placed widget id; null is the next widget's.
   final Map<int?, WidgetContent> contents = {};
@@ -287,6 +294,7 @@ Future<ProviderContainer> fakeContainer(
   Map<String, Object> prefs = const {},
   IUpdateService? updates,
   StarPrompt? star,
+  Catalog designs = catalog,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final sp = await SharedPreferences.getInstance();
@@ -297,7 +305,7 @@ Future<ProviderContainer> fakeContainer(
       sharedPreferencesProvider.overrideWithValue(sp),
       storeProvider.overrideWithValue(store),
       engineProvider.overrideWithValue(engine),
-      catalogProvider.overrideWithValue(catalog),
+      catalogProvider.overrideWithValue(designs),
       minuteProvider.overrideWith((ref) => Stream.value(DateTime(2026))),
       appearanceProvider.overrideWithValue(appearance),
       updateServiceProvider.overrideWithValue(updates ?? FakeUpdateService()),

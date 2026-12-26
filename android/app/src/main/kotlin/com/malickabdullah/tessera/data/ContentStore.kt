@@ -5,12 +5,22 @@ import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.security.Vault
 import org.json.JSONObject
 
-/** What a category's widgets ask the user for; each keeps its own. */
-enum class ContentKind(val id: String, private vararg val categories: Category) {
-    CITY("city", Category.WEATHER, Category.SKY),
-    NOTE("note", Category.NOTE),
-    COUNTDOWN("countdown", Category.COUNTDOWN),
-    PHOTOS("photos", Category.PHOTO),
+/** One thing the editor asks the user for. */
+enum class ContentField(val id: String) {
+    CITY("city"),
+    NOTE("note"),
+    CHECKLIST("checklist"),
+    DATE("date"),
+    EVENTS("events"),
+    PHOTOS("photos"),
+}
+
+/** What a category's widgets keep of the user's own; most of its designs show only [usual]. */
+enum class ContentKind(val id: String, val usual: ContentField, private vararg val categories: Category) {
+    CITY("city", ContentField.CITY, Category.WEATHER, Category.SKY),
+    NOTE("note", ContentField.NOTE, Category.NOTE),
+    COUNTDOWN("countdown", ContentField.DATE, Category.COUNTDOWN),
+    PHOTOS("photos", ContentField.PHOTOS, Category.PHOTO),
     ;
 
     companion object {

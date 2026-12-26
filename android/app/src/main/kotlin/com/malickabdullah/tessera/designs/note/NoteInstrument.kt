@@ -3,6 +3,7 @@ package com.malickabdullah.tessera.designs.note
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import com.malickabdullah.tessera.data.ContentField
 import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.designs.instrument.InstrumentDesign
 import com.malickabdullah.tessera.designs.instrument.InstrumentKit
@@ -21,6 +22,7 @@ object ClipboardInstrument : InstrumentDesign() {
     override val name = "Clipboard"
     override val blurb = "Your checklist with what is left to do."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE)
+    override val asks = listOf(ContentField.CHECKLIST)
     override val options = listOf(Extra.leftToDo)
     override val signals = setOf(Signal.CONTENT)
 
@@ -130,6 +132,7 @@ object TypewriterInstrument : InstrumentDesign() {
     override val name = "Typewriter"
     override val blurb = "A new quotation every day, typed on a fresh sheet."
     override val sizes = listOf(SizeClass.WIDE)
+    override val asks = emptyList<ContentField>()
     override val options = listOf(Extra.author)
 
     override fun liveKey(scene: SceneInputs) = "${scene.now.toLocalDate()}"

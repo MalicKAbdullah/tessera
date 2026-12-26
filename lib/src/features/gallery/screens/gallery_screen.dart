@@ -173,7 +173,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
             (slot == null || d.sizes.any((s) => s.id == slot.size)))
           d,
     ];
-    final sections = [
+    final sections = <_Section>[
       for (final c in catalog.categories)
         if (designs.where((d) => d.category == c.id).toList() case final own
             when own.isNotEmpty)
@@ -239,52 +239,27 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen>
                 child: _Empty(configuring: configuring),
               )
             else
-              for (final (n, section) in sections.indexed) ...[
-                if (category == null)
-                  SliverToBoxAdapter(
-                    child: _CategoryTitle(section.category.label),
-                  ),
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    Gap.l,
-                    Gap.s,
-                    Gap.l,
-                    n == sections.length - 1 ? Gap.xxl * 2 : Gap.xl,
-                  ),
-                  sliver: SliverGrid.builder(
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 480,
-                          mainAxisSpacing: Gap.xl,
-                          crossAxisSpacing: Gap.m,
-                          childAspectRatio: 1.0,
-                        ),
-                    itemCount: section.designs.length,
-                    itemBuilder: (context, i) {
-                      final d = section.designs[i];
-                      return Entrance(
-                        key: ValueKey('${category ?? 'all'}/${d.id}'),
-                        animation: _grid,
-                        index: i,
-                        child: _DesignCard(
-                          design: d,
-                          widgetId: widget.changing,
-                          size: slot == null
-                              ? d.sizes.first
-                              : d.size(slot.size),
-                          onTap: () => switch (widget) {
-                            GalleryScreen(changing: final id?) => _take(id, d),
-                            GalleryScreen(configuring: final id?) => context.go(
-                              '/configure/$id/${d.id}',
-                            ),
-                            _ => context.go('/design/${d.id}'),
-                          },
-                        ),
-                      );
+              _Designs(
+                sections: sections,
+                titled: category == null,
+                scope: category ?? 'all',
+                card: (d, i) => Entrance(
+                  animation: _grid,
+                  index: i,
+                  child: _DesignCard(
+                    design: d,
+                    widgetId: widget.changing,
+                    size: slot == null ? d.sizes.first : d.size(slot.size),
+                    onTap: () => switch (widget) {
+                      GalleryScreen(changing: final id?) => _take(id, d),
+                      GalleryScreen(configuring: final id?) => context.go(
+                        '/configure/$id/${d.id}',
+                      ),
+                      _ => context.go('/design/${d.id}'),
                     },
                   ),
                 ),
-              ],
+              ),
           ],
         ),
       ),
@@ -578,6 +553,77 @@ class _PlacedStrip extends ConsumerWidget {
       ],
     );
   }
+}
+
+typedef _Section = ({CategoryInfo category, List<DesignInfo> designs});
+
+/// Every category's cards in one lazy list. A sliver builds at least one child
+/// however far below the screen it is, so a sliver for each category would
+/// have a picture drawn for each before the gallery's first frame.
+class _Designs extends StatelessWidget {
+  const _Designs({
+    required this.sections,
+    required this.titled,
+    required this.scope,
+    required this.card,
+  });
+
+  static const _maxCardWidth = 480.0;
+
+  final List<_Section> sections;
+  final bool titled;
+
+  /// Tells one selection's rows from another's, so none keeps the pictures of
+  /// the row it replaces.
+  final String scope;
+
+  /// The card of a design, given its place in its category.
+  final Widget Function(DesignInfo design, int index) card;
+
+  @override
+  Widget build(BuildContext context) => SliverLayoutBuilder(
+    builder: (context, constraints) {
+      final width = constraints.crossAxisExtent - 2 * Gap.l;
+      final columns = (width / (_maxCardWidth + Gap.m)).ceil();
+      final side = (width - Gap.m * (columns - 1)) / columns;
+      final rows = [
+        for (final section in sections) ...[
+          if (titled) _CategoryTitle(section.category.label),
+          const SizedBox(height: Gap.s),
+          for (var i = 0; i < section.designs.length; i += columns)
+            Padding(
+              key: ValueKey('$scope/${section.designs[i].id}'),
+              padding: EdgeInsets.fromLTRB(
+                Gap.l,
+                0,
+                Gap.l,
+                i + columns < section.designs.length || section != sections.last
+                    ? Gap.xl
+                    : Gap.xxl * 2,
+              ),
+              child: Row(
+                spacing: Gap.m,
+                children: [
+                  for (
+                    var n = i;
+                    n < math.min(i + columns, section.designs.length);
+                    n++
+                  )
+                    SizedBox.square(
+                      dimension: side,
+                      child: card(section.designs[n], n),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ];
+      return SliverList.builder(
+        itemCount: rows.length,
+        itemBuilder: (context, i) => rows[i],
+      );
+    },
+  );
 }
 
 class _DesignCard extends ConsumerWidget {

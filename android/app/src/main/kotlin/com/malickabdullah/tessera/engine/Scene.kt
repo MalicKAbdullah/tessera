@@ -10,7 +10,9 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.text.format.DateFormat
+import android.view.Gravity
 import com.malickabdullah.tessera.data.Data
+import com.malickabdullah.tessera.designs.DotText
 import java.time.ZonedDateTime
 import kotlin.math.ceil
 import kotlin.math.min
@@ -52,12 +54,11 @@ open class SceneInputs(
             else -> DateFormat.is24HourFormat(context)
         }
 
-    /** (12-hour, 24-hour) TextClock patterns; forcing a format sets both to it. */
-    fun timeFormats(h12: String, h24: String): Pair<String, String> = when (choice(hourFormatToggle.key)) {
-        "24" -> h24 to h24
-        "12" -> h12 to h12
-        else -> h12 to h24
-    }
+    /** The clock pattern for the hour format in use. */
+    fun timePattern(h12: String, h24: String): String = if (use24h) h24 else h12
+
+    /** What a date in the bitmap depends on. */
+    val dayKey: String get() = "${now.toLocalDate()}|${now.zone.id}"
 }
 
 /**
@@ -162,40 +163,72 @@ class Scene(
 
     /**
      * The largest size up to [max] at which every string of every one of
-     * [formats] fits a [width] x [height] dp box (see [ClockText]). Clocks
-     * that must share a size pass all their formats at once.
+     * [patterns] fits a [width] x [height] dp box. Clocks that must share a
+     * size pass all their patterns at once.
      */
     fun clockSize(
-        formats: Collection<String>,
+        patterns: Collection<String>,
         width: Float,
         height: Float,
         max: Float,
         font: String = style.font,
         weight: Int = style.weight,
         caps: Boolean = false,
-    ): Float {
-        val text = ClockText(context, Fonts.face(font, weight))
-        return ClockText.largest(max) { text.lineHeightDp(it) <= height && text.fitsWidth(formats, caps, it, width) }
+    ): Float = fitting(paint(CLOCK_SAMPLE, font = font, weight = weight), patterns, caps, width, height, max)
+
+    /** [p] is set at [CLOCK_SAMPLE]. */
+    private fun fitting(p: Paint, patterns: Collection<String>, caps: Boolean, width: Float, height: Float, max: Float): Float {
+        val fm = p.fontMetrics
+        val widest = patterns.distinct().maxOf { ClockText.widest(it, caps, p) }
+        return minOf(max, width / widest * CLOCK_SAMPLE, height / (fm.descent - fm.ascent) * CLOCK_SAMPLE)
     }
 
     /**
-     * Live time/date text drawn by a TextClock over the bitmap. It is set at
-     * [size], or smaller where its widest string needs it; returns the size used.
+     * Draws the time or date [at] as [pattern] sets it, placed in [rect] by
+     * [gravity]. It is set at [size], or smaller where its widest string needs
+     * it; returns the size used. The engine draws clocks itself because a
+     * launcher shows a TextClock in the system font (see [Overlay.Seconds]).
      */
-    fun textClock(
+    fun clock(
         rect: RectF,
-        formats: Pair<String, String>,
+        pattern: String,
         size: Float,
         color: Int = text,
         font: String = style.font,
         weight: Int = style.weight,
         gravity: Int,
         caps: Boolean = false,
-        zone: String? = null,
+        at: ZonedDateTime = now,
     ): Float {
-        val fitted = clockSize(formats.toList(), rect.width(), rect.height(), size, font, weight, caps)
-        overlays += Overlay.Clock(RectF(rect), formats.first, formats.second, Fonts.face(font, weight), fitted, color, gravity, caps, zone)
+        val fitted = clockSize(listOf(pattern), rect.width(), rect.height(), size, font, weight, caps)
+        val (align, x) = when (gravity and Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK) {
+            Gravity.START -> Paint.Align.LEFT to rect.left
+            Gravity.CENTER_HORIZONTAL -> Paint.Align.CENTER to rect.centerX()
+            Gravity.END -> Paint.Align.RIGHT to rect.right
+            else -> error("A clock needs START, CENTER_HORIZONTAL or END")
+        }
+        val p = paint(fitted, color, font, weight, align)
+        val fm = p.fontMetrics
+        val baseline = when (gravity and Gravity.VERTICAL_GRAVITY_MASK) {
+            Gravity.TOP -> rect.top - fm.ascent
+            Gravity.CENTER_VERTICAL -> rect.centerY() - (fm.ascent + fm.descent) / 2f
+            Gravity.BOTTOM -> rect.bottom - fm.descent
+            else -> error("A clock needs TOP, CENTER_VERTICAL or BOTTOM")
+        }
+        DotText.draw(canvas, ClockText.format(pattern, at, caps), x, baseline, p, font)
         return fitted
+    }
+
+    /** Ticking seconds in the bottom end corner of [rect], at [size] or smaller where they would not fit. */
+    fun seconds(rect: RectF, size: Float, color: Int) {
+        val density = context.resources.displayMetrics.density
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Fonts.system(context)
+            textSize = CLOCK_SAMPLE
+        }
+        // A TextView rounds each glyph's advance to whole pixels, so its text can be wider than its outlines.
+        val fitted = fitting(p, listOf("ss"), false, rect.width() - 3f / density, rect.height() - 2f / density, size)
+        overlays += Overlay.Seconds(RectF(rect), fitted, color)
     }
 
     /** Live analog hands (platform AnalogClock) centred in [rect]; the dial is drawn in the bitmap. */
@@ -225,6 +258,11 @@ class Scene(
         }
         overlays += Overlay.Flipper(RectF(rect), intervalMs, frames)
     }
+
+    private companion object {
+        /** Clock text is measured large, where hinting cannot move an advance, and scaled down. */
+        const val CLOCK_SAMPLE = 1000f
+    }
 }
 
 /** [rect] in widget dp; [label] is read out by screen readers. */
@@ -253,17 +291,13 @@ val Context.night: Boolean
     get() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
 sealed class Overlay(val rect: RectF) {
-    class Clock(
-        rect: RectF,
-        val format12: String,
-        val format24: String,
-        val face: FontFace,
-        val size: Float,
-        val color: Int,
-        val gravity: Int,
-        val caps: Boolean,
-        val zone: String?,
-    ) : Overlay(rect)
+    /**
+     * The launcher's own ticking seconds, which cost the phone no wakeups. From
+     * Android 12 a launcher inflates widgets in a restricted context that
+     * loads no font resources, so they are in the system font everywhere, the
+     * editor's preview included.
+     */
+    class Seconds(rect: RectF, val size: Float, val color: Int) : Overlay(rect)
 
     class Analog(rect: RectF, val hour: Int, val minute: Int) : Overlay(rect)
 

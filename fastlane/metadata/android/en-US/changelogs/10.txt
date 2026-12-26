@@ -1,0 +1,4 @@
+Tessera opens faster.
+Classic clocks on the home screen use the font you picked, the same as in the editor.
+The editor asks only for what a widget shows, and the keyboard no longer hides Add after you pick a date.
+Weather pictures in the widget picker show your forecast once it has arrived.

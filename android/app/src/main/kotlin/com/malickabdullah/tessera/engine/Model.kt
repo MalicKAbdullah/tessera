@@ -1,5 +1,7 @@
 package com.malickabdullah.tessera.engine
 
+import com.malickabdullah.tessera.data.ContentField
+import com.malickabdullah.tessera.data.ContentKind
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -130,12 +132,15 @@ interface WidgetDesign {
     /** What the design cannot show its data without; the editor offers to grant it. */
     val access: Access? get() = null
 
+    /** What the design shows of the user's own, in the editor's order: the editor asks for this and nothing else. */
+    val asks: List<ContentField> get() = listOfNotNull(ContentKind.of(category)?.usual)
+
     /** Human-readable description of any motion, shown in the gallery. */
     val motion: String? get() = null
 
     /**
      * Identifies what the bitmap currently shows for time-varying parts that
-     * no TextClock covers (e.g. "hour 14", "battery 83 charging"). The live
+     * no overlay covers (e.g. "09:41", "battery 83 charging"). The live
      * ticker redraws an instance only when this changes; null means the
      * bitmap never goes stale on its own.
      */
