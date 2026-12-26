@@ -45,7 +45,7 @@ abstract class InstrumentSky : InstrumentDesign() {
     protected fun key(scene: SceneInputs, bucketMinutes: Int): String {
         val place = scene.data.skyPlace
         return "${place?.latitude},${place?.longitude}|${place?.name}|${place?.zone}|${place?.zoned}|${scene.now.toLocalDate()}|" +
-            "${scene.now.toEpochSecond() / (bucketMinutes * 60)}|${scene.now.zone.id}|${scene.use24h}"
+            "${scene.now.toEpochSecond() / (bucketMinutes * 60)}|${scene.now.zone.id}"
     }
 
     /** Minutes from [from] to [to], a part of a minute counting as one. */
@@ -85,7 +85,7 @@ object DaylightInstrument : InstrumentSun() {
     /** The sun moves about its own width on the arc in this long. */
     private const val SUN_STEP_MINUTES = 10
 
-    override fun liveKey(scene: SceneInputs) = key(scene, if (scene.flag(Extra.timeLeft.key)) 1 else SUN_STEP_MINUTES)
+    override fun liveKey(scene: SceneInputs) = key(scene, if (scene.flag(Extra.timeLeft.key)) 1 else SUN_STEP_MINUTES) + "|${scene.use24h}"
 
     override fun InstrumentKit.sun(place: SkyPlace, local: ZonedDateTime) {
         val now = local.toInstant()
@@ -168,7 +168,7 @@ object GoldenInstrument : InstrumentSun() {
         val window = scene.data.skyPlace?.let { place -> place.zone?.let { next(place, scene.now.withZoneSameInstant(it)) } }
         val now = scene.now.toInstant()
         val running = window != null && window.start <= now
-        return key(scene, if (scene.flag(Extra.timeLeft.key)) 1 else 24 * 60) + "|${window?.start}|$running"
+        return key(scene, if (scene.flag(Extra.timeLeft.key)) 1 else 24 * 60) + "|${window?.start}|$running|${scene.use24h}"
     }
 
     override fun InstrumentKit.sun(place: SkyPlace, local: ZonedDateTime) {
