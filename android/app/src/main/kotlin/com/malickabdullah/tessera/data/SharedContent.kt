@@ -23,8 +23,8 @@ object SharedContent {
         val typed = Vault.readText(context, CONTENT)?.let { Content.parse(JSONObject(it)) }
         val album = Vault.readText(context, ALBUM)?.let { PhotoAlbum.parse(JSONObject(it)) } ?: WidgetContent.EMPTY.photos
         handOut(context, WidgetContent(typed ?: WidgetContent.SAMPLE.content, album), placed)
-        Vault.read(context, WEATHER)?.let { cache ->
-            Vault.write(context, "${WeatherSource.DIR}/${JSONObject(cache.toString(Charsets.UTF_8)).getString("city")}", cache)
+        Downloads.read(context, WEATHER)?.let { cache ->
+            Vault.writeText(context, "${WeatherSource.DIR}/${cache.getString("city")}", cache.toString())
         }
         return typed != null
     }

@@ -31,7 +31,7 @@ object AirSource {
 
     fun read(context: Context, city: City): AirState? = cache(context, city)?.let { parse(it.getJSONObject("forecast")) }
 
-    internal fun cache(context: Context, city: City): JSONObject? = Vault.readText(context, doc(city))?.let(::JSONObject)
+    internal fun cache(context: Context, city: City): JSONObject? = Downloads.read(context, doc(city))
 
     internal fun parse(json: JSONObject): AirState {
         val hourly = json.getJSONObject("hourly")

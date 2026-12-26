@@ -84,7 +84,7 @@ object WeatherSource {
         return parse(city.name, Instant.ofEpochMilli(cache.getLong("fetchedAt")), cache.getJSONObject("forecast"))
     }
 
-    internal fun cache(context: Context, city: City): JSONObject? = Vault.readText(context, doc(city))?.let(::JSONObject)
+    internal fun cache(context: Context, city: City): JSONObject? = Downloads.read(context, doc(city))
 
     internal fun parse(city: String, fetchedAt: Instant, json: JSONObject): WeatherState {
         val current = json.getJSONObject("current")

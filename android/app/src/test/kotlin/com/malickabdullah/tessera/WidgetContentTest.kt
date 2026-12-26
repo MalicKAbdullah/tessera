@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
+import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.malickabdullah.tessera.data.City
@@ -29,6 +30,7 @@ import com.malickabdullah.tessera.engine.Instances
 import com.malickabdullah.tessera.engine.PinReceiver
 import com.malickabdullah.tessera.engine.Registry
 import com.malickabdullah.tessera.engine.Signal
+import com.malickabdullah.tessera.engine.TickReceiver
 import com.malickabdullah.tessera.security.Vault
 import com.malickabdullah.tessera.widgets.CountdownSmallWidget
 import com.malickabdullah.tessera.widgets.NoteSmallWidget
@@ -37,6 +39,7 @@ import com.malickabdullah.tessera.widgets.WeatherSmallWidget
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -45,7 +48,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 import java.time.LocalDate
+import javax.crypto.AEADBadTagException
 
 /** Content belongs to the widget it was given to, also after an update from a version that shared it. */
 @RunWith(RobolectricTestRunner::class)
@@ -200,5 +205,51 @@ class WidgetContentTest {
         )
         assertEquals("Rent", of(id).content.note)
         assertEquals(WidgetContent.EMPTY, ContentStore.read(context, draft))
+    }
+
+    private fun damage(doc: String, bytes: ByteArray) =
+        File(context.filesDir, "vault/engine/$doc").apply { parentFile!!.mkdirs() }.writeBytes(bytes)
+
+    private fun fetches() = WorkManager.getInstance(context).getWorkInfosForUniqueWork("tessera.weather.now").get()
+
+    @Test
+    fun aDamagedForecastIsForgottenAndAskedForAgain() {
+        val weather = place(WeatherSmallWidget::class.java)
+        give(weather, WidgetContent.SAMPLE.content.copy(city = berlin))
+        // As two writers of one file leave it: other bytes, or none.
+        for (damaged in listOf(ByteArray(4_310) { it.toByte() }, ByteArray(0))) {
+            WorkManager.getInstance(context).cancelUniqueWork("tessera.weather.now")
+            damage(WeatherSource.doc(berlin), damaged)
+
+            TickReceiver().onReceive(context, Intent())
+
+            assertFalse(Vault.exists(context, WeatherSource.doc(berlin)))
+            assertTrue("a new one is asked for", fetches().any { !it.state.isFinished })
+            assertEquals("the widget keeps its city", berlin, of(weather).content.city)
+        }
+    }
+
+    @Test
+    fun aForecastDamagedBeforeTheUpdateDoesNotStopIt() {
+        val note = place(NoteSmallWidget::class.java)
+        val weather = place(WeatherSmallWidget::class.java)
+        seedV050()
+        damage(SharedContent.WEATHER, ByteArray(4_310) { it.toByte() })
+
+        Instances.settleExisting(context)
+
+        assertEquals("Buy milk", of(note).content.note)
+        assertEquals(berlin, of(weather).content.city)
+        assertTrue(WeatherFetch.isStale(context, berlin))
+    }
+
+    @Test
+    fun aDamagedNoteIsNeverDeleted() {
+        val note = place(NoteSmallWidget::class.java)
+        val doc = ContentOwner.widget(note).doc
+        damage(doc, ByteArray(200) { it.toByte() })
+        assertThrows(AEADBadTagException::class.java) { of(note) }
+        Engine.renderAll(context)
+        assertTrue(Vault.exists(context, doc))
     }
 }
