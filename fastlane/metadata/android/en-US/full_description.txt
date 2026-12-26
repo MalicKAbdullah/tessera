@@ -1,18 +1,20 @@
-Tessera puts widgets on your Android home screen. There are more than fifty designs, and you set the font, colours and background of each one in the app. There are no ads and no account.
+Tessera puts beautiful widgets on your Android home screen. There are more than a hundred designs, and one accent colour makes them match. There are no ads and no account.
 
 <b>Widgets</b>
-* Clocks: dot matrix, analog, word clock, two time zones, next alarm
-* Battery level, time to full, temperature and 24 hours of history
-* Calendar events, month view and countdowns
-* Weather for a city you type
-* Moon phase, sun arc, golden hour and day length
-* Storage, memory, network and uptime
-* Notes, checklists and up to twelve photos
+* Clocks: flip clock, dial, digital, world clocks, word clock, next alarm
+* Weather, air quality, rain, wind and UV for a city you type
+* Sunrise, sunset, golden hour and the moon
+* Calendar, next event and days left to a date
+* Battery of your phone, earbuds and watch
+* Storage, memory, live network speed and data used
+* Screen time, top apps, unlocks and notifications
+* Habits, steps and glasses of water
+* Music controls, checklists, notes, quotes and photos
 
 <b>Permissions</b>
-There is no location permission. Calendar access is asked only if you connect a calendar widget. Photos come through the Android photo picker. The app also declares shared storage permissions that come from a library it uses; it never asks for them.
+There is no location permission. A widget that needs access, such as calendar, steps or screen time, asks for it when you set it up. What it reads stays on the phone.
 
 <b>Network use</b>
-Tessera goes online to search for the city you type and fetch its weather from Open-Meteo, to check GitHub for a new version (you can switch this off), and to download an update when you tap.
+Tessera goes online to search for the city you type and fetch its weather and air quality from Open-Meteo, to check GitHub for a new version (you can switch this off), and to download an update when you tap.
 
 Free and open source under the MIT licence.

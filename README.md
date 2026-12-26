@@ -25,20 +25,22 @@ Beautiful widgets for your home screen, from clocks and weather to battery and c
   </tr>
 </table>
 
-Tessera is a free, open-source set of home screen widgets for Android. Put a clock, the weather, your calendar or a photo on your home screen, then choose fonts and colours so they match. It has no ads and needs no account.
+Tessera is a free, open-source set of home screen widgets for Android. Put a clock, the weather, your calendar or a photo on your home screen, then choose fonts and colours so they match. It works on Android 8.0 or newer, has no ads and needs no account.
 
 ## Features
 
-- **Clocks**: dot matrix, analog, word clock, two time zones and next alarm.
-- **Battery**: level, time to full, temperature and the last day.
-- **Calendar and countdown**: your next events, a month view and days left to a date.
-- **Weather**: the forecast for a city you type.
-- **Sun and moon**: moon phase, sunrise, sunset and golden hour.
-- **Phone**: storage, memory, network and time since restart.
-- **Notes and photos**: a note, a checklist or your own photos.
-- **Your style**: choose the typeface, colours and background.
-- **Tap to edit**: each widget on the home screen keeps its own design.
-- **Three sizes**: small, wide and large.
+- **Time**: flip clock, dial, digital, world clocks, station clock, word clock and next alarm.
+- **Weather**: temperature, the week ahead, rain, wind, UV, humidity, pressure and air quality for a city you type.
+- **Sun and moon**: sunrise, sunset, golden hour and the moon tonight.
+- **Calendar and dates**: today, the month, your next event and days left to a date.
+- **Battery**: your phone, its last day, and connected earbuds or watch.
+- **Phone and network**: storage, memory, quick switches, live speed, data used, Wi-Fi and signal.
+- **Screen time**: today, the week, top apps, unlocks and notifications.
+- **Habits and health**: habits, steps and glasses of water, with buttons that work from the home screen.
+- **Music, notes and photos**: player controls, checklists, notes, quotes and framed photos.
+- **One look**: pick one accent colour, light or dark, and every widget matches. Each can still have its own font, weight and size.
+- **Only what you want**: switch off the extra lines on a widget and keep the main figure.
+- **Easy on the battery**: widgets redraw when something changes, and rest while the screen is off.
 
 <table>
   <tr>
@@ -56,7 +58,7 @@ Tessera is a free, open-source set of home screen widgets for Android. Put a clo
 ## Install
 
 1. On your phone, open the [latest release](https://github.com/MalicKAbdullah/tessera/releases/latest).
-2. Under Assets, download the file named `app-arm64-v8a-release.apk`. It fits most phones made since 2017. If Android says the app is not compatible, download `app-release.apk`.
+2. Under Assets, download the file whose name ends in `arm64-v8a.apk`. It fits most phones made since 2017. If Android says the app is not compatible, download the one ending in `universal.apk`.
 3. Open the downloaded file. Android says your browser is not allowed to install unknown apps. Tap Settings, allow it, go back and tap Install.
 4. Google Play Protect may warn about an app it has not seen or ask to scan it. The source for this app is in this repository if you want to check it first.
 5. Open Tessera, pick a design and tap Add to home screen. You can also long-press the home screen, tap Widgets and choose Tessera.
@@ -64,12 +66,12 @@ Tessera is a free, open-source set of home screen widgets for Android. Put a clo
 
 ## Privacy and permissions
 
-Your widget designs, notes, dates, city, photos, last forecast and battery history stay on the phone, encrypted with AES-256-GCM. Android cloud backup and device transfer are switched off. Calendar events are read when a widget is drawn and are not saved. 
+Your widget designs, notes, dates, habits, cities, photos, last forecast and battery history stay on the phone, encrypted with AES-256-GCM. Android cloud backup and device transfer are switched off. Calendar events, notifications, steps and app use are read on the phone to draw a widget, and are never sent anywhere.
 
 Network requests:
 
 - When you search for a city, the text you type goes to Open-Meteo.
-- While a weather widget is on your home screen, Tessera asks Open-Meteo for that city's forecast about once an hour. It sends the city's coordinates, not yours.
+- While a weather widget is on your home screen, Tessera asks Open-Meteo for that city's forecast or air quality about once an hour. It sends the city's coordinates, not yours.
 - Tessera asks `api.github.com` for the latest version when the app opens. You can switch this off.
 - It downloads an update only when you tap to update.
 
@@ -77,13 +79,19 @@ There are no accounts, ads, analytics or crash reporting.
 
 | Permission | Why | Optional |
 | --- | --- | --- |
-| Internet | Weather and updates | Used only for those |
-| Network state | Show your connection on network widgets | No |
+| Internet | Weather, air quality and updates | Used only for those |
+| Network and Wi-Fi state | Show your connection, signal and link speed | No |
 | Run at boot | Redraw widgets after a restart | No |
-| Wake lock, foreground service | Added by Android's background work library to refresh widgets | No |
-| Install packages | Hand a downloaded update to Android's installer | Used only when you update |
+| Exact alarms | Turn clocks on the minute, without waking the phone | No |
+| Foreground service, notifications | Keep a widget live, after you switch Live on | Yes |
 | Calendar | Show events on calendar widgets | Yes |
-| Shared storage | Declared by a file-opening library. Tessera never asks for it | Not requested |
+| Usage access | Screen time, top apps, unlocks and data used | Yes |
+| Notification access | Count notifications and control your music | Yes |
+| Steps | Show your steps from Health Connect, on Android 15 or newer | Yes |
+| Nearby devices | Show the battery of connected accessories | Yes |
+| Install packages | Hand a downloaded update to Android's installer | Used only when you update |
+
+A widget that needs access asks for it when you set it up. The rest work without it.
 
 ## Limits
 
@@ -91,7 +99,6 @@ There are no accounts, ads, analytics or crash reporting.
 - Weather needs a connection. Offline, the last forecast stays.
 - There is no backup or export of your widgets.
 - Android does not let widgets animate freely, so motion is limited to a few short loops.
-- Letter spacing does not apply to live clock text.
 
 ## Questions
 

@@ -2,26 +2,22 @@
 
 Tessera is a Flutter app with a Kotlin widget engine. The engine draws every home-screen widget. The app is a gallery and editor that shows previews from the same engine. [ARCHITECTURE.md](ARCHITECTURE.md) has the engine internals and how to add a design.
 
-## Designs
+## Collections
 
-| Category | What is in it |
-| --- | --- |
-| Clock | Dot matrix, bold stack, chronograph with live analog hands, word clock, dual time, minimal with next alarm |
-| Battery | Dot cell, ring gauge with time to full, segments with temperature, health and voltage, big numeric, 24-hour history |
-| Sun and moon | Moon phase, sun arc, 24-hour sky clock, golden hour timeline, day length through the year |
-| Device | System dashboard, storage, memory, network with Wi-Fi signal, uptime |
-| Calendar, weather, countdown, note, photo | Agenda and month views, forecasts, days to a date, notes and checklists, photo albums |
+New widgets start in **Instrument**: clocks, gauges, dials and paper drawn as real objects in warm neutrals, with one accent colour for the whole home screen. [instrument.md](instrument.md) has its rules and how to add a widget. **Classic** holds the dot matrix, chronograph, ring gauge and other designs, with more control over background and text colour.
 
 ## Keeping widgets current
 
-- Time and date text is an Android `TextClock` in Tessera's typefaces, so it stays on the minute without alarms.
-- Battery widgets read the system state at every draw. They redraw when power connects and when the phone wakes.
-- Weather comes from [Open-Meteo](https://open-meteo.com) and shows the age of the reading.
-- After a reboot, an update, or a time zone or language change, every widget is redrawn without opening the app.
+- Clocks turn on the minute while the screen is on and never wake the phone.
+- A widget is redrawn only when what it shows has changed, checked about once a minute while the screen is on.
+- Battery widgets redraw when power connects and when the phone wakes.
+- Network speed updates every two seconds, only after you switch Live on, and stops with the screen.
+- Weather comes from [Open-Meteo](https://open-meteo.com) about once an hour. Sun times use the city's own clock.
+- After a restart, an update, or a time zone or language change, every widget is redrawn without opening the app.
 
 ## Style
 
-Six bundled typefaces (Doto, Space Grotesk, Inter Tight, JetBrains Mono, Instrument Serif, Oswald) with weights from 100 to 900, size, letter spacing, text and accent colours, and solid, gradient, dot grid, grain or clear surfaces with their own opacity, corners and padding. Designs also have their own options, such as 12 or 24-hour time, seconds, numerals and a second city.
+Six bundled typefaces (Doto, Space Grotesk, Inter Tight, JetBrains Mono, Instrument Serif, Oswald), each with the weights it ships, and size, letter spacing, accent, opacity and corners on every widget. The lines around a widget's main figure can be switched off one by one. Classic designs also take a text colour, padding and a solid, gradient, dot grid, grain, photo or clear surface.
 
 ## Built with
 
