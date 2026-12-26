@@ -21,10 +21,11 @@ Future<void> main() async {
   LicenseRegistry.addLicense(_widgetFontLicences);
   final engine = Engine();
   final (catalog, vault) = await (engine.catalog(), engine.vault()).wait;
-  final store = await TesseraStore.open(prefs, Vault(vault.dir, vault.key));
+  final docs = Vault(vault.dir, vault.key);
+  final store = await TesseraStore.open(prefs, docs);
   await migratePlaintext(prefs, store);
+  await migrateContent(prefs, docs, engine);
   await migrateFromV1(store, engine, catalog);
-  await engine.setContent(store.content());
 
   final container = ProviderContainer(
     overrides: [
@@ -43,7 +44,7 @@ Future<void> main() async {
   engine.onLaunchTarget = openLaunchTarget;
   AppLifecycleListener(
     onResume: () async {
-      await reloadContent(container);
+      await container.read(storeProvider).reload();
       // The launcher's configure screen runs a second engine; a choice made
       // in the other engine reaches this one only through the stored value.
       await appearance.setMode((await AppearanceController.load()).mode);

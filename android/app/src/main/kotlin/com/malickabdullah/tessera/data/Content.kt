@@ -2,21 +2,54 @@ package com.malickabdullah.tessera.data
 
 import android.app.AlarmManager
 import android.content.Context
-import com.malickabdullah.tessera.security.Vault
-import org.json.JSONObject
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.zone.ZoneRulesException
+import org.json.JSONArray
+import org.json.JSONObject
 
-data class City(val name: String, val region: String, val latitude: Double, val longitude: Double) {
+data class City(
+    val name: String,
+    val region: String,
+    val latitude: Double,
+    val longitude: Double,
+    /** The name of the city's time zone. Null in content saved before cities carried one, and where the city search knows none. */
+    val zoneName: String?,
+) {
+    /**
+     * The city's clock, or null where this phone's list of time zones is older
+     * than the name. The name is kept as it came, so a system update brings the clock.
+     */
+    val zone: ZoneId?
+        get() = zoneName?.let {
+            try {
+                ZoneId.of(it)
+            } catch (_: ZoneRulesException) {
+                null
+            }
+        }
+
     /** Identifies the place a cached forecast belongs to. */
     val key: String get() = "$latitude,$longitude"
+
+    fun toJson(): JSONObject = JSONObject().put("name", name).put("region", region).put("latitude", latitude).put("longitude", longitude)
+        .put("zone", zoneName ?: JSONObject.NULL)
+
+    companion object {
+        fun parse(json: JSONObject) =
+            City(
+                json.getString("name"), json.getString("region"), json.getDouble("latitude"), json.getDouble("longitude"),
+                if (json.isNull("zone")) null else json.getString("zone"),
+            )
+    }
 }
 
 data class CountdownEvent(val title: String, val date: LocalDate)
 
 data class ChecklistItem(val text: String, val done: Boolean)
 
-/** User-entered content, pushed from Dart as the `WidgetContent` JSON. */
+/** What the user typed or picked for one widget; the Dart model is `WidgetContent`. */
 data class Content(
     val note: String,
     val noteAuthor: String,
@@ -29,48 +62,39 @@ data class Content(
     val events: List<CountdownEvent>,
     val checklist: List<ChecklistItem>,
     val city: City?,
-)
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("note", note)
+        .put("noteAuthor", noteAuthor)
+        .put("countdownTitle", countdownTitle)
+        .put("countdownDate", countdownDate?.toString() ?: JSONObject.NULL)
+        .put("countdownStart", countdownStart?.toString() ?: JSONObject.NULL)
+        .put("events", JSONArray(events.map { JSONObject().put("title", it.title).put("date", it.date.toString()) }))
+        .put("checklist", JSONArray(checklist.map { JSONObject().put("text", it.text).put("done", it.done) }))
+        .put("city", city?.toJson() ?: JSONObject.NULL)
 
-object ContentSource : DataSource<Content> {
-    const val DOC = "content"
+    companion object {
+        /** A widget the user has not filled in. */
+        val EMPTY = Content("", "", "", null, null, emptyList(), emptyList(), null)
 
-    /** Content before the app first pushes any: the same defaults the Dart model starts with. */
-    private val INITIAL = Content("Less, but better.", "Dieter Rams", "New Year", null, null, emptyList(), emptyList(), null)
-
-    override fun read(context: Context): Content {
-        val raw = Vault.readText(context, DOC) ?: return INITIAL
-        val json = JSONObject(raw)
-        return Content(
+        fun parse(json: JSONObject) = Content(
             note = json.getString("note"),
             noteAuthor = json.getString("noteAuthor"),
             countdownTitle = json.getString("countdownTitle"),
-            countdownDate = if (json.isNull("countdownDate")) {
-                null
-            } else {
-                LocalDate.parse(json.getString("countdownDate").substring(0, 10))
-            },
+            countdownDate = json.date("countdownDate"),
             // Content saved before these fields existed simply has none.
-            countdownStart = json.optString("countdownStart").takeIf { it.isNotEmpty() && it != "null" }?.let { LocalDate.parse(it.substring(0, 10)) },
-            events = json.optJSONArray("events")?.let { arr ->
-                (0 until arr.length()).map { i ->
-                    arr.getJSONObject(i).let { CountdownEvent(it.getString("title"), LocalDate.parse(it.getString("date").substring(0, 10))) }
-                }
-            } ?: emptyList(),
-            checklist = json.optJSONArray("checklist")?.let { arr ->
-                (0 until arr.length()).map { i -> arr.getJSONObject(i).let { ChecklistItem(it.getString("text"), it.getBoolean("done")) } }
-            } ?: emptyList(),
-            city = if (json.isNull("city")) {
-                null
-            } else {
-                json.getJSONObject("city").let {
-                    City(it.getString("name"), it.getString("region"), it.getDouble("latitude"), it.getDouble("longitude"))
-                }
-            },
+            countdownStart = json.date("countdownStart"),
+            events = json.objects("events").map { CountdownEvent(it.getString("title"), checkNotNull(it.date("date"))) },
+            checklist = json.objects("checklist").map { ChecklistItem(it.getString("text"), it.getBoolean("done")) },
+            city = json.optJSONObject("city")?.let(City::parse),
         )
-    }
 
-    fun write(context: Context, json: String) {
-        Vault.writeText(context, DOC, json)
+        /** Dart writes a date with a time of day; only the day counts. */
+        private fun JSONObject.date(name: String): LocalDate? =
+            if (isNull(name)) null else LocalDate.parse(getString(name).substring(0, 10))
+
+        private fun JSONObject.objects(name: String): List<JSONObject> =
+            optJSONArray(name)?.let { list -> (0 until list.length()).map(list::getJSONObject) }.orEmpty()
     }
 }
 

@@ -4,6 +4,10 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      label:
+        description: Name for the signed test build, which is not published
+        required: true
 
 permissions:
   contents: write
@@ -49,13 +53,48 @@ jobs:
         if: always()
         run: rm -f android/app/tessera-release.jks android/key.properties
 
+      - name: Collect artifacts
+        env:
+          LABEL: ${{ inputs.label }}
+        run: |
+          APP="${{ github.event.repository.name }}"
+          VER="${LABEL:-$GITHUB_REF_NAME}"
+          APKS=build/app/outputs/flutter-apk
+          mkdir -p dist
+          cp "$APKS/app-release.apk" "dist/${APP}-${VER}-universal.apk"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            cp "$APKS/app-${abi}-release.apk" "dist/${APP}-${VER}-${abi}.apk"
+          done
+          # Byte-identical copies the in-app updater downloads, so that
+          # per-file download counts tell updates from new installs.
+          cp "dist/${APP}-${VER}-arm64-v8a.apk" "dist/${APP}-${VER}-update-arm64.apk"
+          cp "dist/${APP}-${VER}-armeabi-v7a.apk" "dist/${APP}-${VER}-update-arm32.apk"
+          ls -lh dist
+
+      - name: Verify APK permissions
+        run: .github/scripts/verify-apk-permissions.sh dist/*.apk
+
+      - name: Keep the signed test build
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-apks
+          path: dist/*.apk
+          retention-days: 7
+
       - name: Publish GitHub Release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           generate_release_notes: true
-          files: |
-            build/app/outputs/flutter-apk/app-release.apk
-            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
-            build/app/outputs/flutter-apk/app-x86_64-release.apk
+          files: dist/*.apk
+          fail_on_unmatched_files: true
+          body: |
+            **Which file to download**
+            - `arm64-v8a`: most phones.
+            - `armeabi-v7a`: older 32-bit phones.
+            - `universal`: if you are unsure.
+            - `x86_64`: emulators and x86 devices.
+
+            The `update` files are for the in-app updater. You don't need to download them.

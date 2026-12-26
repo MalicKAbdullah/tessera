@@ -1,10 +1,36 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Clocks drawn in the user's font are redrawn as the minute turns, without waking the phone.
+         Android 12 has only the first of these; from 13 the second needs no visit to settings. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Live network speed, only while the user has switched it on for a placed widget. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- In-app updates: core_update hands the downloaded release APK to the installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- open_filex, which core_update uses, declares storage and media reads. Tessera only
+         opens its own downloaded APK from app-private storage, and photos come through the
+         system picker, so none of them are needed. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove" />
+    <!-- Phone widgets, each asked for only when a placed widget needs it.
+         Screen time, unlocks, monthly data and what takes storage: usage access. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <!-- Steps from Health Connect, also while the app is closed. -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+    <!-- Accessory batteries, and whether Wi-Fi and Bluetooth are on. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <application
         android:label="Tessera"
         android:name="${applicationName}"
@@ -67,7 +93,7 @@
         <receiver
             android:name=".widgets.ClockSmallWidget"
             android:exported="false"
-            android:label="Clock · 2×2">
+            android:label="Clock 2×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -78,7 +104,7 @@
         <receiver
             android:name=".widgets.ClockWidget"
             android:exported="false"
-            android:label="Clock · 4×2">
+            android:label="Clock 4×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -89,7 +115,7 @@
         <receiver
             android:name=".widgets.ClockLargeWidget"
             android:exported="false"
-            android:label="Clock · 4×4">
+            android:label="Clock 4×4">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -100,7 +126,7 @@
         <receiver
             android:name=".widgets.BatterySmallWidget"
             android:exported="false"
-            android:label="Battery · 2×2">
+            android:label="Battery 2×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -111,7 +137,7 @@
         <receiver
             android:name=".widgets.BatteryWidget"
             android:exported="false"
-            android:label="Battery · 4×2">
+            android:label="Battery 4×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -122,7 +148,7 @@
         <receiver
             android:name=".widgets.BatteryLargeWidget"
             android:exported="false"
-            android:label="Battery · 4×4">
+            android:label="Battery 4×4">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -134,7 +160,7 @@
             android:name=".widgets.CalendarSmallWidget"
             android:enabled="false"
             android:exported="false"
-            android:label="Calendar · 2×2">
+            android:label="Calendar 2×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -145,7 +171,7 @@
         <receiver
             android:name=".widgets.CalendarWidget"
             android:exported="false"
-            android:label="Calendar · 4×2">
+            android:label="Calendar 4×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -157,7 +183,7 @@
             android:name=".widgets.CalendarLargeWidget"
             android:enabled="false"
             android:exported="false"
-            android:label="Calendar · 4×4">
+            android:label="Calendar 4×4">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -169,7 +195,7 @@
             android:name=".widgets.WeatherSmallWidget"
             android:enabled="false"
             android:exported="false"
-            android:label="Weather · 2×2">
+            android:label="Weather 2×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -180,7 +206,7 @@
         <receiver
             android:name=".widgets.WeatherWidget"
             android:exported="false"
-            android:label="Weather · 4×2">
+            android:label="Weather 4×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -192,7 +218,7 @@
             android:name=".widgets.WeatherLargeWidget"
             android:enabled="false"
             android:exported="false"
-            android:label="Weather · 4×4">
+            android:label="Weather 4×4">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -204,7 +230,7 @@
             android:name=".widgets.CountdownSmallWidget"
             android:enabled="false"
             android:exported="false"
-            android:label="Countdown · 2×2">
+            android:label="Countdown 2×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -215,7 +241,7 @@
         <receiver
             android:name=".widgets.CountdownWidget"
             android:exported="false"
-            android:label="Countdown · 4×2">
+            android:label="Countdown 4×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -227,7 +253,7 @@
             android:name=".widgets.CountdownLargeWidget"
             android:enabled="false"
             android:exported="false"
-            android:label="Countdown · 4×4">
+            android:label="Countdown 4×4">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -239,7 +265,7 @@
             android:name=".widgets.NoteSmallWidget"
             android:enabled="false"
             android:exported="false"
-            android:label="Note · 2×2">
+            android:label="Note 2×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -250,7 +276,7 @@
         <receiver
             android:name=".widgets.NoteWidget"
             android:exported="false"
-            android:label="Note · 4×2">
+            android:label="Note 4×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -262,7 +288,7 @@
             android:name=".widgets.NoteLargeWidget"
             android:enabled="false"
             android:exported="false"
-            android:label="Note · 4×4">
+            android:label="Note 4×4">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -274,7 +300,7 @@
             android:name=".widgets.PhotoSmallWidget"
             android:enabled="false"
             android:exported="false"
-            android:label="Photo · 2×2">
+            android:label="Photo 2×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -286,7 +312,7 @@
             android:name=".widgets.PhotoWidget"
             android:enabled="false"
             android:exported="false"
-            android:label="Photo · 4×2">
+            android:label="Photo 4×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -298,7 +324,7 @@
             android:name=".widgets.PhotoLargeWidget"
             android:enabled="false"
             android:exported="false"
-            android:label="Photo · 4×4">
+            android:label="Photo 4×4">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -310,7 +336,7 @@
             android:name=".widgets.SkySmallWidget"
             android:enabled="false"
             android:exported="false"
-            android:label="Sun &amp; Moon · 2×2">
+            android:label="Sun &amp; Moon 2×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -322,7 +348,7 @@
             android:name=".widgets.SkyWidget"
             android:enabled="false"
             android:exported="false"
-            android:label="Sun &amp; Moon · 4×2">
+            android:label="Sun &amp; Moon 4×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -334,7 +360,7 @@
             android:name=".widgets.SkyLargeWidget"
             android:enabled="false"
             android:exported="false"
-            android:label="Sun &amp; Moon · 4×4">
+            android:label="Sun &amp; Moon 4×4">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -346,7 +372,7 @@
             android:name=".widgets.DeviceSmallWidget"
             android:enabled="false"
             android:exported="false"
-            android:label="Device · 2×2">
+            android:label="Device 2×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -358,7 +384,7 @@
             android:name=".widgets.DeviceWidget"
             android:enabled="false"
             android:exported="false"
-            android:label="Device · 4×2">
+            android:label="Device 4×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -370,7 +396,7 @@
             android:name=".widgets.DeviceLargeWidget"
             android:enabled="false"
             android:exported="false"
-            android:label="Device · 4×4">
+            android:label="Device 4×4">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -378,7 +404,176 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_device_large" />
         </receiver>
+        <receiver
+            android:name=".widgets.NetworkSmallWidget"
+            android:exported="false"
+            android:label="Network 2×2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_network_small" />
+        </receiver>
+        <receiver
+            android:name=".widgets.NetworkWidget"
+            android:enabled="false"
+            android:exported="false"
+            android:label="Network 4×2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_network_wide" />
+        </receiver>
+        <receiver
+            android:name=".widgets.NetworkLargeWidget"
+            android:enabled="false"
+            android:exported="false"
+            android:label="Network 4×4">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_network_large" />
+        </receiver>
+        <receiver
+            android:name=".widgets.UsageSmallWidget"
+            android:enabled="false"
+            android:exported="false"
+            android:label="Phone use 2×2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_usage_small" />
+        </receiver>
+        <receiver
+            android:name=".widgets.UsageWidget"
+            android:enabled="false"
+            android:exported="false"
+            android:label="Phone use 4×2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_usage_wide" />
+        </receiver>
+        <receiver
+            android:name=".widgets.UsageLargeWidget"
+            android:enabled="false"
+            android:exported="false"
+            android:label="Phone use 4×4">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_usage_large" />
+        </receiver>
+        <receiver
+            android:name=".widgets.MusicSmallWidget"
+            android:enabled="false"
+            android:exported="false"
+            android:label="Music 2×2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_music_small" />
+        </receiver>
+        <receiver
+            android:name=".widgets.MusicWidget"
+            android:enabled="false"
+            android:exported="false"
+            android:label="Music 4×2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_music_wide" />
+        </receiver>
+        <receiver
+            android:name=".widgets.MusicLargeWidget"
+            android:enabled="false"
+            android:exported="false"
+            android:label="Music 4×4">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_music_large" />
+        </receiver>
+        <receiver
+            android:name=".widgets.HabitsSmallWidget"
+            android:enabled="false"
+            android:exported="false"
+            android:label="Habits 2×2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_habits_small" />
+        </receiver>
+        <receiver
+            android:name=".widgets.HabitsWidget"
+            android:enabled="false"
+            android:exported="false"
+            android:label="Habits 4×2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_habits_wide" />
+        </receiver>
+        <receiver
+            android:name=".widgets.HabitsLargeWidget"
+            android:enabled="false"
+            android:exported="false"
+            android:label="Habits 4×4">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_habits_large" />
+        </receiver>
 
+        <receiver android:name=".engine.WidgetAction" android:exported="false" />
+        <!-- Notification count and now playing; bound only once the user allows notification access. -->
+        <service
+            android:name=".engine.NotificationWatch"
+            android:label="Tessera widgets"
+            android:exported="false"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+        <!-- Health Connect shows this when the user asks why Tessera reads steps. -->
+        <activity
+            android:name=".StepsRationaleActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.Dialog" />
+        <activity-alias
+            android:name=".StepsUsageActivity"
+            android:exported="true"
+            android:targetActivity=".StepsRationaleActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
         <receiver android:name=".engine.TickReceiver" android:exported="false" />
         <receiver android:name=".engine.PinReceiver" android:exported="false" />
         <receiver android:name=".engine.SystemEventsReceiver" android:exported="false">
@@ -390,6 +585,14 @@
                 <action android:name="android.intent.action.LOCALE_CHANGED" />
             </intent-filter>
         </receiver>
+        <service
+            android:name=".engine.LiveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Redraws a home screen widget showing network speed every two seconds while the screen is on, after the user switches live updates on for it." />
+        </service>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
@@ -397,6 +600,15 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- Names of the apps in screen time, and the home screens to leave out of it. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.HOME"/>
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

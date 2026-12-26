@@ -81,6 +81,32 @@ class PlacedTarget extends EditTarget {
   int get hashCode => Object.hash(design, widgetId, configuring);
 }
 
+/// The accent of the Instrument collection. Choosing one recolours every
+/// widget and draft that wore the previous one; those given their own keep it.
+final accentProvider = NotifierProvider<AccentNotifier, Color>(
+  AccentNotifier.new,
+);
+
+class AccentNotifier extends Notifier<Color> {
+  @override
+  Color build() => ref.read(catalogProvider).accent;
+
+  Future<void> choose(Color color) async {
+    final previous = state;
+    if (color == previous) return;
+    final store = ref.read(storeProvider);
+    for (final d in ref.read(catalogProvider).designs) {
+      final draft = store.draft(d.id);
+      if (d.isThemed && draft != null && draft.accent == previous) {
+        await store.saveDraft(d.id, draft.copyWith(accent: color));
+      }
+    }
+    state = color;
+    await ref.read(engineProvider).setAccent(color);
+    ref.invalidate(placedProvider);
+  }
+}
+
 /// Disposed with the screens editing it, so a placed widget's editor always
 /// opens on that widget's current binding.
 final styleProvider = NotifierProvider.autoDispose
@@ -101,17 +127,34 @@ class StyleNotifier extends AutoDisposeFamilyNotifier<WidgetStyle, EditTarget> {
         engine.bind(placed.widgetId, placed.design, _pending!);
       }
     });
-    final defaults = ref.read(catalogProvider).design(target.design).defaults;
-    return switch (target) {
-      DraftTarget() || PlacedTarget(configuring: true) =>
-        ref.read(storeProvider).draft(target.design) ?? defaults,
-      // The placed editor is built only once its widget has loaded.
-      PlacedTarget(:final widgetId) =>
-        ref.read(placedWidgetProvider(widgetId)).requireValue!.style,
-    };
+    // The placed editor is built only once its widget has loaded.
+    PlacedWidget placed(int id) =>
+        ref.read(placedWidgetProvider(id)).requireValue!;
+    WidgetStyle draft() =>
+        ref.read(storeProvider).draft(target.design) ?? _defaults(target);
+    switch (target) {
+      case DraftTarget():
+        ref.watch(accentProvider);
+        return draft();
+      case PlacedTarget(:final widgetId, configuring: true):
+        // Reconfiguring a widget that already shows this design keeps its look.
+        final widget = placed(widgetId);
+        return widget.bound && widget.design == target.design
+            ? widget.style
+            : draft();
+      case PlacedTarget(:final widgetId):
+        // The widget can be restyled behind an open editor, as by Turn off in
+        // the live notification. An edit still on its way there is newer.
+        ref.listen(placedWidgetProvider(widgetId), (_, next) {
+          if (next.isLoading || _pending != null) return;
+          final style = next.valueOrNull?.style;
+          if (style != null) state = style;
+        });
+        return placed(widgetId).style;
+    }
   }
 
-  /// The style waiting in [_push] to be bound.
+  /// The style waiting in [_push] or being bound; null once the widget has it.
   WidgetStyle? _pending;
 
   void update(WidgetStyle Function(WidgetStyle) change) {
@@ -125,9 +168,11 @@ class StyleNotifier extends AutoDisposeFamilyNotifier<WidgetStyle, EditTarget> {
         _push?.cancel();
         _pending = state;
         _push = Timer(const Duration(milliseconds: 350), () async {
+          final sent = _pending!;
           final kept = await ref
               .read(engineProvider)
-              .bind(widgetId, design, _pending!);
+              .bind(widgetId, design, sent);
+          if (identical(_pending, sent)) _pending = null;
           ref.invalidate(placedProvider);
           // Removed while its editor was open: the editor shows that.
           if (!kept) ref.invalidate(placedWidgetProvider(widgetId));
@@ -137,43 +182,81 @@ class StyleNotifier extends AutoDisposeFamilyNotifier<WidgetStyle, EditTarget> {
     }
   }
 
-  void reset() =>
-      update((_) => ref.read(catalogProvider).design(arg.design).defaults);
+  void reset() => update((_) => _defaults(arg));
+
+  /// The design as shipped, in the user's accent if its collection has one.
+  WidgetStyle _defaults(EditTarget target) {
+    final design = ref.read(catalogProvider).design(target.design);
+    return design.isThemed
+        ? design.defaults.copyWith(accent: ref.read(accentProvider))
+        : design.defaults;
+  }
 }
 
-final contentProvider = NotifierProvider<ContentNotifier, WidgetContent>(
-  ContentNotifier.new,
-);
+/// What the widget being edited shows, read from the engine, which keeps it
+/// with the widget.
+final contentProvider = AsyncNotifierProvider.autoDispose
+    .family<ContentNotifier, WidgetContent, EditTarget>(ContentNotifier.new);
 
-class ContentNotifier extends Notifier<WidgetContent> {
+class ContentNotifier
+    extends AutoDisposeFamilyAsyncNotifier<WidgetContent, EditTarget> {
   Timer? _push;
 
+  /// Edited and not yet stored. While the launcher places a widget it stays
+  /// so until the user confirms, as the style does.
+  WidgetContent? _unsaved;
+
+  static int? _widgetId(EditTarget target) => switch (target) {
+    PlacedTarget(:final widgetId) => widgetId,
+    DraftTarget() => null,
+  };
+
   @override
-  WidgetContent build() {
-    ref.onDispose(() => _push?.cancel());
-    return ref.read(storeProvider).content();
+  Future<WidgetContent> build(EditTarget target) {
+    final engine = ref.read(engineProvider);
+    ref.onDispose(() {
+      // Leaving the editor right after an edit still applies it.
+      if (_push?.isActive ?? false) {
+        _push!.cancel();
+        engine.setContent(
+          target.design,
+          _unsaved!,
+          widgetId: _widgetId(target),
+        );
+      }
+    });
+    // The launcher's configure screen, a second engine, can change it too.
+    ref.listen(dataRevisionProvider, (_, _) => _follow());
+    return engine.content(target.design, widgetId: _widgetId(target));
   }
 
-  void update(WidgetContent Function(WidgetContent) change) {
-    state = change(state);
-    ref.read(storeProvider).saveContent(state);
+  Future<void> _follow() async {
+    if (_unsaved != null || state.isLoading) return;
+    final before = state;
+    final stored = await ref
+        .read(engineProvider)
+        .content(arg.design, widgetId: _widgetId(arg));
+    if (identical(state, before)) state = AsyncData(stored);
+  }
+
+  void edit(WidgetContent Function(WidgetContent) change) {
+    final edited = change(state.requireValue);
+    state = AsyncData(edited);
+    _unsaved = edited;
+    if (arg case PlacedTarget(configuring: true)) return;
     _push?.cancel();
-    _push = Timer(
-      const Duration(milliseconds: 350),
-      () => ref.read(engineProvider).setContent(state),
-    );
+    _push = Timer(const Duration(milliseconds: 350), () async {
+      await ref
+          .read(engineProvider)
+          .setContent(arg.design, edited, widgetId: _widgetId(arg));
+      if (identical(_unsaved, edited)) _unsaved = null;
+    });
   }
 }
 
-/// Re-reads the user's content from disk. The launcher's configure screen runs
-/// a second Flutter engine over the same preferences file with its own
-/// in-memory copy, so this engine reloads whenever it returns to the front,
-/// before it can write a stale copy back.
-Future<void> reloadContent(ProviderContainer container) async {
-  await container.read(sharedPreferencesProvider).reload();
-  await container.read(storeProvider).reload();
-  container.invalidate(contentProvider);
-}
+final accessProvider = FutureProvider.autoDispose.family<AccessState, String>(
+  (ref, id) => ref.read(engineProvider).access(id),
+);
 
 /// An album photo's JPEG, decrypted by the engine.
 final photoBytesProvider = FutureProvider.autoDispose.family<Uint8List, String>(
@@ -196,20 +279,32 @@ final placedWidgetProvider = FutureProvider.autoDispose
     });
 
 class PreviewRequest {
-  const PreviewRequest(this.design, this.style, this.size);
+  const PreviewRequest(
+    this.design,
+    this.style,
+    this.size, {
+    this.content,
+    this.widgetId,
+  });
   final String design;
   final WidgetStyle style;
   final SizeInfo size;
+
+  /// What an open editor holds; an edit always makes a new object.
+  final WidgetContent? content;
+  final int? widgetId;
 
   @override
   bool operator ==(Object other) =>
       other is PreviewRequest &&
       other.design == design &&
       other.style == style &&
-      other.size.id == size.id;
+      other.size.id == size.id &&
+      identical(other.content, content) &&
+      other.widgetId == widgetId;
 
   @override
-  int get hashCode => Object.hash(design, style, size.id);
+  int get hashCode => Object.hash(design, style, size.id, content, widgetId);
 }
 
 /// A PNG of the exact RemoteViews the launcher would draw.
@@ -219,7 +314,13 @@ final previewProvider = FutureProvider.autoDispose
       ref.watch(dataRevisionProvider);
       return ref
           .read(engineProvider)
-          .render(request.design, request.style, request.size);
+          .render(
+            request.design,
+            request.style,
+            request.size,
+            content: request.content,
+            widgetId: request.widgetId,
+          );
     });
 
 class SpecimenRequest {

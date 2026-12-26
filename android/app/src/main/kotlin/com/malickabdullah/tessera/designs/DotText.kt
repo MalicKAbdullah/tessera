@@ -61,7 +61,10 @@ object DotText {
             Paint.Align.RIGHT -> x - measure(text, run, font)
             else -> x
         }
-        val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.color }
+        val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = p.color
+            shader = p.shader
+        }
         val pitch = pitch(run)
         // A face-width mark sits in a digit's centre column, which Doto does not centre in its advance.
         val column = Rect().also { run.getTextBounds("8", 0, 1, it) }.exactCenterX()

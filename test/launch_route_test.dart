@@ -118,6 +118,32 @@ void main() {
     expect(engine.binds.single.$3.radius, 12);
   });
 
+  testWidgets('an open editor follows a change made elsewhere, but not over '
+      'an edit on its way', (tester) async {
+    final engine = FakeEngine()..placedWidgets.add(_placed(5, style));
+    final container = await _open(tester, engine, const LaunchEdit(5));
+    Future<void> changeElsewhere(double radius) async {
+      engine.placedWidgets[0] = _placed(5, style.copyWith(radius: radius));
+      container.read(dataRevisionProvider.notifier).state++;
+      await tester.pump(const Duration(milliseconds: 10));
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+
+    double shown() => container.read(styleProvider(_target)).radius;
+
+    await changeElsewhere(3);
+    expect(shown(), 3);
+
+    container
+        .read(styleProvider(_target).notifier)
+        .update((s) => s.copyWith(radius: 17));
+    await changeElsewhere(9);
+    expect(shown(), 17);
+
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(engine.binds.single.$3.radius, 17);
+  });
+
   testWidgets('leaving the editor right after an edit still applies it', (
     tester,
   ) async {
@@ -133,6 +159,36 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(engine.binds.single.$3.radius, 20);
+  });
+
+  testWidgets('reconfiguring a widget starts from the style it has', (
+    tester,
+  ) async {
+    final mine = style.copyWith(radius: 8, opacity: 0.6);
+    final engine = FakeEngine()..placedWidgets.add(_placed(5, mine));
+    final container = await _open(tester, engine, const LaunchConfigure(5));
+    _router.go('/configure/5/clock.minimal');
+    await tester.pumpAndSettle();
+
+    expect(
+      container.read(
+        styleProvider(
+          const PlacedTarget('clock.minimal', 5, configuring: true),
+        ),
+      ),
+      mine,
+    );
+  });
+
+  testWidgets('back from the launcher’s configure step leaves the app', (
+    tester,
+  ) async {
+    final engine = FakeEngine()..placedWidgets.add(_placed(5, style));
+    await _open(tester, engine, const LaunchConfigure(5));
+
+    // Nothing beneath it: the system back reaches the activity, which
+    // answers the launcher with "cancelled".
+    expect(_router.canPop(), isFalse);
   });
 
   testWidgets('a widget removed before the tap shows that it is gone', (

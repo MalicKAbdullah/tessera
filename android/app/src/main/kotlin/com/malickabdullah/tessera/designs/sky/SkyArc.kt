@@ -20,6 +20,9 @@ import kotlin.math.max
 import kotlin.math.min
 
 object SkyArc : WidgetDesign {
+    /** Radius of the sun marker; the trough stops this far above the footer. */
+    private const val SUN_HALO = 11f
+
     override val id = "sky.arc"
     override val category = Category.SKY
     override val name = "Sun Arc"
@@ -75,11 +78,11 @@ object SkyArc : WidgetDesign {
         val alts = SkyKit.altitudes(s, place, 10)
         val top = max(alts.max(), 10.0)
         val bottom = min(alts.min(), -10.0)
-        val horizon = r.top + r.height() * 0.72f
+        val horizon = r.top + r.height() * 0.72f - SUN_HALO
         fun y(a: Double): Float = if (a >= 0) {
             horizon - (a / top).toFloat() * (horizon - r.top - 6f)
         } else {
-            horizon + (a / bottom).toFloat() * (r.bottom - horizon)
+            horizon + (a / bottom).toFloat() * (r.bottom - SUN_HALO - horizon)
         }
         fun x(i: Int): Float = r.left + r.width() * i / (alts.size - 1)
         val curve = Path().apply {
@@ -116,7 +119,7 @@ object SkyArc : WidgetDesign {
         val sy = y(nowAlt)
         val up = nowAlt >= 0
         val c = if (up) s.accent else s.ink(0.55f)
-        s.canvas.drawCircle(sx, sy, 11f, s.fill(s.ink(if (up) 0.16f else 0.08f, c)))
+        s.canvas.drawCircle(sx, sy, SUN_HALO, s.fill(s.ink(if (up) 0.16f else 0.08f, c)))
         s.canvas.drawCircle(sx, sy, 7f, s.fill(s.ink(if (up) 0.3f else 0.12f, c)))
         s.canvas.drawCircle(sx, sy, 4.2f, s.fill(c))
         s.canvas.drawText(

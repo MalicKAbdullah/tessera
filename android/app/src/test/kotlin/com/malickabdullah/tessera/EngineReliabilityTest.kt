@@ -20,6 +20,7 @@ import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.malickabdullah.tessera.data.Data
 import com.malickabdullah.tessera.engine.BgKind
+import com.malickabdullah.tessera.engine.Binding
 import com.malickabdullah.tessera.engine.Engine
 import com.malickabdullah.tessera.engine.Instances
 import com.malickabdullah.tessera.engine.LiveTicker
@@ -80,8 +81,8 @@ class EngineReliabilityTest {
         val minimal = Registry.design("clock.minimal")
         // A photo surface that is gone makes the renderer throw.
         val missingPhoto = minimal.defaults.copy(bg = minimal.defaults.bg.copy(kind = BgKind.PHOTO, photo = "missing"))
-        Instances.put(context, broken, minimal.id, missingPhoto)
-        Instances.put(context, healthy, minimal.id, minimal.defaults)
+        Instances.put(context, broken, Binding(minimal.id, missingPhoto))
+        Instances.put(context, healthy, Binding(minimal.id, minimal.defaults))
         Instances.setLastKey(context, broken, "stale")
         Instances.setLastKey(context, healthy, "stale")
         LiveTicker.cancel(context)
@@ -98,8 +99,8 @@ class EngineReliabilityTest {
         val broken = place(ClockWidget::class.java)
         val healthy = place(ClockWidget::class.java)
         val minimal = Registry.design("clock.minimal")
-        Instances.put(context, broken, minimal.id, minimal.defaults.copy(bg = minimal.defaults.bg.copy(kind = BgKind.PHOTO, photo = "missing")))
-        Instances.put(context, healthy, minimal.id, minimal.defaults)
+        Instances.put(context, broken, Binding(minimal.id, minimal.defaults.copy(bg = minimal.defaults.bg.copy(kind = BgKind.PHOTO, photo = "missing"))))
+        Instances.put(context, healthy, Binding(minimal.id, minimal.defaults))
         Instances.setLastKey(context, healthy, "stale")
 
         ClockWidget().onUpdate(context, manager, intArrayOf(broken, healthy))
@@ -111,7 +112,7 @@ class EngineReliabilityTest {
     fun aTickThatFailsStillReArmsTheTicker() {
         val broken = place(ClockWidget::class.java)
         val minimal = Registry.design("clock.minimal")
-        Instances.put(context, broken, minimal.id, minimal.defaults.copy(bg = minimal.defaults.bg.copy(kind = BgKind.PHOTO, photo = "missing")))
+        Instances.put(context, broken, Binding(minimal.id, minimal.defaults.copy(bg = minimal.defaults.bg.copy(kind = BgKind.PHOTO, photo = "missing"))))
         Instances.setLastKey(context, broken, "stale")
         LiveTicker.cancel(context)
 
@@ -131,7 +132,7 @@ class EngineReliabilityTest {
     @Test
     fun restoreRedrawsEveryWidgetAndReArmsTickerAndJobs() {
         val id = place(ClockSmallWidget::class.java)
-        Instances.put(context, id, "clock.minimal", Registry.design("clock.minimal").defaults)
+        Instances.put(context, id, Binding("clock.minimal", Registry.design("clock.minimal").defaults))
         LiveTicker.cancel(context)
         assertNull(Instances.lastKey(context, id))
 

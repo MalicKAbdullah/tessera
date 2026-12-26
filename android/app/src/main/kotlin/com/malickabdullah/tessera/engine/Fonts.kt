@@ -26,8 +26,10 @@ object Fonts {
 
     fun face(key: String, weight: Int): FontFace = family(key).faces.minBy { abs(it.weight - weight) }
 
-    fun typeface(context: Context, key: String, weight: Int): Typeface {
-        val res = face(key, weight).font
+    fun typeface(context: Context, key: String, weight: Int): Typeface = typeface(context, face(key, weight))
+
+    fun typeface(context: Context, face: FontFace): Typeface {
+        val res = face.font
         return synchronized(typefaces) { typefaces.getOrPut(res) { context.resources.getFont(res) } }
     }
 

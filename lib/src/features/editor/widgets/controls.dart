@@ -2,9 +2,13 @@ import 'package:core_theme/core_theme.dart';
 import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design/tokens.dart';
 import '../../../core/motion/motion.dart';
+import '../../widgets/models/catalog.dart';
+import '../../widgets/models/widget_style.dart';
+import '../../widgets/providers/widget_providers.dart';
 
 /// A titled group of controls, separated from the previous one by a hairline.
 class Section extends StatelessWidget {
@@ -36,6 +40,28 @@ class Section extends StatelessWidget {
   }
 }
 
+/// The accents by name, and a custom one.
+class AccentRow extends ConsumerWidget {
+  const AccentRow({
+    super.key,
+    required this.selected,
+    required this.onSelected,
+  });
+  final Color selected;
+  final ValueChanged<Color> onSelected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final accents = ref.watch(catalogProvider).accents;
+    return SwatchRow(
+      colors: [for (final a in accents) a.color],
+      labels: [for (final a in accents) a.label],
+      selected: selected,
+      onSelected: onSelected,
+    );
+  }
+}
+
 /// A slider with its value as a tabular readout. It clicks once per [steps]th of
 /// its range, and the readout lifts in the accent colour while dragged.
 class LabeledSlider extends StatefulWidget {
@@ -48,6 +74,7 @@ class LabeledSlider extends StatefulWidget {
     required this.display,
     required this.onChanged,
     this.steps = 20,
+    this.snaps = false,
   });
 
   final String label;
@@ -56,7 +83,11 @@ class LabeledSlider extends StatefulWidget {
   final double max;
   final String display;
   final ValueChanged<double> onChanged;
+
   final int steps;
+
+  /// Whether the thumb rests only on [steps].
+  final bool snaps;
 
   @override
   State<LabeledSlider> createState() => _LabeledSliderState();
@@ -95,6 +126,7 @@ class _LabeledSliderState extends State<LabeledSlider> {
               value: widget.value,
               min: widget.min,
               max: widget.max,
+              divisions: widget.snaps ? widget.steps : null,
               onChangeStart: (_) => setState(() => _dragging = true),
               onChangeEnd: (_) => setState(() => _dragging = false),
               onChanged: _changed,
@@ -118,6 +150,57 @@ class _LabeledSliderState extends State<LabeledSlider> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Steps through the weights [font] ships, and through nothing between them.
+/// A family with a single weight has no slider, only its name for it.
+class WeightSlider extends StatelessWidget {
+  const WeightSlider({
+    super.key,
+    required this.font,
+    required this.weight,
+    required this.onChanged,
+  });
+
+  final FontInfo font;
+  final int weight;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final weights = font.weights;
+    final shown = snapWeight(weight, weights);
+    if (weights.length == 1) {
+      final theme = Theme.of(context);
+      return SizedBox(
+        height: 44,
+        child: Row(
+          children: [
+            SizedBox(
+              width: 76,
+              child: Text('Weight', style: theme.textTheme.bodyMedium),
+            ),
+            Expanded(
+              child: Text(
+                '${font.label} comes in one weight',
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return LabeledSlider(
+      label: 'Weight',
+      value: weights.indexOf(shown).toDouble(),
+      min: 0,
+      max: weights.length - 1,
+      steps: weights.length - 1,
+      snaps: true,
+      display: '$shown',
+      onChanged: (v) => onChanged(weights[v.round()]),
     );
   }
 }
@@ -292,9 +375,13 @@ class SwitchRow extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    this.note,
   });
 
   final String label;
+
+  /// A sentence under the label.
+  final String? note;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -302,12 +389,20 @@ class SwitchRow extends StatelessWidget {
   Widget build(BuildContext context) => Pressable(
     scale: 0.99,
     onTap: () => onChanged(!value),
-    child: SizedBox(
-      height: 48,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
       child: Row(
         children: [
           Expanded(
-            child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: Theme.of(context).textTheme.bodyMedium),
+                if (note != null)
+                  Text(note!, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
           ),
           ExcludeSemantics(
             child: Switch(
@@ -331,9 +426,13 @@ class SwatchRow extends StatelessWidget {
     required this.colors,
     required this.selected,
     required this.onSelected,
+    this.labels,
   });
 
   final List<Color> colors;
+
+  /// A name for each of [colors], read by screen readers.
+  final List<String>? labels;
   final Color selected;
   final ValueChanged<Color> onSelected;
 
@@ -344,9 +443,10 @@ class SwatchRow extends StatelessWidget {
       spacing: 10,
       runSpacing: 10,
       children: [
-        for (final c in colors)
+        for (final (i, c) in colors.indexed)
           ColorDot(
             color: c,
+            label: labels?[i],
             selected: c == selected,
             onTap: () => onSelected(c),
           ),
@@ -369,10 +469,12 @@ class ColorDot extends StatelessWidget {
     required this.color,
     required this.selected,
     required this.onTap,
+    this.label,
   });
 
   /// Null draws the "custom colour" dot.
   final Color? color;
+  final String? label;
   final bool selected;
   final VoidCallback onTap;
 
@@ -382,10 +484,11 @@ class ColorDot extends StatelessWidget {
     return Pressable(
       scale: 0.9,
       onTap: onTap,
-      semanticLabel: color == null ? 'Custom colour' : 'Colour',
+      semanticLabel: label ?? (color == null ? 'Custom colour' : 'Colour'),
       child: AnimatedContainer(
         duration: Motion.of(context, Motion.base),
-        curve: AppMotion.settle,
+        // The padding may not overshoot below zero.
+        curve: Motion.ease,
         width: 34,
         height: 34,
         padding: EdgeInsets.all(selected ? 4 : 0),

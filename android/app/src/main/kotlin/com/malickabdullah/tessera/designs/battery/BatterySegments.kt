@@ -9,8 +9,11 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
+import kotlin.math.min
 
 object BatterySegments : WidgetDesign {
+    private const val RULE_GAP = 4f
+
     override val id = "battery.segments"
     override val category = Category.BATTERY
     override val name = "Segments"
@@ -85,11 +88,14 @@ object BatterySegments : WidgetDesign {
             "SOURCE" to if (bat.plug.name == "NONE") "—" else bat.plug.label,
         )
         val colW = r.width() / items.size
+        val valuePaint = s.paint(12.5f * s.k, s.text, weight = 500)
+        // One size for the row: the longest value must clear the next column's rule.
+        valuePaint.textSize *= min(1f, (colW - 2 * RULE_GAP) / items.maxOf { valuePaint.measureText(it.second) })
         items.forEachIndexed { i, (label, value) ->
             val x = r.left + colW * i
-            if (i > 0) s.canvas.drawLine(x - 4f, r.top + 2f, x - 4f, r.bottom - 2f, s.stroke(s.ink(0.1f), 1f))
+            if (i > 0) s.canvas.drawLine(x - RULE_GAP, r.top + 2f, x - RULE_GAP, r.bottom - 2f, s.stroke(s.ink(0.1f), 1f))
             s.canvas.drawText(label, x, r.top + 10f, s.paint(8f * s.k, s.ink(0.45f), weight = 500, tracking = 0.14f))
-            s.canvas.drawText(value, x, r.top + 29f, s.paint(12.5f * s.k, s.text, weight = 500))
+            s.canvas.drawText(value, x, r.top + 29f, valuePaint)
         }
     }
 }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:core_theme/core_theme.dart';
 import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
@@ -9,9 +11,11 @@ import '../../../core/design/tokens.dart';
 import '../../../core/motion/motion.dart';
 import '../../gallery/screens/gallery_screen.dart';
 import '../../widgets/models/catalog.dart';
+import '../../widgets/models/widget_content.dart';
 import '../../widgets/models/widget_style.dart';
 import '../../widgets/providers/widget_providers.dart';
 import '../../widgets/widgets/native_preview.dart';
+import '../widgets/access_controls.dart';
 import '../widgets/content_controls.dart';
 import '../widgets/controls.dart';
 import '../widgets/primary_action.dart';
@@ -66,6 +70,7 @@ class PlacedEditorScreen extends ConsumerWidget {
     final configuring = configureDesign != null;
     final design = catalog.design(configureDesign ?? widget.design);
     return _Editor(
+      key: ValueKey(design.id),
       target: PlacedTarget(design.id, widgetId, configuring: configuring),
       fixedSize: design.size(widget.size),
       heroTag: configuring ? designHeroTag(design.id) : placedHeroTag(widgetId),
@@ -92,6 +97,7 @@ class _Gone extends StatelessWidget {
 
 class _Editor extends ConsumerStatefulWidget {
   const _Editor({
+    super.key,
     required this.target,
     required this.fixedSize,
     required this.heroTag,
@@ -134,41 +140,50 @@ class _EditorState extends ConsumerState<_Editor>
     final catalog = ref.watch(catalogProvider);
     final design = catalog.design(widget.target.design);
     final style = ref.watch(styleProvider(widget.target));
+    final content = ContentKind.of(design.category) == null
+        ? null
+        : ref.watch(contentProvider(widget.target)).valueOrNull;
     final theme = Theme.of(context);
     final c = SuiteColors.of(context);
     final wide = MediaQuery.sizeOf(context).width >= 840;
-    final stage = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Gap.l),
-      child: Column(
-        children: [
-          Hero(
-            tag: widget.heroTag,
-            child: Backdrop(
-              child: SizedBox(
-                height: wide ? 420 : 264,
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    final aspect = _size.widthDp / _size.heightDp;
-                    final width = ((box.maxHeight - 56) * aspect).clamp(
-                      80.0,
-                      box.maxWidth - 48,
-                    );
-                    return Center(
-                      child: SpringResponse(
-                        trigger: style,
-                        child: NativePreview(
-                          design: design.id,
-                          style: style,
-                          size: _size,
-                          width: width,
-                        ),
-                      ),
-                    );
-                  },
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final preview = Hero(
+      tag: widget.heroTag,
+      child: Backdrop(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: wide ? 420 : 264),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final aspect = _size.widthDp / _size.heightDp;
+              // Centred with room around it, however small the stage gets.
+              final width = math.min(
+                (box.maxHeight - math.min(56, box.maxHeight / 4)) * aspect,
+                box.maxWidth - 48,
+              );
+              return Center(
+                child: SpringResponse(
+                  trigger: style,
+                  child: NativePreview(
+                    design: design.id,
+                    style: style,
+                    content: content,
+                    size: _size,
+                    width: width,
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
+        ),
+      ),
+    );
+    final stage = Padding(
+      padding: const EdgeInsets.fromLTRB(Gap.l, 0, Gap.l, Gap.m),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Gives way when the keyboard leaves less room than it asks for.
+          Flexible(child: preview),
           if (widget.fixedSize == null && design.sizes.length > 1)
             Padding(
               padding: const EdgeInsets.only(top: Gap.m),
@@ -184,6 +199,10 @@ class _EditorState extends ConsumerState<_Editor>
         ],
       ),
     );
+    final options = [
+      for (final t in design.toggles)
+        if (t.key != ToggleInfo.theme) t,
+    ];
     final sections = <Widget>[
       if (design.motion != null)
         Padding(
@@ -208,20 +227,40 @@ class _EditorState extends ConsumerState<_Editor>
             ],
           ),
         ),
-      ...contentControls(design.category),
-      if (design.toggles.isNotEmpty)
-        _ToggleControls(target: widget.target, toggles: design.toggles),
+      if (design.access case final access?) AccessControls(access: access),
+      if (content != null) ...contentControls(design.category, widget.target),
+      if (design.isThemed)
+        _ThemeControls(target: widget.target, design: design),
+      if (options.isNotEmpty)
+        _ToggleControls(target: widget.target, toggles: options),
       _TypeControls(target: widget.target),
-      _ColourControls(target: widget.target),
-      _SurfaceControls(target: widget.target),
+      if (design.isThemed) ...[
+        Section(
+          title: 'Tile',
+          child: _TileShape(target: widget.target, padded: false),
+        ),
+      ] else ...[
+        _ColourControls(target: widget.target),
+        _SurfaceControls(target: widget.target),
+      ],
       Padding(
         padding: const EdgeInsets.only(top: Gap.l),
-        child: Center(
-          child: QuietButton(
-            label: 'Reset to design defaults',
-            onTap: () =>
-                ref.read(styleProvider(widget.target).notifier).reset(),
-          ),
+        child: Column(
+          children: [
+            if (widget.target case PlacedTarget(
+              :final widgetId,
+              configuring: false,
+            ))
+              QuietButton(
+                label: 'Change design',
+                onTap: () => context.go('/widget/$widgetId/designs'),
+              ),
+            QuietButton(
+              label: 'Reset to design defaults',
+              onTap: () =>
+                  ref.read(styleProvider(widget.target).notifier).reset(),
+            ),
+          ],
         ),
       ),
     ];
@@ -229,37 +268,32 @@ class _EditorState extends ConsumerState<_Editor>
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
-      padding: const EdgeInsets.fromLTRB(Gap.xl, 0, Gap.xl, 132),
+      padding: const EdgeInsets.fromLTRB(Gap.xl, 0, Gap.xl, Gap.xl),
       children: [
         for (var i = 0; i < sections.length; i++)
           Entrance(animation: _enter, index: i, child: sections[i]),
       ],
     );
-    final action = Positioned(
-      left: 0,
-      right: 0,
-      bottom: 0,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              c.background.withValues(alpha: 0),
-              c.background,
-              c.background,
-            ],
-            stops: const [0, 0.35, 1],
-          ),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.xxl, Gap.xl, Gap.l),
-            child: PrimaryAction(target: widget.target, size: _size),
-          ),
+    // Below the controls, never over them, so a focused field can always be
+    // scrolled into view. It steps aside while the keyboard is up.
+    final action = Visibility(
+      visible: !typing,
+      maintainState: true,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.m, Gap.xl, Gap.l),
+          child: PrimaryAction(target: widget.target, size: _size),
         ),
       ),
+    );
+    // The controls scroll away under a rule, set off from the stage above.
+    final panel = Column(
+      children: [
+        Divider(height: 1, thickness: 1, color: c.hairline),
+        Expanded(child: controls),
+        action,
+      ],
     );
     final bar = _TopBar(
       title: design.name,
@@ -274,21 +308,32 @@ class _EditorState extends ConsumerState<_Editor>
         child: wide
             ? Row(
                 children: [
-                  Expanded(child: Column(children: [bar, stage])),
-                  Expanded(child: Stack(children: [controls, action])),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        bar,
+                        Flexible(child: stage),
+                      ],
+                    ),
+                  ),
+                  Expanded(child: panel),
                 ],
               )
-            : Stack(
-                children: [
-                  Column(
-                    children: [
-                      bar,
-                      stage,
-                      Expanded(child: controls),
-                    ],
-                  ),
-                  action,
-                ],
+            : LayoutBuilder(
+                builder: (context, body) => Column(
+                  children: [
+                    bar,
+                    // The stage takes its own height up to half the screen,
+                    // so the controls keep room when the keyboard is up.
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: body.maxHeight / 2,
+                      ),
+                      child: stage,
+                    ),
+                    Expanded(child: panel),
+                  ],
+                ),
               ),
       ),
     );
@@ -355,37 +400,58 @@ class _ToggleControls extends ConsumerWidget {
         children: [
           for (final t in toggles)
             switch (t) {
-              SwitchToggle() => SwitchRow(
-                label: t.label,
-                value: style.toggles[t.key] as bool? ?? t.defaultValue,
-                onChanged: (v) =>
-                    notifier.update((s) => s.withToggle(t.key, v)),
+              SwitchToggle(:final access) => Column(
+                children: [
+                  SwitchRow(
+                    label: t.label,
+                    note: t.note,
+                    value: style.toggles[t.key] as bool? ?? t.defaultValue,
+                    onChanged: (v) {
+                      notifier.update((s) => s.withToggle(t.key, v));
+                      if (v && access != null) {
+                        askForAccess(context, ref, access);
+                      }
+                    },
+                  ),
+                  if (access != null &&
+                      (style.toggles[t.key] as bool? ?? t.defaultValue))
+                    AccessControls(access: access, titled: false),
+                ],
               ),
               ChoiceToggle() => Padding(
                 padding: const EdgeInsets.symmetric(vertical: Gap.s),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t.label,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: Gap.s),
-                    OptionPicker(
-                      options: t.options,
-                      selected:
-                          style.toggles[t.key] as String? ?? t.defaultValue,
-                      onSelected: (v) =>
-                          notifier.update((s) => s.withToggle(t.key, v)),
-                    ),
-                  ],
-                ),
+                child: _Choice(target: target, toggle: t),
               ),
             },
         ],
       ),
     );
   }
+}
+
+/// A choice under its label.
+class _Choice extends ConsumerWidget {
+  const _Choice({required this.target, required this.toggle});
+  final EditTarget target;
+  final ChoiceToggle toggle;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(toggle.label, style: Theme.of(context).textTheme.bodyMedium),
+      const SizedBox(height: Gap.s),
+      OptionPicker(
+        options: toggle.options,
+        selected:
+            ref.watch(styleProvider(target)).toggles[toggle.key] as String? ??
+            toggle.defaultValue,
+        onSelected: (v) => ref
+            .read(styleProvider(target).notifier)
+            .update((s) => s.withToggle(toggle.key, v)),
+      ),
+    ],
+  );
 }
 
 class _TypeControls extends ConsumerWidget {
@@ -427,16 +493,10 @@ class _TypeControls extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: Gap.m),
-          LabeledSlider(
-            label: 'Weight',
-            value: style.weight.toDouble(),
-            min: 100,
-            max: 900,
-            steps: 8,
-            display: '${style.weight}',
-            onChanged: (v) => notifier.update(
-              (s) => s.copyWith(weight: snapWeight(v.round(), family.weights)),
-            ),
+          WeightSlider(
+            font: family,
+            weight: style.weight,
+            onChanged: (w) => notifier.update((s) => s.copyWith(weight: w)),
           ),
           LabeledSlider(
             label: 'Size',
@@ -580,6 +640,82 @@ class _ColourControls extends ConsumerWidget {
   }
 }
 
+/// The one accent and the theme of an Instrument widget. The rest of its
+/// palette belongs to the theme, so there is no text or surface colour to pick.
+class _ThemeControls extends ConsumerWidget {
+  const _ThemeControls({required this.target, required this.design});
+  final EditTarget target;
+  final DesignInfo design;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Section(
+    title: 'Accent',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AccentRow(
+          selected: ref.watch(styleProvider(target)).accent,
+          onSelected: (c) => ref
+              .read(styleProvider(target).notifier)
+              .update((s) => s.copyWith(accent: c)),
+        ),
+        for (final t in design.toggles)
+          if (t is ChoiceToggle && t.key == ToggleInfo.theme)
+            Padding(
+              padding: const EdgeInsets.only(top: Gap.l),
+              child: _Choice(target: target, toggle: t),
+            ),
+      ],
+    ),
+  );
+}
+
+/// How solid and how round the tile is, and with [padded] how far its
+/// content keeps from the edge.
+class _TileShape extends ConsumerWidget {
+  const _TileShape({required this.target, required this.padded});
+  final EditTarget target;
+  final bool padded;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final style = ref.watch(styleProvider(target));
+    final notifier = ref.read(styleProvider(target).notifier);
+    return Column(
+      children: [
+        LabeledSlider(
+          label: 'Opacity',
+          value: style.opacity,
+          min: 0,
+          max: 1,
+          steps: 10,
+          display: '${(style.opacity * 100).round()}%',
+          onChanged: (v) => notifier.update((s) => s.copyWith(opacity: v)),
+        ),
+        LabeledSlider(
+          label: 'Corners',
+          value: style.radius,
+          min: WidgetStyle.minRadius,
+          max: WidgetStyle.maxRadius,
+          steps: 12,
+          display: '${style.radius.round()}',
+          onChanged: (v) => notifier.update((s) => s.copyWith(radius: v)),
+        ),
+        if (padded)
+          LabeledSlider(
+            label: 'Padding',
+            value: style.padding,
+            min: WidgetStyle.minPadding,
+            max: WidgetStyle.maxPadding,
+            steps: 10,
+            display: '${style.padding.round()}',
+            onChanged: (v) => notifier.update((s) => s.copyWith(padding: v)),
+          ),
+      ],
+    );
+  }
+}
+
 class _SurfaceControls extends ConsumerWidget {
   const _SurfaceControls({required this.target});
   final EditTarget target;
@@ -668,33 +804,7 @@ class _SurfaceControls extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: Gap.s),
-          LabeledSlider(
-            label: 'Opacity',
-            value: style.opacity,
-            min: 0,
-            max: 1,
-            steps: 10,
-            display: '${(style.opacity * 100).round()}%',
-            onChanged: (v) => notifier.update((s) => s.copyWith(opacity: v)),
-          ),
-          LabeledSlider(
-            label: 'Corners',
-            value: style.radius,
-            min: WidgetStyle.minRadius,
-            max: WidgetStyle.maxRadius,
-            steps: 12,
-            display: '${style.radius.round()}',
-            onChanged: (v) => notifier.update((s) => s.copyWith(radius: v)),
-          ),
-          LabeledSlider(
-            label: 'Padding',
-            value: style.padding,
-            min: WidgetStyle.minPadding,
-            max: WidgetStyle.maxPadding,
-            steps: 10,
-            display: '${style.padding.round()}',
-            onChanged: (v) => notifier.update((s) => s.copyWith(padding: v)),
-          ),
+          _TileShape(target: target, padded: true),
         ],
       ),
     );

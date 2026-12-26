@@ -14,6 +14,7 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 object BatteryRing : WidgetDesign {
     override val id = "battery.ring"
@@ -27,6 +28,7 @@ object BatteryRing : WidgetDesign {
 
     private const val START = 135f
     private const val SWEEP = 270f
+    private const val TIP_GLOW = 1.5f
 
     override fun liveKey(scene: SceneInputs) = BatteryKit.key(scene)
 
@@ -71,10 +73,19 @@ object BatteryRing : WidgetDesign {
         if (bat.charging) {
             Kit.bolt(s.canvas, cx, cy - r * 0.58f, r * 0.26f, s.fill(color))
         }
-        s.textMid(BatteryKit.estimate(s), cx, lineY, caption)
+        val estimate = BatteryKit.estimate(s)
+        // The caption sits between the arms of the arc, so its lower edge sets the width.
+        val inner = r - stroke // half a stroke of air inside the arc's edge
+        val below = lineY + s.capHeight(caption) / 2f - cy
+        val chord = 2f * sqrt(inner * inner - below * below)
+        caption.textSize *= min(1f, chord / caption.measureText(estimate))
+        s.textMid(estimate, cx, lineY, caption)
         // Below 7dp the status is unreadable; small rings leave it to the caption.
         if (r * 0.1f >= 7f) {
-            s.textMid(BatteryKit.status(s).uppercase(), cx, cy + r * 0.86f, s.paint(r * 0.1f * s.k, s.ink(0.45f), font = "mono", weight = 500, align = Paint.Align.CENTER, tracking = 0.12f))
+            val status = s.paint(r * 0.1f * s.k, s.ink(0.45f), font = "mono", weight = 500, align = Paint.Align.CENTER, tracking = 0.12f)
+            // Below the lowest point the glowing tip reaches, whichever arm it is on.
+            val glowFoot = cy + r * sin(Math.toRadians(START.toDouble())).toFloat() + stroke * TIP_GLOW
+            s.textMid(BatteryKit.status(s).uppercase(), cx, glowFoot + s.capHeight(status), status)
         }
 
         if (bat.charging) {
@@ -83,7 +94,7 @@ object BatteryRing : WidgetDesign {
             val ty = cy + sin(a).toFloat() * r
             val glow = RectF(tx - stroke * 1.6f, ty - stroke * 1.6f, tx + stroke * 1.6f, ty + stroke * 1.6f)
             s.flipper(glow, 600, 3) { i ->
-                drawCircle(tx, ty, stroke * (0.9f + 0.3f * i), s.fill(s.ink(0.35f - 0.1f * i, color)))
+                drawCircle(tx, ty, stroke * (TIP_GLOW - 0.3f * (2 - i)), s.fill(s.ink(0.35f - 0.1f * i, color)))
                 drawCircle(tx, ty, stroke * 0.32f, s.fill(s.ink(0.9f, s.style.bg.color)))
             }
         }

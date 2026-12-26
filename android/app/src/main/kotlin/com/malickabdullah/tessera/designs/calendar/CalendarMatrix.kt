@@ -3,6 +3,7 @@ package com.malickabdullah.tessera.designs.calendar
 import android.graphics.Paint
 import android.graphics.RectF
 import com.malickabdullah.tessera.data.CalendarEvent
+import com.malickabdullah.tessera.engine.Access
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
@@ -18,6 +19,7 @@ import kotlin.math.min
 object CalendarMatrix : WidgetDesign {
     override val id = "calendar.matrix"
     override val category = Category.CALENDAR
+    override val access = Access.CALENDAR
     override val name = "Dot Date"
     override val blurb = "Today's date lit on a 5×7 LED matrix, with the next events beside it."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE)

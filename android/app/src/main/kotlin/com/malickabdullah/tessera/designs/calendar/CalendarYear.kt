@@ -2,6 +2,7 @@ package com.malickabdullah.tessera.designs.calendar
 
 import android.graphics.Paint
 import android.graphics.RectF
+import com.malickabdullah.tessera.engine.Access
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
@@ -16,6 +17,7 @@ import kotlin.math.min
 object CalendarYear : WidgetDesign {
     override val id = "calendar.year"
     override val category = Category.CALENDAR
+    override val access = Access.CALENDAR
     override val name = "Year in Dots"
     override val blurb = "Every day of the year as a dot: the past filled, today lit, upcoming event days ringed."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)

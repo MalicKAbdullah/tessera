@@ -7,12 +7,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
 import javax.crypto.AEADBadTagException
+import kotlin.concurrent.thread
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -63,5 +67,37 @@ class VaultTest {
         assertEquals("hello", Vault.readText(context, "test"))
         val onDisk = File(context.filesDir, "vault/engine/test").readBytes()
         assertFalse(String(onDisk, Charsets.ISO_8859_1).contains("hello"))
+    }
+
+    /** The hourly forecast job and the one a tick asks for can write a city's document at the same moment. */
+    @Test
+    fun writersOfOneDocumentNeverDamageIt() {
+        val texts = List(4) { writer -> "$writer".repeat(4_000 + writer * 700) }
+        val pool = Executors.newFixedThreadPool(texts.size)
+        repeat(100) {
+            val together = CyclicBarrier(texts.size)
+            texts.map { text ->
+                pool.submit {
+                    together.await()
+                    Vault.writeText(context, "forecasts/city", text)
+                }
+            }.forEach { it.get() }
+            assertTrue(Vault.readText(context, "forecasts/city") in texts)
+        }
+        pool.shutdown()
+    }
+
+    @Test
+    fun aListNamesOnlyWholeDocuments() {
+        val writer = thread { repeat(200) { Vault.writeText(context, "contents/1", "note $it") } }
+        while (writer.isAlive) assertTrue((Vault.list(context, "contents") - "contents/1").isEmpty())
+    }
+
+    @Test
+    fun aPayloadCutShortDoesNotOpen() {
+        val sealed = Payload.seal(key, "Buy milk".toByteArray())
+        for (size in listOf(0, 20, 44, sealed.size - 1)) {
+            assertThrows(AEADBadTagException::class.java) { Payload.open(key, sealed.copyOf(size)) }
+        }
     }
 }

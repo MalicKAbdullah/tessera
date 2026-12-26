@@ -1,35 +1,38 @@
 package com.malickabdullah.tessera
 
-import android.Manifest
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import androidx.work.ExistingWorkPolicy
-import com.malickabdullah.tessera.data.CalendarSource
-import com.malickabdullah.tessera.data.ContentSource
+import com.malickabdullah.tessera.data.City
+import com.malickabdullah.tessera.data.Content
+import com.malickabdullah.tessera.data.ContentKind
+import com.malickabdullah.tessera.data.ContentOwner
+import com.malickabdullah.tessera.data.ContentStore
+import com.malickabdullah.tessera.data.Data
 import com.malickabdullah.tessera.data.PhotoStore
-import com.malickabdullah.tessera.data.WeatherFetch
+import com.malickabdullah.tessera.data.WidgetContent
+import com.malickabdullah.tessera.engine.Access
+import com.malickabdullah.tessera.engine.Binding
 import com.malickabdullah.tessera.engine.Engine
 import com.malickabdullah.tessera.engine.Fonts
 import com.malickabdullah.tessera.engine.Instances
+import com.malickabdullah.tessera.engine.AccentChoice
 import com.malickabdullah.tessera.engine.Registry
 import com.malickabdullah.tessera.engine.Renderer
-import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Slots
 import com.malickabdullah.tessera.engine.Style
+import com.malickabdullah.tessera.engine.WidgetDesign
 import com.malickabdullah.tessera.engine.Work
 import com.malickabdullah.tessera.engine.PinReceiver
 import com.malickabdullah.tessera.security.Vault
@@ -45,9 +48,18 @@ import kotlin.math.roundToInt
 /** The app's only bridge to the widget engine (Dart side: lib/src/features/widgets/services/engine.dart). */
 class EngineChannel(private val activity: MainActivity, messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
     companion object {
-        const val CALENDAR_REQUEST = 41
+        const val ACCESS_REQUEST = 41
         private const val PERMISSIONS = "tessera.permissions"
-        private const val ASKED_CALENDAR = "asked.calendar"
+
+        private var swept = false
+
+        /** With the first window of the process, before any editor can hold photos it has not saved. */
+        private fun sweepOnce(context: Context) {
+            if (swept) return
+            swept = true
+            Instances.settleExisting(context)
+            ContentStore.sweep(context)
+        }
     }
 
     private val channel = MethodChannel(messenger, "tessera/engine")
@@ -68,6 +80,7 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
     init {
         channel.setMethodCallHandler(this)
         claimDataChanged()
+        sweepOnce(activity)
     }
 
     /** Routes live-data changes to this window's previews; called whenever its activity resumes. */
@@ -86,44 +99,38 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "catalog" -> result.success(Registry.catalog().toString())
+            "catalog" -> result.success(Registry.catalog(activity).toString())
             "render" -> renderPreview(call, result)
             "specimen" -> specimen(call, result)
             "placed" -> result.success(placed().toString())
             "bind" -> result.success(bind(call))
             "canPin" -> result.success(AppWidgetManager.getInstance(activity).isRequestPinAppWidgetSupported)
             "pin" -> result.success(pin(call))
+            "content" -> result.success(ContentStore.read(activity, owner(call)).toJson().toString())
             "setContent" -> {
-                ContentSource.write(activity, call.argument<String>("json")!!)
-                if (WeatherFetch.isStale(activity)) Work.fetchWeatherNow(activity)
-                Engine.refresh(activity, Signal.CONTENT)
+                setContent(call)
+                result.success(null)
+            }
+            "settleContent" -> {
+                Instances.settleTyped(activity, Content.parse(JSONObject(call.argument<String>("json")!!)))
                 result.success(null)
             }
             "refreshWeather" -> {
-                Work.fetchWeatherNow(activity)
+                Work.fetchWeatherNow(activity, City.parse(JSONObject(call.argument<String>("city")!!)))
                 result.success(null)
             }
             "vault" -> result.success(mapOf("dir" to Vault.appDir(activity).path, "key" to Vault.key(activity)))
-            "photos" -> result.success(PhotoStore.read(activity).toJson().toString())
             "photoBytes" -> result.success(PhotoStore.bytes(activity, call.argument<String>("id")!!))
-            "pickPhotos" -> pickPhotos(result)
+            "pickPhotos" -> pickPhotos(call.argument<Int>("max")!!, result)
             "pickBackground" -> pickBackground(result)
-            "removePhoto" -> {
-                val album = PhotoStore.remove(activity, call.argument<String>("id")!!)
-                Engine.refresh(activity, Signal.CONTENT)
-                result.success(album.toJson().toString())
+            "access" -> result.success(state(access(call)))
+            "requestAccess" -> requestAccess(access(call), result)
+            "openAccessSettings" -> {
+                activity.startActivity(access(call).settings(activity))
+                result.success(null)
             }
-            "setPhotoCaption" -> {
-                val album = PhotoStore.setCaption(activity, call.argument<String>("caption")!!)
-                Engine.refresh(activity, Signal.CONTENT)
-                result.success(album.toJson().toString())
-            }
-            "calendarAccess" -> result.success(calendarAccess())
-            "requestCalendar" -> requestCalendar(result)
-            "openAppSettings" -> {
-                activity.startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)),
-                )
+            "setAccent" -> {
+                AccentChoice.set(activity, call.argument<Number>("color")!!.toInt())
                 result.success(null)
             }
             "launchTarget" -> {
@@ -132,7 +139,7 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
             }
             "finishConfigure" -> {
                 val configure = activity as ConfigureActivity
-                configure.complete(call.argument<String>("design")!!, style(call))
+                configure.complete(call.argument<String>("design")!!, style(call), content(call))
                 result.success(null)
             }
             else -> result.notImplemented()
@@ -140,23 +147,16 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
     }
 
     /**
-     * Opens the system photo picker for the album's free places, then
-     * imports the picks off the main thread. Replies with the album JSON;
-     * a cancelled pick replies with the album unchanged.
+     * Opens the system photo picker for up to [max] photos, then imports the
+     * picks off the main thread. Replies with them as JSON, none when the
+     * pick was cancelled; they last once a widget's content lists them.
      */
-    private fun pickPhotos(result: MethodChannel.Result) {
-        val free = PhotoStore.MAX - PhotoStore.read(activity).photos.size
-        require(free > 0) { "The album is full" }
-        activity.pickPhotos(free) { uris ->
-            if (uris.isEmpty()) {
-                result.success(PhotoStore.read(activity).toJson().toString())
-                return@pickPhotos
-            }
+    private fun pickPhotos(max: Int, result: MethodChannel.Result) {
+        activity.pickPhotos(max) { uris ->
             photoImport.execute {
                 try {
-                    val album = PhotoStore.import(activity, uris)
-                    Engine.refresh(activity, Signal.CONTENT)
-                    main.post { result.success(album.toJson().toString()) }
+                    val photos = JSONArray(PhotoStore.import(activity, uris).map { it.toJson() })
+                    main.post { result.success(photos.toString()) }
                 } catch (e: Exception) {
                     main.post { result.error("import", e.message, null) }
                 }
@@ -183,30 +183,34 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
         }
     }
 
-    /** "granted", "ask" (the system dialog will show) or "blocked" (only Settings can grant it). */
-    private fun calendarAccess(): String = when {
-        CalendarSource.granted(activity) -> "granted"
-        !activity.getSharedPreferences(PERMISSIONS, Context.MODE_PRIVATE).getBoolean(ASKED_CALENDAR, false) -> "ask"
-        activity.shouldShowRequestPermissionRationale(Manifest.permission.READ_CALENDAR) -> "ask"
-        else -> "blocked"
-    }
-
-    private var pendingCalendar: MethodChannel.Result? = null
-
-    private fun requestCalendar(result: MethodChannel.Result) {
-        check(pendingCalendar == null) { "Calendar permission already being requested" }
-        pendingCalendar = result
-        activity.getSharedPreferences(PERMISSIONS, Context.MODE_PRIVATE).edit().putBoolean(ASKED_CALENDAR, true).apply()
-        activity.requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), CALENDAR_REQUEST)
-    }
-
-    fun onCalendarPermission(granted: Boolean) {
-        if (granted) {
-            Work.armCalendarTrigger(activity, ExistingWorkPolicy.KEEP)
-            Engine.refresh(activity, Signal.CALENDAR)
+    /** "granted", "ask" (the system dialog will show) or "blocked" (only a settings page can grant it). */
+    private fun state(access: Access): String {
+        val permission = access.permission
+        return when {
+            access.granted(activity) -> "granted"
+            permission == null -> "blocked"
+            !activity.getSharedPreferences(PERMISSIONS, Context.MODE_PRIVATE).getBoolean("asked.${access.id}", false) -> "ask"
+            activity.shouldShowRequestPermissionRationale(permission) -> "ask"
+            else -> "blocked"
         }
-        pendingCalendar?.success(calendarAccess())
-        pendingCalendar = null
+    }
+
+    private var pendingAccess: Pair<Access, MethodChannel.Result>? = null
+
+    private fun requestAccess(access: Access, result: MethodChannel.Result) {
+        check(pendingAccess == null) { "A permission is already being requested" }
+        pendingAccess = access to result
+        activity.getSharedPreferences(PERMISSIONS, Context.MODE_PRIVATE).edit().putBoolean("asked.${access.id}", true).apply()
+        check(access.permissions.isNotEmpty()) { "${access.id} is granted in settings" }
+        activity.requestPermissions(access.permissions.toTypedArray(), ACCESS_REQUEST)
+    }
+
+    fun onAccessAnswered() {
+        // A process recreated while the dialog was open has no caller left to answer.
+        val (access, result) = pendingAccess ?: return
+        pendingAccess = null
+        if (access.granted(activity)) access.onGranted(activity)
+        result.success(state(access))
     }
 
     /**
@@ -216,23 +220,40 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
     private fun bind(call: MethodCall): Boolean {
         val id = call.argument<Int>("id")!!
         val slot = Slots.placed(activity).firstOrNull { it.first == id }?.second ?: return false
-        Instances.put(activity, id, call.argument<String>("design")!!, style(call))
+        Instances.put(activity, id, Binding(call.argument<String>("design")!!, style(call)))
         Engine.render(activity, id, slot = slot)
         Engine.onPlacementChanged(activity)
         return true
     }
 
+    /** The placed widget named by `id`, or the next widget of the kind `design` shows. */
+    private fun owner(call: MethodCall): ContentOwner = call.argument<Int>("id")?.let(ContentOwner::widget)
+        ?: ContentOwner.draft(checkNotNull(ContentKind.of(Registry.design(call.argument<String>("design")!!).category)))
+
+    private fun content(call: MethodCall): WidgetContent? = call.argument<String>("content")?.let { WidgetContent.parse(JSONObject(it)) }
+
+    /** Stores what the user gave a widget and shows it; ignored once the widget has left the home screen. */
+    private fun setContent(call: MethodCall) {
+        val id = call.argument<Int>("id")
+        val slot = Slots.placed(activity).firstOrNull { it.first == id }?.second
+        if (id != null && slot == null) return
+        ContentStore.write(activity, owner(call), content(call)!!)
+        if (id != null) Engine.render(activity, id, slot = slot!!)
+        dataChanged()
+    }
+
+    private fun access(call: MethodCall) = Access.of(call.argument<String>("id")!!)
+
     private fun style(call: MethodCall) = Style.parse(JSONObject(call.argument<String>("style")!!))
 
     private fun placed(): JSONArray = JSONArray(
         Slots.placed(activity).map { (id, slot) ->
-            val bound = Instances.get(activity, id)
             val binding = Engine.resolve(activity, id, slot)
             JSONObject()
                 .put("id", id)
                 .put("category", slot.category.id)
                 .put("size", slot.size.id)
-                .put("bound", bound != null)
+                .put("bound", binding.chosen)
                 .put("design", binding.designId)
                 .put("style", binding.style.toJson())
         },
@@ -244,6 +265,7 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
         val design = Registry.design(call.argument<String>("design")!!)
         val size = SizeClass.entries.first { it.id == call.argument<String>("size")!! }
         val style = style(call)
+        val content = content(call)
         val slot = Slots.of(design.category, size)
         // The launcher appends EXTRA_APPWIDGET_ID to this intent, so it must be mutable.
         val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
@@ -252,13 +274,17 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
             System.currentTimeMillis().toInt(),
             Intent(activity, PinReceiver::class.java)
                 .putExtra(PinReceiver.EXTRA_DESIGN, design.id)
-                .putExtra(PinReceiver.EXTRA_STYLE, style.toJson().toString()),
+                .putExtra(PinReceiver.EXTRA_STYLE, style.toJson().toString())
+                .putExtra(PinReceiver.EXTRA_CONTENT, content?.toJson()?.toString()),
             mutable or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val preview = Renderer.build(activity, design, style, size.widthDp.toFloat(), size.heightDp.toFloat(), null)
+        val preview = Renderer.build(activity, design, style, size.widthDp.toFloat(), size.heightDp.toFloat(), null, data = previewData(design, content))
         val extras = Bundle().apply { putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, preview) }
         return manager.requestPinAppWidget(slot.component(activity), extras, callback)
     }
+
+    private fun previewData(design: WidgetDesign, content: WidgetContent?) =
+        Data(activity).of(content ?: Engine.showcase(activity, design.category))
 
     /**
      * Inflates the exact RemoteViews the launcher would get and draws the
@@ -270,7 +296,8 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
         val design = Registry.design(call.argument<String>("design")!!)
         val wDp = call.argument<Double>("widthDp")!!.toFloat()
         val hDp = call.argument<Double>("heightDp")!!.toFloat()
-        val views = Renderer.build(activity, design, style(call), wDp, hDp, null)
+        val content = content(call) ?: call.argument<Int>("id")?.let { ContentStore.read(activity, ContentOwner.widget(it)) }
+        val views = Renderer.build(activity, design, style(call), wDp, hDp, null, data = previewData(design, content))
         val density = activity.resources.displayMetrics.density
         val wPx = (wDp * density).roundToInt()
         val hPx = (hDp * density).roundToInt()

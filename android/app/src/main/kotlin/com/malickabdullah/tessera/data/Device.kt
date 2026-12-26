@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiInfo
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
@@ -24,6 +25,9 @@ data class NetworkState(
     val transport: Transport,
     /** Wi-Fi RSSI in dBm from the network's capabilities (API 29+); null when not on Wi-Fi or unreported. */
     val wifiRssi: Int?,
+    /** The Wi-Fi link's speed and channel frequency (API 29+), which need no location access; null when unreported. */
+    val wifiMbps: Int?,
+    val wifiMhz: Int?,
     val validated: Boolean,
     val metered: Boolean,
     /** The platform's bandwidth estimates, in kbit/s. */
@@ -64,7 +68,7 @@ object NetworkSource : DataSource<NetworkState> {
     override fun read(context: Context): NetworkState {
         val manager = context.getSystemService(ConnectivityManager::class.java)
         val caps = manager.getNetworkCapabilities(manager.activeNetwork)
-            ?: return NetworkState(Transport.NONE, null, validated = false, metered = false, downKbps = 0, upKbps = 0)
+            ?: return NetworkState(Transport.NONE, null, null, null, validated = false, metered = false, downKbps = 0, upKbps = 0)
         val transport = when {
             caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> Transport.VPN
             caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> Transport.WIFI
@@ -77,9 +81,13 @@ object NetworkSource : DataSource<NetworkState> {
         } else {
             null
         }
+        val wifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) caps.transportInfo as? WifiInfo else null
         return NetworkState(
             transport = transport,
             wifiRssi = rssi,
+            wifiMbps = wifi?.linkSpeed?.takeIf { it != WifiInfo.LINK_SPEED_UNKNOWN },
+            // -1 is the platform's "unknown" for a frequency.
+            wifiMhz = wifi?.frequency?.takeIf { it > 0 },
             validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
             metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
             downKbps = caps.linkDownstreamBandwidthKbps,

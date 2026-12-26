@@ -3,9 +3,11 @@ package com.malickabdullah.tessera.visual
 import android.content.Context
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
+import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.malickabdullah.tessera.engine.Category
+import com.malickabdullah.tessera.engine.Registry
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -33,7 +35,7 @@ class WidgetScreenshotTest(private val category: String) {
         RoborazziOptions(
             // Goldens are stored at half the device pixels to keep the repository small.
             recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5),
-            compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.005f),
+            compareOptions = ScreenshotEnv.compareOptions,
         )
     }
 
@@ -66,13 +68,22 @@ class WidgetScreenshotTest(private val category: String) {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun categories(): List<Array<Any>> =
-            listOf("clock", "battery", "calendar", "weather", "countdown", "note", "photo", "sky", "device").map { arrayOf(it) }
+            Category.entries.filter { c -> Registry.designs.any { it.category == c } }.map { arrayOf(it.id) }
     }
 }
 
 /** Locale, zone and clock format every screenshot is taken in. */
 object ScreenshotEnv {
     val photoDir = File(System.getProperty("java.io.tmpdir"), "tessera-test-photos")
+
+    /**
+     * Soft shadows are rounded differently on macOS and Linux, by up to 0.014 of the colour range
+     * over wide areas, so a pixel counts as changed only beyond that. Half a percent of such pixels fails.
+     */
+    val compareOptions = RoborazziOptions.CompareOptions(
+        changeThreshold = 0.005f,
+        imageComparator = SimpleImageComparator(maxDistance = 0.014f),
+    )
 
     fun apply(context: Context) {
         Locale.setDefault(Locale.UK)

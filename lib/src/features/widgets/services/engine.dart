@@ -30,14 +30,14 @@ class LaunchConfigure extends LaunchTarget {
   const LaunchConfigure(super.widgetId);
 }
 
-/// Whether widgets can read the device calendar (READ_CALENDAR).
-enum CalendarAccess {
+/// Whether the user has allowed something a widget needs (engine/Access.kt).
+enum AccessState {
   granted,
 
   /// The system permission dialog will show when requested.
   ask,
 
-  /// Denied for good; only the app's system settings can grant it.
+  /// Only a system settings page can grant it.
   blocked,
 }
 
@@ -67,12 +67,17 @@ class Engine {
         as Map<String, dynamic>,
   );
 
-  /// The design drawn by the same RemoteViews the launcher receives.
+  /// The design drawn by the same RemoteViews the launcher receives, with
+  /// [content], else that of placed widget [widgetId], else the user's latest.
   Future<Uint8List> render(
     String design,
     WidgetStyle style,
-    SizeInfo size,
-  ) async => (await _channel.invokeMethod<Uint8List>('render', {
+    SizeInfo size, {
+    WidgetContent? content,
+    int? widgetId,
+  }) async => (await _channel.invokeMethod<Uint8List>('render', {
+    'content': _encode(content),
+    'id': widgetId,
     'design': design,
     'style': jsonEncode(style.toJson()),
     'widthDp': size.widthDp,
@@ -110,30 +115,70 @@ class Engine {
 
   Future<bool> canPin() async => (await _channel.invokeMethod<bool>('canPin'))!;
 
-  Future<bool> pin(String design, WidgetStyle style, SizeInfo size) async =>
-      (await _channel.invokeMethod<bool>('pin', {
-        'design': design,
-        'style': jsonEncode(style.toJson()),
-        'size': size.id,
-      }))!;
+  Future<bool> pin(
+    String design,
+    WidgetStyle style,
+    SizeInfo size,
+    WidgetContent? content,
+  ) async => (await _channel.invokeMethod<bool>('pin', {
+    'content': _encode(content),
+    'design': design,
+    'style': jsonEncode(style.toJson()),
+    'size': size.id,
+  }))!;
 
-  Future<void> finishConfigure(String design, WidgetStyle style) =>
-      _channel.invokeMethod('finishConfigure', {
-        'design': design,
-        'style': jsonEncode(style.toJson()),
-      });
+  Future<void> finishConfigure(
+    String design,
+    WidgetStyle style,
+    WidgetContent? content,
+  ) => _channel.invokeMethod('finishConfigure', {
+    'content': _encode(content),
+    'design': design,
+    'style': jsonEncode(style.toJson()),
+  });
 
-  Future<void> setContent(WidgetContent content) => _channel.invokeMethod(
-    'setContent',
-    {'json': jsonEncode(content.toJson())},
-  );
+  /// What placed widget [widgetId] shows or, without one, what is filled in
+  /// for the next widget of the kind [design] is.
+  Future<WidgetContent> content(String design, {int? widgetId}) async =>
+      WidgetContent.fromJson(
+        jsonDecode(
+              (await _channel.invokeMethod<String>('content', {
+                'design': design,
+                'id': widgetId,
+              }))!,
+            )
+            as Map<String, dynamic>,
+      );
 
-  Future<PhotoAlbum> photos() => _album(_channel.invokeMethod('photos'));
+  Future<void> setContent(
+    String design,
+    WidgetContent content, {
+    int? widgetId,
+  }) => _channel.invokeMethod('setContent', {
+    'design': design,
+    'id': widgetId,
+    'content': _encode(content),
+  });
 
-  /// Opens the system photo picker for the album's free places and imports
-  /// the picks; a cancelled pick returns the album unchanged.
-  Future<PhotoAlbum> pickPhotos() =>
-      _album(_channel.invokeMethod('pickPhotos'));
+  static String? _encode(WidgetContent? content) =>
+      content == null ? null : jsonEncode(content.toJson());
+
+  /// Hands over content the app kept for all widgets together.
+  Future<void> settleContent(Map<String, dynamic> content) =>
+      _channel.invokeMethod('settleContent', {'json': jsonEncode(content)});
+
+  /// Opens the system photo picker for up to [max] photos and imports the
+  /// picks; none when the picker was cancelled.
+  Future<List<AlbumPhoto>> pickPhotos(int max) async => [
+    for (final p
+        in jsonDecode(
+              (await _channel.invokeMethod<String>('pickPhotos', {
+                'max': max,
+              }))!,
+            )
+            as List<dynamic>)
+      AlbumPhoto.fromJson(p as Map<String, dynamic>),
+  ];
 
   /// Picks one image for a photo surface; its id, or null when the picker
   /// was cancelled.
@@ -151,26 +196,29 @@ class Engine {
     return (dir: vault['dir']! as String, key: vault['key']! as Uint8List);
   }
 
-  Future<PhotoAlbum> removePhoto(String id) =>
-      _album(_channel.invokeMethod('removePhoto', {'id': id}));
+  /// Fetches the forecast for [city] now.
+  Future<void> refreshWeather(City city) => _channel.invokeMethod(
+    'refreshWeather',
+    {'city': jsonEncode(city.toJson())},
+  );
 
-  Future<PhotoAlbum> setPhotoCaption(String caption) =>
-      _album(_channel.invokeMethod('setPhotoCaption', {'caption': caption}));
-
-  static Future<PhotoAlbum> _album(Future<String?> json) async =>
-      PhotoAlbum.fromJson(jsonDecode((await json)!) as Map<String, dynamic>);
-
-  Future<void> refreshWeather() => _channel.invokeMethod('refreshWeather');
-
-  Future<CalendarAccess> calendarAccess() async => CalendarAccess.values.byName(
-    (await _channel.invokeMethod<String>('calendarAccess'))!,
+  Future<AccessState> access(String id) async => AccessState.values.byName(
+    (await _channel.invokeMethod<String>('access', {'id': id}))!,
   );
 
   /// Shows the system dialog; resolves to the access after the user answers.
-  Future<CalendarAccess> requestCalendar() async => CalendarAccess.values
-      .byName((await _channel.invokeMethod<String>('requestCalendar'))!);
+  Future<AccessState> requestAccess(String id) async =>
+      AccessState.values.byName(
+        (await _channel.invokeMethod<String>('requestAccess', {'id': id}))!,
+      );
 
-  Future<void> openAppSettings() => _channel.invokeMethod('openAppSettings');
+  Future<void> openAccessSettings(String id) =>
+      _channel.invokeMethod('openAccessSettings', {'id': id});
+
+  /// Makes [color] the Instrument accent, on every placed widget that wore
+  /// the last one.
+  Future<void> setAccent(Color color) =>
+      _channel.invokeMethod('setAccent', {'color': color.toARGB32()});
 
   Future<LaunchTarget?> launchTarget() async => LaunchTarget.fromMap(
     await _channel.invokeMethod<Map<Object?, Object?>>('launchTarget'),

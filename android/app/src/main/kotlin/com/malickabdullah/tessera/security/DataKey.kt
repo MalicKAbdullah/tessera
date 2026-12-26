@@ -39,7 +39,7 @@ internal object DataKey {
         if (file.exists()) return unwrap(file.readBytes())
         if (dataExists) throw DataKeyLost()
         val key = ByteArray(KEY_BYTES).also { SecureRandom().nextBytes(it) }
-        Files.writeAtomically(file, wrap(key))
+        Files.writeAtomically(context, file, wrap(key))
         return key
     }
 

@@ -52,10 +52,10 @@ object ClockMinimal : WidgetDesign {
         val secW = if (seconds) area.width() * 0.16f else 0f
         val timeArea = RectF(area.left, area.top, area.right - secW, area.bottom)
         val size = s.fit(Kit.widest(s, "88:88"), timeArea.width(), timeArea.height()) * s.hero
-        s.textClock(timeArea, s.timeFormats("h:mm", "HH:mm"), size, gravity = Gravity.START or Gravity.CENTER_VERTICAL)
+        val used = s.textClock(timeArea, s.timeFormats("h:mm", "HH:mm"), size, gravity = Gravity.START or Gravity.CENTER_VERTICAL)
         if (seconds) {
-            val secArea = RectF(area.right - secW, area.top, area.right, area.centerY() + size * 0.32f)
-            s.textClock(secArea, "ss" to "ss", size * 0.28f, s.accent, weight = 500, gravity = Gravity.END or Gravity.BOTTOM)
+            val secArea = RectF(area.right - secW, area.top, area.right, area.centerY() + used * 0.32f)
+            s.textClock(secArea, "ss" to "ss", used * 0.28f, s.accent, weight = 500, gravity = Gravity.END or Gravity.BOTTOM)
         }
         if (alarm) {
             val y = b.bottom - alarmH / 2f

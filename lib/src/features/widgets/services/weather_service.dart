@@ -31,6 +31,7 @@ class WeatherService {
           region: [r['admin1'], r['country']].whereType<String>().join(', '),
           latitude: (r['latitude'] as num).toDouble(),
           longitude: (r['longitude'] as num).toDouble(),
+          zone: r['timezone'] as String?,
         ),
     ];
   }

@@ -3,6 +3,7 @@ package com.malickabdullah.tessera.designs.calendar
 import android.graphics.Paint
 import android.graphics.RectF
 import com.malickabdullah.tessera.data.CalendarSource
+import com.malickabdullah.tessera.engine.Access
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
@@ -17,6 +18,7 @@ import java.time.format.TextStyle
 object CalendarAgenda : WidgetDesign {
     override val id = "calendar.agenda"
     override val category = Category.CALENDAR
+    override val access = Access.CALENDAR
     override val name = "Agenda"
     override val blurb = "Your next events by day, each with its calendar colour, and a line marking now."
     override val sizes = listOf(SizeClass.WIDE, SizeClass.LARGE)

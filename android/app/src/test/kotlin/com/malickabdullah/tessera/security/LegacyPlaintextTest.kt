@@ -3,8 +3,10 @@ package com.malickabdullah.tessera.security
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.malickabdullah.tessera.data.BatteryHistory
-import com.malickabdullah.tessera.data.ContentSource
+import com.malickabdullah.tessera.data.Content
+import com.malickabdullah.tessera.data.PhotoAlbum
 import com.malickabdullah.tessera.data.PhotoStore
+import com.malickabdullah.tessera.data.SharedContent
 import com.malickabdullah.tessera.data.WeatherSource
 import com.malickabdullah.tessera.engine.Instances
 import com.malickabdullah.tessera.engine.Registry
@@ -68,7 +70,7 @@ class LegacyPlaintextTest {
 
         LegacyPlaintext.migrate(context, Vault.key(context))
 
-        val content = ContentSource.read(context)
+        val content = Content.parse(JSONObject(Vault.readText(context, SharedContent.CONTENT)!!))
         assertEquals("Buy milk", content.note)
         assertEquals("Lisbon", content.countdownTitle)
         assertEquals("Berlin", content.city!!.name)
@@ -78,11 +80,11 @@ class LegacyPlaintextTest {
         assertEquals(surface, binding.style.bg.photo)
         assertEquals("2026-11-14", Instances.lastKey(context, 5))
 
-        assertEquals(42L, WeatherSource.cache(context)!!.getLong("fetchedAt"))
+        assertEquals(42L, JSONObject(Vault.readText(context, SharedContent.WEATHER)!!).getLong("fetchedAt"))
 
         assertEquals(listOf(64, 63), BatteryHistory.read(context).map { it.level })
 
-        val album = PhotoStore.read(context)
+        val album = PhotoAlbum.parse(JSONObject(Vault.readText(context, SharedContent.ALBUM)!!))
         assertEquals("Summer", album.caption)
         assertEquals(listOf("p1"), album.photos.map { it.id })
         assertArrayEquals(photoJpeg, PhotoStore.bytes(context, "p1"))
@@ -104,10 +106,10 @@ class LegacyPlaintextTest {
     fun aSecondRunLeavesSealedDataAlone() {
         seedV030()
         LegacyPlaintext.migrate(context, Vault.key(context))
-        ContentSource.write(context, "{\"note\":\"Edited\",\"noteAuthor\":\"\",\"countdownTitle\":\"\",\"countdownDate\":null,\"city\":null}")
+        Vault.writeText(context, SharedContent.CONTENT, "{\"note\":\"Edited\",\"noteAuthor\":\"\",\"countdownTitle\":\"\",\"countdownDate\":null,\"city\":null}")
 
         LegacyPlaintext.migrate(context, Vault.key(context))
 
-        assertEquals("Edited", ContentSource.read(context).note)
+        assertEquals("Edited", JSONObject(Vault.readText(context, SharedContent.CONTENT)!!).getString("note"))
     }
 }
