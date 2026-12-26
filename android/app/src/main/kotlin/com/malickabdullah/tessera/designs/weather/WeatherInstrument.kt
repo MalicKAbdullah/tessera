@@ -101,14 +101,14 @@ object ThermometerInstrument : InstrumentForecast() {
             val stretch = min(1.3f, h * 0.38f / capHeight(size, 100))
             c.save()
             c.scale(1f, stretch, midX, midY)
-            mid("$now°", left - 6f + room / 2f, midY, size / s.k, room + 2f, step = 100)
+            mid("$now°", left - 6f + room / 2f, midY, size / s.k, room + 2f, step = 100, role = TextRole.FIGURE)
             c.restore()
             return
         }
         val big = fit("$now°", 130f, room + 4f, step = 100, maxCap = h * 0.29f)
         // Alone, the figure sits level with the middle of the thermometer.
         val figureBase = if (ranged || where != null) edge + 18f + capHeight(big, 100) else midY + capHeight(big, 100) / 2f
-        text("$now°", left, figureBase, big / s.k, room + 4f, step = 100)
+        text("$now°", left, figureBase, big / s.k, room + 4f, step = 100, role = TextRole.FIGURE)
         if (!ranged) return
         val lowBase = if (where == null) base else base - 44f
         text("Low $low°", left, lowBase, 32f, room, soft)

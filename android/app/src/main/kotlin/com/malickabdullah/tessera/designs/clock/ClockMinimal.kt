@@ -11,11 +11,10 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
-import com.malickabdullah.tessera.engine.WidgetDesign
 import com.malickabdullah.tessera.engine.hourFormatToggle
 import java.time.format.DateTimeFormatter
 
-object ClockMinimal : WidgetDesign {
+object ClockMinimal : DrawnClock() {
     override val id = "clock.minimal"
     override val category = Category.CLOCK
     override val name = "Minimal"
@@ -29,33 +28,36 @@ object ClockMinimal : WidgetDesign {
     override val signals = setOf(Signal.ALARM)
     override val motion = "Optional ticking seconds."
 
-    override fun liveKey(scene: SceneInputs) =
-        if (scene.flag("alarm")) "${scene.data.nextAlarm?.at}|${scene.now.toLocalDate()}" else null
+    override fun liveKey(scene: SceneInputs) = "${super.liveKey(scene)}|${if (scene.flag("alarm")) scene.data.nextAlarm?.at else null}"
 
-    override fun draw(s: Scene) {
+    override fun clock(s: Scene) {
         val b = s.box
-        val alarm = s.flag("alarm")
+        // A tile one row high has room for the time alone.
+        val rows = b.height() >= 60f
+        val alarm = rows && s.flag("alarm")
         val seconds = s.flag("seconds")
-        val dateH = 16f * s.k
+        val dateH = if (rows) 16f * s.k else 0f
         val alarmH = if (alarm) 16f * s.k else 0f
-        s.textClock(
-            RectF(b.left + 10f, b.top, b.right, b.top + dateH),
-            // The full weekday and month need a wide widget; narrow ones abbreviate the weekday.
-            (if (b.width() >= 200f) "EEEE, d MMMM" else "EEE, d MMMM").let { it to it },
-            12f * s.k,
-            s.ink(0.7f),
-            weight = 400,
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL,
-        )
-        val area = RectF(b.left + 10f, b.top + dateH + 2f, b.right, b.bottom - alarmH - 4f)
+        if (rows) {
+            s.clock(
+                RectF(b.left + 10f, b.top, b.right, b.top + dateH),
+                // The full weekday and month need a wide widget; narrow ones abbreviate the weekday.
+                if (b.width() >= 200f) "EEEE, d MMMM" else "EEE, d MMMM",
+                12f * s.k,
+                s.ink(0.7f),
+                weight = 400,
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL,
+            )
+        }
+        val area = if (rows) RectF(b.left + 10f, b.top + dateH + 2f, b.right, b.bottom - alarmH - 4f) else RectF(b.left + 10f, b.top, b.right, b.bottom)
         s.canvas.drawRoundRect(RectF(b.left, area.top + area.height() * 0.18f, b.left + 3f, area.bottom - area.height() * 0.18f), 1.5f, 1.5f, s.fill(s.accent))
         val secW = if (seconds) area.width() * 0.16f else 0f
         val timeArea = RectF(area.left, area.top, area.right - secW, area.bottom)
         val size = s.fit(Kit.widest(s, "88:88"), timeArea.width(), timeArea.height()) * s.hero
-        val used = s.textClock(timeArea, s.timeFormats("h:mm", "HH:mm"), size, gravity = Gravity.START or Gravity.CENTER_VERTICAL)
+        val used = s.clock(timeArea, s.timePattern("h:mm", "HH:mm"), size, gravity = Gravity.START or Gravity.CENTER_VERTICAL)
         if (seconds) {
             val secArea = RectF(area.right - secW, area.top, area.right, area.centerY() + used * 0.32f)
-            s.textClock(secArea, "ss" to "ss", used * 0.28f, s.accent, weight = 500, gravity = Gravity.END or Gravity.BOTTOM)
+            s.seconds(secArea, used * 0.28f, s.accent)
         }
         if (alarm) {
             val y = b.bottom - alarmH / 2f

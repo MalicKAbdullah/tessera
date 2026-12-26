@@ -7,7 +7,6 @@ import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
-import com.malickabdullah.tessera.engine.WidgetDesign
 import kotlin.math.min
 
 /** Which letters of the grid spell a time. Pure, so it is unit-tested. */
@@ -85,7 +84,7 @@ object WordClock {
     }
 }
 
-object ClockWords : WidgetDesign {
+object ClockWords : DrawnClock() {
     override val id = "clock.words"
     override val category = Category.CLOCK
     override val name = "Word Clock"
@@ -93,9 +92,9 @@ object ClockWords : WidgetDesign {
     override val sizes = listOf(SizeClass.SMALL, SizeClass.LARGE)
     override val defaults = Style.of("mono", 500, text = 0xFFEAF0FF, accent = 0xFF8FB3FF, background = 0xFF0F1A2B)
 
-    override fun liveKey(scene: SceneInputs) = "${scene.now.hour}:${scene.now.minute}"
+    override fun liveKey(scene: SceneInputs) = "${scene.now.hour}:${scene.now.minute}|${scene.data.exactAlarms}"
 
-    override fun draw(s: Scene) {
+    override fun clock(s: Scene) {
         if (s.w < 240f) small(s) else grid(s)
         val b = s.box
         val dots = s.now.minute % 5

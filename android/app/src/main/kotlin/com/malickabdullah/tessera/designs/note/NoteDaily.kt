@@ -2,6 +2,7 @@ package com.malickabdullah.tessera.designs.note
 
 import android.graphics.Paint
 import android.graphics.RectF
+import com.malickabdullah.tessera.data.ContentField
 import com.malickabdullah.tessera.designs.TextFit
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
@@ -18,6 +19,7 @@ object NoteDaily : WidgetDesign {
     override val name = "Daily Quote"
     override val blurb = "A new public-domain quotation every day, with author and source."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
+    override val asks = emptyList<ContentField>()
     override val defaults = Style.of("serif", 400, text = 0xFFE6EEE9, accent = 0xFFA8E6C8, background = 0xFF14231D, padding = 18f)
     override val motion = null
 

@@ -12,24 +12,34 @@ import '../../widgets/providers/widget_providers.dart';
 import 'controls.dart';
 import 'photo_controls.dart';
 
-/// Controls for the user content a category shows (a city, a note, a date).
-/// The editor places them above the style controls, each as its own
-/// [Section]. A category with content adds one arm here and its widgets in
-/// this file.
-List<Widget> contentControls(String category, EditTarget target) =>
-    switch (category) {
-      'weather' || 'sky' => [WeatherControls(target: target)],
-      'countdown' => [
-        CountdownControls(target: target),
-        EventsControls(target: target),
-      ],
-      'note' => [
-        NoteControls(target: target),
-        ChecklistControls(target: target),
-      ],
-      'photo' => [PhotoControls(target: target)],
-      _ => const [],
-    };
+/// Controls for what a design shows of the user's own (a city, a note, a
+/// date). The editor places them above the style controls, each as its own
+/// [Section].
+List<Widget> contentControls(List<ContentField> asks, EditTarget target) => [
+  for (final field in asks)
+    switch (field) {
+      ContentField.city => WeatherControls(target: target),
+      ContentField.note => NoteControls(target: target),
+      ContentField.checklist => ChecklistControls(target: target),
+      ContentField.date => CountdownControls(target: target),
+      ContentField.events => EventsControls(target: target),
+      ContentField.photos => PhotoControls(target: target),
+    },
+];
+
+/// Asks for a day. A closing dialog hands the focus back to the field that had
+/// it, whose keyboard would then cover the editor's main button, so the field
+/// gives it up first; unfocusing the scope would leave the field remembered.
+Future<DateTime?> _askDate(BuildContext context, DateTime? initial) {
+  FocusManager.instance.primaryFocus?.unfocus();
+  final now = DateTime.now();
+  return showDatePicker(
+    context: context,
+    initialDate: initial ?? now,
+    firstDate: DateTime(now.year - 5),
+    lastDate: DateTime(now.year + 50),
+  );
+}
 
 class NoteControls extends ConsumerWidget {
   const NoteControls({super.key, required this.target});
@@ -75,7 +85,6 @@ class CountdownControls extends ConsumerWidget {
     final notifier = ref.read(contentProvider(target).notifier);
     final theme = Theme.of(context);
     final c = SuiteColors.of(context);
-    final now = DateTime.now();
     final date = content.countdownDate;
     return Section(
       title: 'Countdown',
@@ -91,14 +100,11 @@ class CountdownControls extends ConsumerWidget {
           const SizedBox(height: Gap.s),
           Pressable(
             onTap: () async {
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: date ?? now,
-                firstDate: DateTime(now.year - 5),
-                lastDate: DateTime(now.year + 50),
-              );
+              final picked = await _askDate(context, date);
               if (picked != null) {
-                notifier.edit((c) => c.withCountdownDate(picked, now));
+                notifier.edit(
+                  (c) => c.withCountdownDate(picked, DateTime.now()),
+                );
               }
             },
             child: Container(
@@ -300,7 +306,7 @@ class _ListRow extends StatelessWidget {
   }
 }
 
-/// Extra events for the "Up Next" countdown list.
+/// The other dates of a design that lists several.
 class EventsControls extends ConsumerStatefulWidget {
   const EventsControls({super.key, required this.target});
   final EditTarget target;
@@ -320,13 +326,7 @@ class _EventsControlsState extends ConsumerState<EventsControls> {
   }
 
   Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date ?? now,
-      firstDate: DateTime(now.year - 5),
-      lastDate: DateTime(now.year + 50),
-    );
+    final picked = await _askDate(context, _date);
     if (picked != null) setState(() => _date = picked);
   }
 
@@ -361,7 +361,7 @@ class _EventsControlsState extends ConsumerState<EventsControls> {
         .events;
     final format = DateFormat('d MMM y');
     return Section(
-      title: 'More events (Up Next list)',
+      title: 'More dates',
       child: Column(
         children: [
           AnimatedSize(

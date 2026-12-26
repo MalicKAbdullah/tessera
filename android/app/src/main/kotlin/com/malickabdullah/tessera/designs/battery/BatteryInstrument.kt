@@ -8,6 +8,7 @@ import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
+import com.malickabdullah.tessera.engine.TextRole
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -47,7 +48,7 @@ object BatteryGaugeInstrument : InstrumentDesign() {
         needle(midX, midY, angle(battery.level), r - 44f)
         pivot(midX, midY)
         val titled = s.flag(Extra.label.key) && r >= 105f
-        mid("${battery.level}%", midX, midY + r * if (titled) 0.49f else 0.57f, 60f, r * 0.9f, step = 100, maxCap = r * 0.32f)
+        mid("${battery.level}%", midX, midY + r * if (titled) 0.49f else 0.57f, 60f, r * 0.9f, step = 100, maxCap = r * 0.32f, role = TextRole.FIGURE)
         if (titled) mid(state, midX, midY + r * 0.84f, 22f, r * 0.8f, soft)
     }
 }

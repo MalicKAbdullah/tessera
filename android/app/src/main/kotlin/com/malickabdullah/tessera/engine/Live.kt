@@ -263,6 +263,7 @@ class WeatherWorker(context: Context, params: WorkerParameters) : Worker(context
             }
         }
         fetched.map { (feed, _) -> feed.signal }.distinct().forEach { Engine.refresh(context, it) }
+        PickerPreviews.sync(context)
         return if (failed.isEmpty()) Result.success() else Result.retry()
     }
 

@@ -5,20 +5,20 @@ import android.graphics.RectF
 import android.view.Gravity
 import com.malickabdullah.tessera.data.Astronomy
 import com.malickabdullah.tessera.designs.Kit
+import com.malickabdullah.tessera.designs.clock.DrawnClock
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
-import com.malickabdullah.tessera.engine.WidgetDesign
 import com.malickabdullah.tessera.engine.hourFormatToggle
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-object SkyDial : WidgetDesign {
+object SkyDial : DrawnClock() {
     override val id = "sky.dial"
     override val category = Category.SKY
     override val name = "Sky Clock"
@@ -28,12 +28,12 @@ object SkyDial : WidgetDesign {
     override val toggles = listOf(hourFormatToggle)
     override val signals = setOf(Signal.CONTENT)
 
-    override fun liveKey(scene: SceneInputs) = SkyKit.key(scene, 5)
+    override fun liveKey(scene: SceneInputs) = "${SkyKit.key(scene, 1)}|${super.liveKey(scene)}"
 
     /** Noon at the top, midnight at the bottom. */
     private fun angle(fraction: Float) = Math.toRadians((90.0 + fraction * 360.0))
 
-    override fun draw(s: Scene) {
+    override fun clock(s: Scene) {
         val place = s.data.skyPlace ?: return SkyKit.noPlace(s)
         val b = s.box
         val side = min(b.width(), b.height())
@@ -76,7 +76,7 @@ object SkyDial : WidgetDesign {
         val timeH = side * 0.17f
         val timeRect = RectF(cx - r * 0.72f, cy - timeH * 0.95f, cx + r * 0.72f, cy + timeH * 0.25f)
         val size = s.fit(Kit.widest(s, "88:88"), timeRect.width(), timeRect.height()) * s.hero
-        s.textClock(timeRect, s.timeFormats("h:mm", "HH:mm"), size, gravity = Gravity.CENTER)
+        s.clock(timeRect, s.timePattern("h:mm", "HH:mm"), size, gravity = Gravity.CENTER)
 
         val phase = Astronomy.moonPhase(s.now.toInstant())
         val mr = side * 0.055f

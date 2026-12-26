@@ -2,6 +2,7 @@ package com.malickabdullah.tessera.designs.countdown
 
 import android.graphics.Paint
 import android.graphics.RectF
+import com.malickabdullah.tessera.data.ContentField
 import com.malickabdullah.tessera.designs.TextFit
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
@@ -18,6 +19,7 @@ object CountdownList : WidgetDesign {
     override val name = "Up Next"
     override val blurb = "Your next few events in one list, soonest first, each with days to go; a 90-day timeline on the large size."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
+    override val asks = listOf(ContentField.DATE, ContentField.EVENTS)
     override val defaults = Style.of("grotesk", 500, text = 0xFFF2F3F5, accent = 0xFF6FB1FF, background = 0xFF121417)
     override val signals = setOf(Signal.CONTENT)
 

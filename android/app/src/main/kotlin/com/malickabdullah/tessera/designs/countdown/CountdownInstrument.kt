@@ -2,6 +2,7 @@ package com.malickabdullah.tessera.designs.countdown
 
 import android.graphics.Paint
 import android.graphics.RectF
+import com.malickabdullah.tessera.data.ContentField
 import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.designs.instrument.InstrumentDesign
 import com.malickabdullah.tessera.designs.instrument.InstrumentKit
@@ -99,7 +100,7 @@ object CountdownCounterInstrument : InstrumentDesign() {
             flat(RectF(r.left, r.bottom - height * 0.13f, r.right, r.bottom), SHADE, 16f)
             // A leading zero is printed faint: it is a roller at rest.
             val idle = i < rollers.length - figures.length
-            mid("$figure", r.centerX(), y, size / s.k, width, if (idle) palette.mute else palette.onSolid, step = 200)
+            mid("$figure", r.centerX(), y, size / s.k, width, if (idle) palette.mute else palette.onSolid, step = 200, role = TextRole.FIGURE)
         }
         line(left - 6f, y, left + 4f, y, 5f, accent)
         val end = left + width * rollers.length + gap * (rollers.length - 1)
@@ -116,6 +117,7 @@ object CountdownBoardInstrument : InstrumentDesign() {
     override val name = "Departure board"
     override val blurb = "All your dates in order, with the days to each."
     override val sizes = listOf(SizeClass.WIDE)
+    override val asks = listOf(ContentField.DATE, ContentField.EVENTS)
     override val options = listOf(Extra.date)
     override val signals = setOf(Signal.CONTENT)
 

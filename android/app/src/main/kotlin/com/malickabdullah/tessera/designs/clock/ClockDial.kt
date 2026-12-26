@@ -5,6 +5,7 @@ import android.graphics.RectF
 import android.view.Gravity
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
+import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
@@ -15,7 +16,7 @@ import kotlin.math.sin
 
 /**
  * Hands are the platform AnalogClock (live, no alarms); everything under
- * them — face, ticks, numerals, date window — is the bitmap.
+ * them, from the face to the date window, is the bitmap.
  */
 object ClockDial : WidgetDesign {
     override val id = "clock.dial"
@@ -28,6 +29,8 @@ object ClockDial : WidgetDesign {
         Toggle.Choice("numerals", "Numerals", listOf("none" to "None", "quarters" to "12 · 3 · 6 · 9", "all" to "All"), "quarters"),
         Toggle.Switch("date", "Date window", true),
     )
+
+    override fun liveKey(scene: SceneInputs) = if (scene.flag("date")) scene.dayKey else null
 
     override fun draw(s: Scene) {
         val b = s.box
@@ -72,7 +75,7 @@ object ClockDial : WidgetDesign {
             val win = RectF(cx + r * 0.5f, cy - r * 0.1f, cx + r * 0.8f, cy + r * 0.1f)
             c.drawRoundRect(win, 2f, 2f, s.fill(s.ink(0.08f)))
             c.drawRoundRect(win, 2f, 2f, s.stroke(s.ink(0.3f, s.accent), 0.8f))
-            s.textClock(win, "d" to "d", s.fit("28", win.width() * 0.8f, win.height() * 0.95f), s.accent, gravity = Gravity.CENTER)
+            s.clock(win, "d", s.fit("28", win.width() * 0.8f, win.height() * 0.95f), s.accent, gravity = Gravity.CENTER)
         }
         s.analogHands(RectF(cx - r, cy - r, cx + r, cy + r), s.text, s.accent)
     }

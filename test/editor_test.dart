@@ -6,8 +6,8 @@ import 'package:tessera/src/core/theme.dart';
 import 'package:tessera/src/features/editor/screens/editor_screen.dart';
 import 'package:tessera/src/features/editor/widgets/content_controls.dart';
 import 'package:tessera/src/features/editor/widgets/controls.dart';
-import 'package:tessera/src/features/editor/widgets/photo_controls.dart';
 import 'package:tessera/src/features/widgets/models/catalog.dart';
+import 'package:tessera/src/features/widgets/models/widget_content.dart';
 import 'package:tessera/src/features/widgets/models/widget_style.dart';
 import 'package:tessera/src/features/widgets/providers/widget_providers.dart';
 import 'package:tessera/src/features/widgets/widgets/native_preview.dart';
@@ -193,6 +193,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('On your home screen'), findsOneWidget);
+    expect(engine.homeShown, 1);
 
     await tester.pumpAndSettle(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 2));
@@ -296,20 +297,45 @@ void main() {
     expect(find.text('Instrument Serif comes in one weight'), findsOneWidget);
   });
 
-  test('content controls plug in per category', () {
-    const target = DraftTarget('note.classic');
-    expect(contentControls('note', target), [
-      isA<NoteControls>(),
-      isA<ChecklistControls>(),
-    ]);
-    expect(contentControls('weather', target).single, isA<WeatherControls>());
-    expect(contentControls('countdown', target), [
+  test('the editor asks for what a design shows and nothing else', () {
+    const target = DraftTarget('countdown.board_instrument');
+    expect(
+      contentControls(const [ContentField.date, ContentField.events], target),
+      [isA<CountdownControls>(), isA<EventsControls>()],
+    );
+    expect(
+      contentControls(const [ContentField.date], target).single,
       isA<CountdownControls>(),
-      isA<EventsControls>(),
-    ]);
-    expect(contentControls('photo', target).single, isA<PhotoControls>());
-    expect(contentControls('calendar', target), isEmpty);
-    expect(contentControls('sky', target).single, isA<WeatherControls>());
-    expect(contentControls('clock', target), isEmpty);
+    );
+    expect(contentControls(const [], target), isEmpty);
+  });
+
+  testWidgets('no keyboard comes back over the button once a date is picked', (
+    tester,
+  ) async {
+    const target = DraftTarget('countdown.counter_instrument');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [engineProvider.overrideWithValue(FakeEngine())],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) =>
+                  ref.watch(contentProvider(target)).hasValue
+                  ? const CountdownControls(target: target)
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Lisbon');
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.tap(find.text('Date'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isFalse);
   });
 }

@@ -124,13 +124,9 @@ object Renderer {
         val r = floor((wDp - o.rect.right) * density).toInt()
         val b = floor((hDp - o.rect.bottom) * density).toInt()
         val views = when (o) {
-            is Overlay.Clock -> RemoteViews(context.packageName, if (o.caps) o.face.capsClockLayout else o.face.clockLayout).apply {
-                setCharSequence(R.id.tc, "setFormat12Hour", o.format12)
-                setCharSequence(R.id.tc, "setFormat24Hour", o.format24)
-                if (o.zone != null) setString(R.id.tc, "setTimeZone", o.zone)
+            is Overlay.Seconds -> RemoteViews(context.packageName, R.layout.ov_seconds).apply {
                 setTextViewTextSize(R.id.tc, TypedValue.COMPLEX_UNIT_DIP, o.size)
                 setTextColor(R.id.tc, o.color)
-                setInt(R.id.tc, "setGravity", o.gravity)
                 setViewPadding(R.id.tc, l, t, r, b)
             }
             is Overlay.Analog -> {
@@ -159,7 +155,7 @@ object Renderer {
             }
         }
         val root = when (o) {
-            is Overlay.Clock -> R.id.tc
+            is Overlay.Seconds -> R.id.tc
             is Overlay.Analog -> R.id.analog_box
             is Overlay.Flipper -> R.id.flipper
         }

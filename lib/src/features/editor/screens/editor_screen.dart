@@ -228,7 +228,7 @@ class _EditorState extends ConsumerState<_Editor>
           ),
         ),
       if (design.access case final access?) AccessControls(access: access),
-      if (content != null) ...contentControls(design.category, widget.target),
+      if (content != null) ...contentControls(design.asks, widget.target),
       if (design.isThemed)
         _ThemeControls(target: widget.target, design: design),
       if (options.isNotEmpty)

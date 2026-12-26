@@ -139,6 +139,7 @@ void main() {
           'category': 'clock',
           'collection': 'classic',
           'access': null,
+          'asks': ['checklist'],
           'name': 'Dot Matrix',
           'blurb': 'b',
           'motion': null,

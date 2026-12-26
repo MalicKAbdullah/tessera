@@ -14,7 +14,7 @@ import com.malickabdullah.tessera.MainActivity
  * The boxes, in dp, a launcher lays one widget out in. A widget is drawn
  * once per box: the bitmap is stretched to fill its view (fitXY) while
  * overlays are positioned in absolute pixels, so a bitmap drawn for any
- * other box would drift away from its TextClocks.
+ * other box would drift away from them.
  */
 object WidgetSizes {
     /**

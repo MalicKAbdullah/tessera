@@ -7,17 +7,15 @@ import com.malickabdullah.tessera.designs.Kit
 import com.malickabdullah.tessera.engine.BgKind
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
-import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
-import com.malickabdullah.tessera.engine.WidgetDesign
 import com.malickabdullah.tessera.engine.hourFormatToggle
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.math.abs
 
-object ClockDual : WidgetDesign {
+object ClockDual : DrawnClock() {
     private val zones = listOf(
         "Europe/London" to "London",
         "America/New_York" to "New York",
@@ -45,12 +43,7 @@ object ClockDual : WidgetDesign {
     )
     override val toggles = listOf(hourFormatToggle, Toggle.Choice("zone", "Second city", zones, "Europe/London"))
 
-    override fun liveKey(scene: SceneInputs): String {
-        val remote = scene.now.withZoneSameInstant(ZoneId.of(scene.choice("zone")))
-        return "${scene.now.toLocalDate()}|${scene.now.hour}|${remote.hour}|${scene.now.zone.id}"
-    }
-
-    override fun draw(s: Scene) {
+    override fun clock(s: Scene) {
         val b = s.box
         val zone = s.choice("zone")
         val home = s.now.zone.id
@@ -60,40 +53,40 @@ object ClockDual : WidgetDesign {
         if (s.w >= s.h * 1.4f) {
             val mid = b.centerX()
             s.canvas.drawLine(mid, b.top + 4f, mid, b.bottom - 4f, s.stroke(s.ink(0.12f), 1f))
-            column(s, RectF(b.left, b.top, mid - 10f, b.bottom), homeCity, null, s.now, "HOME")
-            column(s, RectF(mid + 10f, b.top, b.right, b.bottom), remoteCity, zone, remote, offset(s.now, remote))
+            column(s, RectF(b.left, b.top, mid - 10f, b.bottom), homeCity, s.now, "HOME")
+            column(s, RectF(mid + 10f, b.top, b.right, b.bottom), remoteCity, remote, offset(s.now, remote))
         } else {
             val mid = b.centerY()
             s.canvas.drawLine(b.left, mid, b.right, mid, s.stroke(s.ink(0.12f), 1f))
-            row(s, RectF(b.left, b.top, b.right, mid - 6f), homeCity, null, s.now, "HOME")
-            row(s, RectF(b.left, mid + 6f, b.right, b.bottom), remoteCity, zone, remote, offset(s.now, remote))
+            row(s, RectF(b.left, b.top, b.right, mid - 6f), homeCity, s.now, "HOME")
+            row(s, RectF(b.left, mid + 6f, b.right, b.bottom), remoteCity, remote, offset(s.now, remote))
         }
     }
 
-    private fun column(s: Scene, r: RectF, city: String, zone: String?, t: ZonedDateTime, tag: String) {
+    private fun column(s: Scene, r: RectF, city: String, t: ZonedDateTime, tag: String) {
         val label = s.paint(10f * s.k, s.ink(0.7f), font = "mono", weight = 500, tracking = 0.12f)
         s.canvas.drawText(city.uppercase(), r.left, r.top + 10f, label)
         daylight(s, r.right - 6f, r.top + 6.5f, t)
         val timeArea = RectF(r.left, r.top + 18f, r.right, r.bottom - 30f)
         val size = s.fit(Kit.widest(s, "88:88"), timeArea.width(), timeArea.height()) * s.hero
-        s.textClock(timeArea, s.timeFormats("h:mm", "HH:mm"), size, gravity = Gravity.START or Gravity.CENTER_VERTICAL, zone = zone)
-        s.textClock(
+        s.clock(timeArea, s.timePattern("h:mm", "HH:mm"), size, gravity = Gravity.START or Gravity.CENTER_VERTICAL, at = t)
+        s.clock(
             RectF(r.left, r.bottom - 28f, r.right, r.bottom - 14f),
-            "EEE d MMM" to "EEE d MMM",
+            "EEE d MMM",
             10f * s.k,
             s.ink(0.55f),
             font = "mono",
             weight = 400,
             gravity = Gravity.START or Gravity.CENTER_VERTICAL,
             caps = true,
-            zone = zone,
+            at = t,
         )
         dayBar(s, RectF(r.left, r.bottom - 6f, r.right - 34f, r.bottom), t)
         val tagPaint = s.paint(9f * s.k, s.accent, font = "mono", weight = 700, align = Paint.Align.RIGHT, tracking = 0.1f)
         s.canvas.drawText(tag, r.right, r.bottom - 0.5f, tagPaint)
     }
 
-    private fun row(s: Scene, r: RectF, city: String, zone: String?, t: ZonedDateTime, tag: String) {
+    private fun row(s: Scene, r: RectF, city: String, t: ZonedDateTime, tag: String) {
         val label = s.paint(9f * s.k, s.ink(0.7f), font = "mono", weight = 500, tracking = 0.1f)
         s.canvas.drawText(city.uppercase(), r.left, r.top + 9f, label)
         val tagPaint = s.paint(8.5f * s.k, s.accent, font = "mono", weight = 700, align = Paint.Align.RIGHT, tracking = 0.1f)
@@ -101,7 +94,7 @@ object ClockDual : WidgetDesign {
         daylight(s, r.right - 5f, r.top + 6f, t)
         val timeArea = RectF(r.left, r.top + 13f, r.right, r.bottom)
         val size = s.fit(Kit.widest(s, "88:88"), timeArea.width(), timeArea.height()) * s.hero
-        s.textClock(timeArea, s.timeFormats("h:mm", "HH:mm"), size, gravity = Gravity.START or Gravity.CENTER_VERTICAL, zone = zone)
+        s.clock(timeArea, s.timePattern("h:mm", "HH:mm"), size, gravity = Gravity.START or Gravity.CENTER_VERTICAL, at = t)
     }
 
     private fun daylight(s: Scene, cx: Float, cy: Float, t: ZonedDateTime) {

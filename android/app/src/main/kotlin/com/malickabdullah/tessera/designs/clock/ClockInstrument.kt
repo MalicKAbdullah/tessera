@@ -10,6 +10,7 @@ import com.malickabdullah.tessera.engine.Cadence
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.SizeClass
+import com.malickabdullah.tessera.engine.TextRole
 import com.malickabdullah.tessera.engine.hourFormatToggle
 import java.time.format.DateTimeFormatter
 import kotlin.math.cos
@@ -74,7 +75,7 @@ object ClockFlipInstrument : InstrumentClock() {
             face(card, palette.solid)
             c.save()
             c.scale(1f, stretch, card.centerX(), card.centerY())
-            mid(value, card.centerX(), card.centerY(), size / s.k, width, palette.onSolid, step = 100)
+            mid(value, card.centerX(), card.centerY(), size / s.k, width, palette.onSolid, step = 100, role = TextRole.FIGURE)
             c.restore()
             // The split between the two flaps and the pins they turn on.
             line(card.left, card.centerY(), card.right, card.centerY(), 4f, SPLIT, Paint.Cap.BUTT)

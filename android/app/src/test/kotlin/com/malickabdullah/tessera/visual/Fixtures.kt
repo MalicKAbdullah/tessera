@@ -286,7 +286,7 @@ open class FixedData(context: Context, state: DataState, private val photoDir: F
     }
     override val air = if (state == DataState.FULL || state.long) Fixed.air(state) else null
     override val nextAlarm = if (empty) null else NextAlarm(Fixed.today.plusDays(1).atTime(7, 0).atZone(Fixed.zone).toInstant())
-    override val photos: PhotoAlbum = if (empty) PhotoAlbum(emptyList(), "") else TestPhotos.album(photoDir)
+    override val photos: PhotoAlbum by lazy { if (empty) PhotoAlbum(emptyList(), "") else TestPhotos.album(photoDir) }
     override val calendar = when (state) {
         DataState.DENIED -> CalendarState(false, emptyList())
         DataState.EMPTY -> CalendarState(true, emptyList())
@@ -399,6 +399,8 @@ object TestPhotos {
         val file = File(dir, "$id.jpg")
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         paint(Canvas(bmp), w.toFloat(), h.toFloat())
+        // Every test class reads the same files, so a blank one would break classes that did nothing wrong.
+        check(bmp.getPixel(w / 2, h / 2) != 0) { "Photos can only be painted with @GraphicsMode(NATIVE)" }
         file.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
         return Photo(id, w, h, date)
     }

@@ -7,6 +7,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import com.malickabdullah.tessera.data.Astronomy
 import com.malickabdullah.tessera.data.SkyPlace
+import com.malickabdullah.tessera.designs.Kit
 import com.malickabdullah.tessera.engine.BgKind
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
@@ -42,6 +43,11 @@ object SkyArc : WidgetDesign {
         val b = s.box
         val day = Astronomy.sunDay(s.now.toLocalDate(), place.latitude, place.longitude)
         val small = s.w < s.h * 1.4f
+        val footer = if (small) 38f * s.k else 30f * s.k
+        val chart = RectF(b.left, b.top + 20f, b.right, b.bottom - footer)
+        val rise = SkyKit.time(s, day.sunrise)
+        val set = SkyKit.time(s, day.sunset)
+        if (chart.height() < Kit.MIN_CHART) return Kit.strip(s, SkyKit.placeName(place), "Rise $rise", "Set $set")
         s.canvas.drawText(SkyKit.placeName(place), b.left, b.top + 9f, SkyKit.label(s, 9f))
         s.canvas.drawText(
             if (small) SkyKit.hm(day.dayLengthMinutes).uppercase() else "${SkyKit.hm(day.dayLengthMinutes).uppercase()} OF DAYLIGHT",
@@ -49,11 +55,7 @@ object SkyArc : WidgetDesign {
             b.top + 9f,
             SkyKit.label(s, 9f, s.ink(0.55f), Paint.Align.RIGHT),
         )
-        val footer = if (small) 38f * s.k else 30f * s.k
-        val chart = RectF(b.left, b.top + 20f, b.right, b.bottom - footer)
         arc(s, chart, place)
-        val rise = SkyKit.time(s, day.sunrise)
-        val set = SkyKit.time(s, day.sunset)
         if (small) {
             val big = s.paint(s.fit("88:88 pm", b.width() * 0.5f, footer * 0.6f) * s.hero, s.text)
             s.canvas.drawText(rise, b.left, b.bottom, big)

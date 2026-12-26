@@ -1,17 +1,36 @@
 import 'photo_album.dart';
 
-/// What a category's widgets ask the user for; each widget keeps its own
-/// (android/.../data/ContentStore.kt).
-enum ContentKind {
+/// One thing the editor asks the user for (data/ContentStore.kt).
+enum ContentField {
   city('Choose a city first'),
   note('Write something first'),
-  countdown('Pick a date first'),
+  checklist('Add an item first'),
+  date('Pick a date first'),
+  events('Add an event first'),
   photos('Add a photo first');
 
-  const ContentKind(this.missing);
+  const ContentField(this.missing);
 
   /// What the editor's main button says until the widget has [isIn].
   final String missing;
+
+  bool isIn(WidgetContent content) => switch (this) {
+    city => content.city != null,
+    note => content.note.trim().isNotEmpty,
+    checklist => content.checklist.isNotEmpty,
+    date => content.countdownDate != null,
+    events => content.events.isNotEmpty,
+    photos => content.album.photos.isNotEmpty,
+  };
+}
+
+/// What a category's widgets ask the user for; each widget keeps its own
+/// (android/.../data/ContentStore.kt).
+enum ContentKind {
+  city,
+  note,
+  countdown,
+  photos;
 
   /// Null for a category that shows nothing of the user's own.
   static ContentKind? of(String category) => switch (category) {
@@ -20,14 +39,6 @@ enum ContentKind {
     'countdown' => countdown,
     'photo' => photos,
     _ => null,
-  };
-
-  /// Whether [content] gives a widget of this kind something to show.
-  bool isIn(WidgetContent content) => switch (this) {
-    city => content.city != null,
-    note => content.note.trim().isNotEmpty || content.checklist.isNotEmpty,
-    countdown => content.countdownDate != null || content.events.isNotEmpty,
-    photos => content.album.photos.isNotEmpty,
   };
 }
 

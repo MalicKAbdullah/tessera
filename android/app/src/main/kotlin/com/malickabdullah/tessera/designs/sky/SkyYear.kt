@@ -6,6 +6,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import com.malickabdullah.tessera.data.Astronomy
+import com.malickabdullah.tessera.designs.Kit
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
@@ -47,23 +48,25 @@ object SkyYear : WidgetDesign {
         val deltaSeconds = ((now - yesterday) * 60).roundToInt()
         val large = s.h >= 300f
 
-        s.canvas.drawText("DAYLIGHT · ${SkyKit.placeName(place)}", b.left, b.top + 9f, SkyKit.label(s, 9f))
+        val sign = if (deltaSeconds >= 0) "+" else "−"
+        val d = abs(deltaSeconds)
+        val change = "$sign${d / 60}m ${"%02d".format(d % 60)}s"
         val heroH = if (large) b.height() * 0.2f else b.height() * 0.34f
         val heroSize = s.fit("88h 88m", b.width() * 0.6f, heroH) * s.hero
         val hero = s.paint(heroSize, s.text)
         val baseline = b.top + 16f + heroSize * 0.82f
+        val chart = RectF(b.left, baseline + 12f, b.right, b.bottom - 14f)
+        if (chart.height() < Kit.MIN_CHART) return Kit.strip(s, SkyKit.placeName(place), SkyKit.hm(now), change)
+        s.canvas.drawText("DAYLIGHT · ${SkyKit.placeName(place)}", b.left, b.top + 9f, SkyKit.label(s, 9f))
         s.canvas.drawText(SkyKit.hm(now), b.left - 1f, baseline, hero)
-        val sign = if (deltaSeconds >= 0) "+" else "−"
-        val d = abs(deltaSeconds)
         s.canvas.drawText(
-            "$sign${d / 60}m ${"%02d".format(d % 60)}s",
+            change,
             b.right,
             baseline - heroSize * 0.42f,
             s.paint(15f * s.k, s.accent, align = Paint.Align.RIGHT),
         )
         s.canvas.drawText("VS YESTERDAY", b.right, baseline, SkyKit.label(s, 8.5f, align = Paint.Align.RIGHT))
 
-        val chart = RectF(b.left, baseline + 12f, b.right, b.bottom - 14f)
         curve(s, chart, lengths, index)
         val longest = lengths.indices.maxBy { lengths[it] }
         val shortest = lengths.indices.minBy { lengths[it] }

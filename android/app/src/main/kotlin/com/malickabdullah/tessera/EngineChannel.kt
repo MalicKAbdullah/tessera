@@ -10,9 +10,12 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.RemoteViews
+import androidx.lifecycle.Lifecycle
 import com.malickabdullah.tessera.data.City
 import com.malickabdullah.tessera.data.Content
 import com.malickabdullah.tessera.data.ContentKind
@@ -21,12 +24,13 @@ import com.malickabdullah.tessera.data.ContentStore
 import com.malickabdullah.tessera.data.Data
 import com.malickabdullah.tessera.data.PhotoStore
 import com.malickabdullah.tessera.data.WidgetContent
+import com.malickabdullah.tessera.engine.AccentChoice
 import com.malickabdullah.tessera.engine.Access
 import com.malickabdullah.tessera.engine.Binding
 import com.malickabdullah.tessera.engine.Engine
 import com.malickabdullah.tessera.engine.Fonts
 import com.malickabdullah.tessera.engine.Instances
-import com.malickabdullah.tessera.engine.AccentChoice
+import com.malickabdullah.tessera.engine.PinReceiver
 import com.malickabdullah.tessera.engine.Registry
 import com.malickabdullah.tessera.engine.Renderer
 import com.malickabdullah.tessera.engine.SizeClass
@@ -34,16 +38,15 @@ import com.malickabdullah.tessera.engine.Slots
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
 import com.malickabdullah.tessera.engine.Work
-import com.malickabdullah.tessera.engine.PinReceiver
 import com.malickabdullah.tessera.security.Vault
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** The app's only bridge to the widget engine (Dart side: lib/src/features/widgets/services/engine.dart). */
 class EngineChannel(private val activity: MainActivity, messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
@@ -64,7 +67,10 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
 
     private val channel = MethodChannel(messenger, "tessera/engine")
     private val main = Handler(Looper.getMainLooper())
-    private val encoder = Executors.newSingleThreadExecutor()
+    /** Draws and encodes previews: the gallery asks for several at once, before its own first frame is up. */
+    private val painter = Executors.newFixedThreadPool(2)
+    /** Dart's first question, answered while Flutter is still starting: nothing can be shown before it. */
+    private val catalog = painter.submit<String> { Registry.catalog(activity).toString() }
     private val photoImport = Executors.newSingleThreadExecutor()
 
     /**
@@ -89,7 +95,7 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
     fun dispose() {
         channel.setMethodCallHandler(null)
         Engine.releaseDataChanged(dataChanged)
-        encoder.shutdown()
+        painter.shutdown()
         photoImport.shutdown()
     }
 
@@ -99,13 +105,20 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "catalog" -> result.success(Registry.catalog(activity).toString())
+            "catalog" -> painter.execute {
+                val json = catalog.get()
+                main.post { result.success(json) }
+            }
             "render" -> renderPreview(call, result)
             "specimen" -> specimen(call, result)
             "placed" -> result.success(placed().toString())
             "bind" -> result.success(bind(call))
             "canPin" -> result.success(AppWidgetManager.getInstance(activity).isRequestPinAppWidgetSupported)
             "pin" -> result.success(pin(call))
+            "showHome" -> {
+                showHome()
+                result.success(null)
+            }
             "content" -> result.success(ContentStore.read(activity, owner(call)).toJson().toString())
             "setContent" -> {
                 setContent(call)
@@ -283,21 +296,40 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
         return manager.requestPinAppWidget(slot.component(activity), extras, callback)
     }
 
+    /** Only from a window the user still sees: they may have gone on to another app by the time it is asked for. */
+    private fun showHome() {
+        if (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        activity.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     private fun previewData(design: WidgetDesign, content: WidgetContent?) =
         Data(activity).of(content ?: Engine.showcase(activity, design.category))
 
     /**
-     * Inflates the exact RemoteViews the launcher would get and draws the
-     * real view tree, so TextClocks, AnalogClock hands and fonts in the
-     * preview are the home-screen pixels. The tree is attached off-screen
-     * because TextClock and AnalogClock only read the time once attached.
+     * Draws the exact RemoteViews the launcher would get and flattens the
+     * real view tree, so its overlays in the preview are the home-screen
+     * pixels. The tree is attached off-screen because TextClock and
+     * AnalogClock only read the time once attached.
      */
     private fun renderPreview(call: MethodCall, result: MethodChannel.Result) {
         val design = Registry.design(call.argument<String>("design")!!)
         val wDp = call.argument<Double>("widthDp")!!.toFloat()
         val hDp = call.argument<Double>("heightDp")!!.toFloat()
         val content = content(call) ?: call.argument<Int>("id")?.let { ContentStore.read(activity, ContentOwner.widget(it)) }
-        val views = Renderer.build(activity, design, style(call), wDp, hDp, null, data = previewData(design, content))
+        val style = style(call)
+        painter.execute {
+            try {
+                val views = Renderer.build(activity, design, style, wDp, hDp, null, data = previewData(design, content))
+                main.post { flatten(views, wDp, hDp, result) }
+            } catch (e: RuntimeException) {
+                Log.e("TesseraPreview", "${design.id} could not be drawn", e)
+                main.post { result.error("render", "${design.id}: $e", null) }
+            }
+        }
+    }
+
+    /** What [views] looks like once a launcher has inflated it, sent as a PNG. */
+    private fun flatten(views: RemoteViews, wDp: Float, hDp: Float, result: MethodChannel.Result) {
         val density = activity.resources.displayMetrics.density
         val wPx = (wDp * density).roundToInt()
         val hPx = (hDp * density).roundToInt()
@@ -337,7 +369,7 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
     }
 
     private fun encode(bitmap: Bitmap, result: MethodChannel.Result) {
-        encoder.execute {
+        painter.execute {
             val out = ByteArrayOutputStream()
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
             main.post { result.success(out.toByteArray()) }

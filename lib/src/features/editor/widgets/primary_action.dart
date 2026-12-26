@@ -25,10 +25,11 @@ WidgetContent? _content(WidgetRef ref, EditTarget target) =>
 /// What a new widget still needs from the user before it has anything to
 /// show; null when nothing is missing.
 String? _missing(WidgetRef ref, EditTarget target) {
-  final kind = _kind(ref, target);
-  if (kind == null) return null;
+  final asks = ref.read(catalogProvider).design(target.design).asks;
+  if (asks.isEmpty) return null;
   final content = ref.watch(contentProvider(target)).valueOrNull;
-  return content != null && kind.isIn(content) ? null : kind.missing;
+  final ready = content != null && asks.any((field) => field.isIn(content));
+  return ready ? null : asks.first.missing;
 }
 
 /// The editor's bottom action: add to the home screen (draft), place
@@ -181,9 +182,13 @@ class PinActionState extends ConsumerState<PinAction> {
     if (!accepted) HapticFeedback.heavyImpact();
   }
 
+  /// The launcher holds pinned widgets back until it is in front, then places
+  /// them as one batch; a batch that needs more than one new page can crash it
+  /// and lose them all. Going home for each widget keeps every batch to one.
   void _arrived() {
     setState(() => state = PinState.placed);
     HapticFeedback.mediumImpact();
+    ref.read(engineProvider).showHome();
     Future.delayed(const Duration(milliseconds: 1900), () {
       if (mounted) context.go('/');
     });

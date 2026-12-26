@@ -41,6 +41,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.annotation.GraphicsMode
 import java.time.ZonedDateTime
 import kotlin.math.abs
@@ -154,15 +155,17 @@ class EngineReliabilityTest {
     }
 
     @Test
-    fun eachOrientationGetsABitmapAndClockLaidOutForItsOwnBox() {
+    fun eachOrientationGetsABitmapAndSecondsLaidOutForItsOwnBox() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
         val design = Registry.design("clock.minimal")
+        val style = design.defaults.with("seconds", true)
         val portrait = SizeF(320f, 180f)
         val landscape = SizeF(560f, 110f)
         // The launcher picks one entry of the size map per box; each entry is built exactly like this.
-        Engine.views(context, design, design.defaults, listOf(portrait, landscape), null, ZonedDateTime.now(), Data(context))
+        Engine.views(context, design, style, listOf(portrait, landscape), null, ZonedDateTime.now(), Data(context))
         val density = context.resources.displayMetrics.density
         listOf(portrait, landscape).forEach { size ->
-            val views = Engine.views(context, design, design.defaults, listOf(size), null, ZonedDateTime.now(), Data(context))
+            val views = Engine.views(context, design, style, listOf(size), null, ZonedDateTime.now(), Data(context))
             val root = views.apply(context, FrameLayout(context))
             val bitmap = (root.findViewById<ImageView>(R.id.bg).drawable as BitmapDrawable).bitmap
             val aspect = bitmap.width.toFloat() / bitmap.height

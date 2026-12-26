@@ -8,6 +8,7 @@ import com.malickabdullah.tessera.data.ScreenUse
 import com.malickabdullah.tessera.designs.instrument.InstrumentKit
 import com.malickabdullah.tessera.designs.instrument.message
 import com.malickabdullah.tessera.engine.Access
+import com.malickabdullah.tessera.engine.TextRole
 import com.malickabdullah.tessera.engine.Toggle
 import kotlin.math.min
 
@@ -57,7 +58,7 @@ internal fun InstrumentKit.wheelSize(width: Float, height: Float): Float = fit("
 /** One digit wheel of a counter, shaded where it curves away above and below; blank while there is no digit. */
 internal fun InstrumentKit.wheel(wheel: RectF, digit: String, size: Float) {
     flat(wheel, if (palette.dark) palette.tileBottom else palette.solid, 9f)
-    text(digit, wheel.centerX(), wheel.centerY() + capHeight(size, 100) / 2f, size / s.k, wheel.width(), palette.onSolid, step = 100, align = Paint.Align.CENTER)
+    text(digit, wheel.centerX(), wheel.centerY() + capHeight(size, 100) / 2f, size / s.k, wheel.width(), palette.onSolid, step = 100, align = Paint.Align.CENTER, role = TextRole.FIGURE)
     for (i in 0 until 3) {
         val band = wheel.height() * 0.07f
         val shade = (0x70 - i * 0x22) shl 24
@@ -104,10 +105,12 @@ internal fun InstrumentKit.figure(
     color: Int = ink, centred: Boolean = true, maxCap: Float = Float.MAX_VALUE,
 ) {
     val big = figureSize(number, unit, size, maxWidth, maxCap)
-    val whole = figureWidth(number, unit, big)
-    val left = if (centred) x - whole / 2f else x
-    val used = text(number, left, y, big / s.k, whole + 4f, color, step = 100)
-    if (unit != null) text(unit, left + used + big * UNIT_GAP, y, big * UNIT / s.k, whole - used + 4f, soft)
+    val used = width(number, figureType(big), 100)
+    val rest = unit?.let { width(it, big * UNIT) } ?: 0f
+    val gap = if (unit == null) 0f else big * UNIT_GAP
+    val left = if (centred) x - (used + gap + rest) / 2f else x
+    text(number, left, y, big / s.k, figureWidth(number, unit, big) + 4f, color, step = 100, role = TextRole.FIGURE)
+    if (unit != null) text(unit, left + used + gap, y - figureLift(big, 100), big * UNIT / s.k, rest + 4f, soft)
 }
 
 /** Draws from the system's usage log, or shows [rest] with what there is nothing to draw from. */

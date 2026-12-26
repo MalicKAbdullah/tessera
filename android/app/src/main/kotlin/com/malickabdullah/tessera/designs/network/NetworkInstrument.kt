@@ -338,7 +338,7 @@ object WifiFanInstrument : InstrumentDesign() {
             text(speed, card.centerX(), base, 24f, card.width() - 40f, soft, align = Paint.Align.CENTER)
             base -= capHeight(type(24f)) + 11f
         }
-        text(word, card.centerX(), base, 40f, card.width() - 36f, step = 100, align = Paint.Align.CENTER)
+        text(word, card.centerX(), base, 40f, card.width() - 36f, step = 100, align = Paint.Align.CENTER, role = TextRole.FIGURE)
         val floor = base - capHeight(type(40f), 100) - 12f
 
         // Four parts for four bars: the dot and three arcs.
@@ -388,7 +388,7 @@ object SignalPegsInstrument : InstrumentDesign() {
             text(carrier, card.centerX(), base, 27f, card.width() - 40f, soft, align = Paint.Align.CENTER, keep = 0.9f, role = TextRole.NAME)
             base -= capHeight(type(27f)) + 16f
         }
-        text(word, card.centerX(), base, 40f, card.width() - 36f, step = 100, align = Paint.Align.CENTER)
+        text(word, card.centerX(), base, 40f, card.width() - 36f, step = 100, align = Paint.Align.CENTER, role = TextRole.FIGURE)
         val floor = base - capHeight(type(40f), 100) - 16f
         pegs(RectF(card.left + 20f, top + 2f, card.right - 20f, floor), level)
     }

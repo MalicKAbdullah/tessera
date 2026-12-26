@@ -17,6 +17,7 @@ import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
+import com.malickabdullah.tessera.engine.TextRole
 import com.malickabdullah.tessera.engine.Toggle
 import com.malickabdullah.tessera.engine.WidgetAction
 import com.malickabdullah.tessera.engine.mix
@@ -273,7 +274,7 @@ object HabitButtonInstrument : InstrumentDesign() {
         }
         val face = if (pressed) y else y - 3f
         val print = if (pressed) onAccent else if (palette.dark) 0xFF23211D.toInt() else ink
-        mid("$run", x, face - r * 0.15f, 96f, r * 1.3f, print, step = 100, maxCap = r * 0.68f)
+        mid("$run", x, face - r * 0.15f, 96f, r * 1.3f, print, step = 100, maxCap = r * 0.68f, role = TextRole.FIGURE)
         mid("in a row", x, face + r * 0.48f, 26f, r * 1.3f, print, maxCap = r * 0.2f)
         tap(
             RectF(x - r, y - r, x + r, y + r), WidgetAction.intent(s.context, WidgetAction.Kind.HABIT, s.choice(habitChoice.key)),
