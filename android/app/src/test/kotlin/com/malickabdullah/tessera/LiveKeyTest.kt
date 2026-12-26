@@ -14,9 +14,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Placing and refreshing a widget asks its design for a redraw key: one that throws stops both. */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE) // The test photos it may be first to make are shared with the picture tests.
 @Config(sdk = [35])
 class LiveKeyTest {
     @Test
