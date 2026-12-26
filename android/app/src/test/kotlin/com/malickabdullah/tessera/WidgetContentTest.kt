@@ -29,16 +29,18 @@ import com.malickabdullah.tessera.engine.Engine
 import com.malickabdullah.tessera.engine.Instances
 import com.malickabdullah.tessera.engine.PinReceiver
 import com.malickabdullah.tessera.engine.Registry
+import com.malickabdullah.tessera.engine.Renderer
 import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.TickReceiver
 import com.malickabdullah.tessera.security.Vault
 import com.malickabdullah.tessera.widgets.CountdownSmallWidget
 import com.malickabdullah.tessera.widgets.NoteSmallWidget
 import com.malickabdullah.tessera.widgets.PhotoSmallWidget
+import com.malickabdullah.tessera.widgets.SkySmallWidget
 import com.malickabdullah.tessera.widgets.WeatherSmallWidget
 import java.io.File
 import java.time.LocalDate
-import java.time.ZoneId
+import java.time.ZonedDateTime
 import javax.crypto.AEADBadTagException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -61,8 +63,8 @@ class WidgetContentTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val manager get() = AppWidgetManager.getInstance(context)
     private var nextId = 1
-    private val berlin = City("Berlin", "Germany", 52.52, 13.405, ZoneId.of("Europe/Berlin"))
-    private val lahore = City("Lahore", "Pakistan", 31.558, 74.351, ZoneId.of("Asia/Karachi"))
+    private val berlin = City("Berlin", "Germany", 52.52, 13.405, "Europe/Berlin")
+    private val lahore = City("Lahore", "Pakistan", 31.558, 74.351, "Asia/Karachi")
 
     /** What v0.5.0 stored in its one shared document. */
     private val typed = Content.EMPTY.copy(
@@ -258,6 +260,25 @@ class WidgetContentTest {
     fun aCityKeepsItsTimeZoneAndOneSavedWithoutItStillLoads() {
         assertEquals(berlin, City.parse(JSONObject(berlin.toJson().toString())))
         val old = JSONObject("""{"name":"Berlin","region":"Germany","latitude":52.52,"longitude":13.405}""")
-        assertEquals(berlin.copy(zone = null), City.parse(old))
+        assertEquals(berlin.copy(zoneName = null), City.parse(old))
+    }
+
+    @Test
+    fun aTimeZoneThisPhoneDoesNotKnowIsKeptAndStopsNothing() {
+        val sun = place(SkySmallWidget::class.java)
+        val content = WidgetContent.SAMPLE.content.copy(city = berlin.copy(zoneName = "Europe/Not_Yet_Known"))
+        give(sun, content)
+
+        assertEquals(content.city, of(sun).content.city)
+        assertEquals(null, of(sun).content.city!!.zone)
+        TickReceiver().onReceive(context, Intent())
+        val design = Registry.design("sky.window_instrument")
+        val (bitmap, scene) = Renderer.draw(context, design, design.defaults, 170f, 170f, 1f, ZonedDateTime.now(), Data(context).of(of(sun)), Long.MAX_VALUE)
+        bitmap.recycle()
+        assertTrue("${scene.texts.map { it.text }}", scene.texts.any { it.text == "A system update may add it" })
+
+        ContentStore.write(context, ContentOwner.widget(sun), of(sun))
+        assertEquals("Europe/Not_Yet_Known", of(sun).content.city!!.zoneName)
+        assertEquals("Europe/Not_Yet_Known", content.toJson().getJSONObject("city").getString("zone"))
     }
 }

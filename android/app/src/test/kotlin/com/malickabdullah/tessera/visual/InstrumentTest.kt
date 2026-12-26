@@ -15,7 +15,6 @@ import com.malickabdullah.tessera.designs.DotText
 import com.malickabdullah.tessera.designs.instrument.InstrumentDesign.Companion.MARGIN
 import com.malickabdullah.tessera.designs.instrument.InstrumentPalette
 import com.malickabdullah.tessera.engine.AccentColour
-import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Fonts
 import com.malickabdullah.tessera.engine.Registry
 import com.malickabdullah.tessera.engine.Renderer
@@ -30,7 +29,6 @@ import com.malickabdullah.tessera.engine.WidgetDesign
 import com.malickabdullah.tessera.engine.contrastLuminance
 import com.malickabdullah.tessera.engine.liveToggle
 import com.malickabdullah.tessera.engine.themeToggle
-import java.time.ZoneId
 import kotlin.math.ceil
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -76,7 +74,7 @@ class InstrumentTest {
 
     @Test
     fun nothingClipsOrCollidesAndOnlyNamesAreCut() {
-        val cities = listOf(null, City("Thiruvananthapuram Metropolitan Region", "", 8.5, 76.9, ZoneId.of("Asia/Kolkata")), City("القاهرة الجديدة", "", 30.0, 31.5, ZoneId.of("Africa/Cairo")))
+        val cities = listOf(null, City("Thiruvananthapuram Metropolitan Region", "", 8.5, 76.9, "Asia/Kolkata"), City("القاهرة الجديدة", "", 30.0, 31.5, "Africa/Cairo"))
         val failures = sortedSetOf<String>()
         for (design in designs) for ((w, h) in boxes(design)) for (state in Shots.states(design.category) + DataState.LONG + DataState.LONG12) {
             for (font in Fonts.families) for (weight in listOf(font.faces.minOf { it.weight }, font.faces.maxOf { it.weight })) for ((scale, tracking) in listOf(0.8f to -0.05f, 1.3f to 0.2f)) {
@@ -162,11 +160,8 @@ class InstrumentTest {
         }
     }
 
-    /**
-     * One launcher row, the lowest tile that is not one, and the size a widget
-     * is placed at, where the hand of a clock may pass over its numbers.
-     */
-    private fun heights(design: WidgetDesign) = listOf(ROW, 131f) + if (design.category == Category.CLOCK) emptyList() else listOf(170f)
+    /** One launcher row, the lowest tile that is not one, and the size a widget is placed at. */
+    private val heights = listOf(ROW, 131f, 170f)
 
     /**
      * No drawing runs over or under a string, and in one row the main figure
@@ -175,9 +170,10 @@ class InstrumentTest {
     @Test
     fun noDrawingMeetsAStringAndOneRowReads() {
         val failures = sortedSetOf<String>()
-        for (design in designs) for (size in design.sizes - SizeClass.LARGE) for (h in heights(design)) for (state in Shots.states(design.category) + DataState.LONG + DataState.LONG12) {
+        for (design in designs) for (size in design.sizes - SizeClass.LARGE) for (h in heights) for (state in Shots.states(design.category) + DataState.LONG + DataState.LONG12) {
             for (scale in listOf(1f, 1.3f)) for (extras in listOf(true, false)) {
                 val chosen = InstrumentPalette.of(false).applyTo(design.defaults).copy(scale = scale).with(themeToggle.key, "light").with(liveToggle.key, state.live)
+                    .with("hours", if (state == DataState.LONG12) "12" else "24")
                 val style = if (extras) chosen else bare(design, chosen)
                 val at = "${design.id} ${size.id} ${h.toInt()} ${state.id} x$scale${if (extras) "" else " bare"}"
                 val layers = layers(design, style, rowWidth(size), h, state, dark = false)
@@ -240,22 +236,29 @@ class InstrumentTest {
         assertTrue("${failures.size} failures\n" + failures.sorted().joinToString("\n"), failures.isEmpty())
     }
 
-    /** The data of a full widget for a city in [zone], or in one it was stored without. */
-    private class Tokyo(context: Context, zone: ZoneId?) : FixedData(context, DataState.FULL, ScreenshotEnv.photoDir) {
-        override val skyPlace = SkyPlace("Tokyo", 35.69, 139.69, zone)
+    /** The data of a full widget for a city in [zone], one this phone does not know, or none. */
+    private class Tokyo(context: Context, zone: String?) : FixedData(context, DataState.FULL, ScreenshotEnv.photoDir) {
+        override val skyPlace = City("Tokyo", "Japan", 35.69, 139.69, zone).let { SkyPlace(it.name, it.latitude, it.longitude, it.zone, it.zoneName != null) }
     }
 
-    private fun sunWords(id: String, zone: ZoneId?): List<String> {
+    private fun sunWords(id: String, zone: String?): List<String> {
         val design = designs.single { it.id == id }
-        val (bitmap, scene) = Renderer.draw(context, design, design.defaults, 350f, 170f, 1f, Fixed.now, Tokyo(context, zone), Long.MAX_VALUE)
-        bitmap.recycle()
-        return scene.texts.map { it.text }
+        fun texts(w: Float, h: Float, style: Style): List<TextMark> {
+            val (bitmap, scene) = Renderer.draw(context, design, style, w, h, 1f, Fixed.now, Tokyo(context, zone), Long.MAX_VALUE)
+            bitmap.recycle()
+            return scene.texts
+        }
+        for ((w, h) in boxes(design)) for (font in Fonts.families) {
+            val cut = texts(w, h, design.defaults.copy(font = font.key, scale = 1.3f, tracking = 0.2f)).filter { it.cut }
+            assertTrue("$id $zone $w x $h ${font.key}: ${cut.map { it.text }}", cut.isEmpty())
+        }
+        return texts(350f, 170f, design.defaults).map { it.text }
     }
 
     /** The phone is in Berlin at 09:41, where it is 16:41 in Tokyo and the sun sets there at 17:27. */
     @Test
     fun theSunIsToldOnTheCitysClock() {
-        val tokyo = ZoneId.of("Asia/Tokyo")
+        val tokyo = "Asia/Tokyo"
         val window = sunWords("sky.window_instrument", tokyo)
         assertTrue("$window", window.containsAll(listOf("05:35", "17:27", "Sunset in 47 min")))
         val golden = sunWords("sky.golden_instrument", tokyo)
@@ -263,6 +266,8 @@ class InstrumentTest {
         for (id in listOf("sky.window_instrument", "sky.golden_instrument")) {
             val unzoned = sunWords(id, null)
             assertTrue("$unzoned", unzoned.any { it.startsWith("Tap to choose") } && unzoned.none { ':' in it })
+            val unknown = sunWords(id, "Europe/Not_Yet_Known")
+            assertTrue("$unknown", unknown.any { it.startsWith("A system update") } && unknown.none { ':' in it || "choose" in it })
         }
     }
 

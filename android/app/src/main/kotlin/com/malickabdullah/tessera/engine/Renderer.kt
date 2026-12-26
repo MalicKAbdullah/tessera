@@ -60,9 +60,11 @@ object Renderer {
         budget: Long = budget(context),
         /** False draws only the phone's present theme, for a widget that is redrawn anyway before the theme can matter. */
         bothThemes: Boolean = true,
+        /** [R.layout.widget_frame], or a layout with its ids. */
+        frame: Int = R.layout.widget_frame,
     ): RemoteViews {
         val density = context.resources.displayMetrics.density
-        val views = RemoteViews(context.packageName, R.layout.widget_frame)
+        val views = RemoteViews(context.packageName, frame)
         val paired = bothThemes && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             SceneInputs(context, design, style, data, now).followsTheme
         val scene = if (paired) {

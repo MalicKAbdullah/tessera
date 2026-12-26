@@ -97,7 +97,7 @@ object Fixed {
     val zone: ZoneId = ZoneId.of("Europe/Berlin")
     val now: ZonedDateTime = ZonedDateTime.of(2026, 9, 30, 9, 41, 0, 0, zone)
     val today: LocalDate = now.toLocalDate()
-    val berlin = City("Berlin", "Germany", 52.52, 13.405, ZoneId.of("Europe/Berlin"))
+    val berlin = City("Berlin", "Germany", 52.52, 13.405, "Europe/Berlin")
 
     private fun at(day: Long, h: Int, m: Int) = today.plusDays(day).atTime(h, m).atZone(zone).toInstant()
 
@@ -192,7 +192,7 @@ object Fixed {
             ChecklistItem("Renew the international driving permit", false),
             ChecklistItem("Book the accommodation for September", false),
         ),
-        city = City(LONG_CITY, "United Kingdom", 53.22, -4.2, ZoneId.of("Europe/London")),
+        city = City(LONG_CITY, "United Kingdom", 53.22, -4.2, "Europe/London"),
     )
 
     val longEvents = events.map { it.copy(title = "Quarterly ${it.title} with the Wednesday working group", location = "Conference Room Wolfgang") }
@@ -293,7 +293,7 @@ open class FixedData(context: Context, state: DataState, private val photoDir: F
         DataState.LONG, DataState.LONG12 -> CalendarState(true, Fixed.longEvents)
         else -> CalendarState(true, Fixed.events)
     }
-    override val skyPlace = if (empty) null else SkyPlace(Fixed.berlin.name, Fixed.berlin.latitude, Fixed.berlin.longitude, Fixed.berlin.zone)
+    override val skyPlace = if (empty) null else SkyPlace(Fixed.berlin.name, Fixed.berlin.latitude, Fixed.berlin.longitude, Fixed.berlin.zone, zoned = true)
     override val storage = StorageState(256_000_000_000, 81_400_000_000)
     override val memory = MemoryState(12_000_000_000, 4_600_000_000, false, 900_000_000)
     override val network = if (state == DataState.STALE) {

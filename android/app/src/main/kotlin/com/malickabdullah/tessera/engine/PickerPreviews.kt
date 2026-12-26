@@ -9,6 +9,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import com.malickabdullah.tessera.R
 import com.malickabdullah.tessera.data.Data
 import java.time.ZonedDateTime
 
@@ -52,7 +53,7 @@ object PickerPreviews {
                 val views = Renderer.build(
                     context, Registry.design(binding.designId), binding.style,
                     slot.size.widthDp.toFloat(), slot.size.heightDp.toFloat(), click = null, now,
-                    data.of(Engine.showcase(context, slot.category)),
+                    data.of(Engine.showcase(context, slot.category)), frame = R.layout.widget_preview,
                 )
                 // Refused once an app has sent too many in an hour; the work's backoff tries the rest again.
                 if (!manager.setWidgetPreview(slot.component(context), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, views)) {

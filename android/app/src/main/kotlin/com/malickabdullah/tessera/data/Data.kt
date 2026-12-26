@@ -44,7 +44,7 @@ open class Data private constructor(
     open val air: AirState? by lazy { content.city?.let { AirSource.read(context, it) } }
     open val nextAlarm: NextAlarm? by shared { AlarmSource.read(context) }
     open val calendar: CalendarState by shared { CalendarSource.read(context) }
-    open val skyPlace: SkyPlace? by lazy { content.city?.let { SkyPlace(it.name, it.latitude, it.longitude, it.zone) } }
+    open val skyPlace: SkyPlace? by lazy { content.city?.let { SkyPlace(it.name, it.latitude, it.longitude, it.zone, zoned = it.zoneName != null) } }
     open val storage: StorageState by shared { StorageSource.read(context) }
     open val memory: MemoryState by shared { MemorySource.read(context) }
     open val network: NetworkState by shared { NetworkSource.read(context) }

@@ -122,7 +122,7 @@ Each face must be heavier than the one before it.
   and fixed values for it in `visual/Fixtures.kt`.
 - What the user gave a widget (city, note, countdown, photos) is that widget's
   own. A city carries its time zone: sun times are told on the city's clock
-  (`InstrumentSun`), and a city stored without a zone is asked for again.
+  (`InstrumentSun`), and a city without a zone, or with one this phone does not know, says so.
   `s.data.content`, `s.data.photos`, `s.data.weather` and
   `s.data.skyPlace` are already those of the widget being drawn. In
   `data/Data.kt` a reading that is the same for every widget is `by shared`,

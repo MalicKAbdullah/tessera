@@ -5,6 +5,7 @@ import android.content.Context
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.zone.ZoneRulesException
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -13,20 +14,33 @@ data class City(
     val region: String,
     val latitude: Double,
     val longitude: Double,
-    /** The city's clock. Null in content saved before cities carried one, and where the city search knows none. */
-    val zone: ZoneId?,
+    /** The name of the city's time zone. Null in content saved before cities carried one, and where the city search knows none. */
+    val zoneName: String?,
 ) {
+    /**
+     * The city's clock, or null where this phone's list of time zones is older
+     * than the name. The name is kept as it came, so a system update brings the clock.
+     */
+    val zone: ZoneId?
+        get() = zoneName?.let {
+            try {
+                ZoneId.of(it)
+            } catch (_: ZoneRulesException) {
+                null
+            }
+        }
+
     /** Identifies the place a cached forecast belongs to. */
     val key: String get() = "$latitude,$longitude"
 
     fun toJson(): JSONObject = JSONObject().put("name", name).put("region", region).put("latitude", latitude).put("longitude", longitude)
-        .put("zone", zone?.id ?: JSONObject.NULL)
+        .put("zone", zoneName ?: JSONObject.NULL)
 
     companion object {
         fun parse(json: JSONObject) =
             City(
                 json.getString("name"), json.getString("region"), json.getDouble("latitude"), json.getDouble("longitude"),
-                if (json.isNull("zone")) null else ZoneId.of(json.getString("zone")),
+                if (json.isNull("zone")) null else json.getString("zone"),
             )
     }
 }

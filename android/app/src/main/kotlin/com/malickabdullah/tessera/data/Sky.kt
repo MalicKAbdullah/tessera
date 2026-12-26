@@ -10,6 +10,8 @@ data class SkyPlace(
     val name: String,
     val latitude: Double,
     val longitude: Double,
-    /** Null for a city stored without one; see [City.zone]. */
+    /** See [City.zone]. */
     val zone: ZoneId?,
+    /** Whether the city has a time zone, known to this phone or not. */
+    val zoned: Boolean,
 )

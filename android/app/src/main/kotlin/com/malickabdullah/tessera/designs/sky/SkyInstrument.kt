@@ -44,7 +44,7 @@ abstract class InstrumentSky : InstrumentDesign() {
 
     protected fun key(scene: SceneInputs, bucketMinutes: Int): String {
         val place = scene.data.skyPlace
-        return "${place?.latitude},${place?.longitude}|${place?.name}|${place?.zone}|${scene.now.toLocalDate()}|" +
+        return "${place?.latitude},${place?.longitude}|${place?.name}|${place?.zone}|${place?.zoned}|${scene.now.toLocalDate()}|" +
             "${scene.now.toEpochSecond() / (bucketMinutes * 60)}|${scene.now.zone.id}|${scene.use24h}"
     }
 
@@ -54,12 +54,17 @@ abstract class InstrumentSky : InstrumentDesign() {
 
 /**
  * Widgets of times the sun keeps over the city, told on the city's own clock.
- * A city stored without its time zone has to be chosen again: a time on the
- * phone's clock would pass for the city's.
+ * Without that clock they say so, since a time on the phone's would pass for
+ * the city's: a city stored without a time zone has to be chosen again, and
+ * one whose zone is newer than the phone's list waits for a system update.
  */
 abstract class InstrumentSun : InstrumentSky() {
     final override fun InstrumentKit.sky(place: SkyPlace) {
-        val zone = place.zone ?: return notice(name, "No time zone for ${place.name}", "Tap to choose the city again")
+        val zone = place.zone ?: return if (place.zoned) {
+            notice(name, "This phone does not know the city's time zone", "A system update may add it")
+        } else {
+            notice(name, "The city has no time zone yet", "Tap to choose it again")
+        }
         sun(place, s.now.withZoneSameInstant(zone))
     }
 

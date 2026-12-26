@@ -24,6 +24,7 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -51,7 +52,12 @@ object ClockLcdInstrument : InstrumentClock() {
         val glass = mix(palette.well, palette.face, if (palette.dark) 0.8f else 0.55f)
         flat(screen, glass, 22f)
         val dated = s.flag(Extra.date.key) && h >= 220f
-        val bottom = if (dated) screen.bottom - 46f else screen.bottom - 14f
+        // The line under the figures: the date, and the half of the day on a 12-hour clock.
+        val under = listOfNotNull(
+            if (dated) s.now.format(DateTimeFormatter.ofPattern("EEE d MMM")) else null,
+            if (s.use24h) null else half(),
+        ).joinToString("  ")
+        val bottom = if (under.isEmpty()) screen.bottom - 14f else screen.bottom - max(46f, capHeight(type(28f)) + 28f)
         val top = screen.top + 14f
         val hours = s.now.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH" else "h")).padStart(2, ' ')
         val minutes = s.now.format(DateTimeFormatter.ofPattern("mm"))
@@ -66,10 +72,7 @@ object ClockLcdInstrument : InstrumentClock() {
                 digit(figure.digitToIntOrNull(), RectF(x, y, x + width, y + height), color, mix(glass, palette.ink, 0.05f))
             }
         }
-        if (!s.use24h) text(half(), screen.right - 14f, top + 24f, 22f, 48f, soft, align = Paint.Align.RIGHT)
-        if (dated) {
-            text(s.now.format(DateTimeFormatter.ofPattern("EEE d MMM")), midX, screen.bottom - 16f, 28f, screen.width() - 24f, soft, align = Paint.Align.CENTER)
-        }
+        if (under.isNotEmpty()) text(under, midX, screen.bottom - 16f, 28f, screen.width() - 24f, soft, align = Paint.Align.CENTER)
     }
 
     private fun InstrumentKit.half() = s.now.format(DateTimeFormatter.ofPattern("a"))
@@ -217,15 +220,21 @@ object ClockDayInstrument : InstrumentClock() {
             }
         }
         val hub = r * 0.48f
+        val now = at(s.now.hour + s.now.minute / 60f)
         // The hours stand between the daylight and the hub, once there is room for them.
-        if (r - 68f >= hub) {
+        val rim = r - 42f
+        val room = rim - hub - 6f
+        if (room >= 18f) {
+            val size = fit("18", type(InstrumentKit.NUMERAL), room)
+            val out = (hub + rim) / 2f
             for (hour in listOf(0, 6, 12, 18)) {
                 val a = at(hour.toFloat())
-                numeral("$hour", midX + (r - 56f) * cos(a), midY + (r - 56f) * sin(a), soft)
+                // The hour the hand would run through is left out; the hand points at its mark.
+                if (cos(a - now) > 0f && out * abs(sin(a - now)) < room / 2f + 7f) continue
+                mid("$hour", midX + out * cos(a), midY + out * sin(a), size / s.k, room, soft)
             }
         }
         disc(midX, midY, hub, palette.solid)
-        val now = at(s.now.hour + s.now.minute / 60f)
         line(midX + (hub + 4f) * cos(now), midY + (hub + 4f) * sin(now), midX + (r - 12f) * cos(now), midY + (r - 12f) * sin(now), 9f, ink)
         mid(s.now.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH:mm" else "h:mm")), midX, midY, 50f, hub * 1.74f, palette.onSolid, step = 100)
     }
