@@ -14,14 +14,9 @@ Beautiful widgets for your home screen, from clocks and weather to battery and c
 
 <table>
   <tr>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/1-dark.webp"><img src="docs/screenshots/1-light.webp" alt="An Android home screen with a flip clock, thermometer, battery gauge, tear-off calendar and sunset widget from Tessera." width="100%"></picture></td>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/2-dark.webp"><img src="docs/screenshots/2-light.webp" alt="The Tessera gallery with placed widgets, ten accent colours, category tabs and a flip clock shown dark and light." width="100%"></picture></td>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/3-dark.webp"><img src="docs/screenshots/3-light.webp" alt="The editor with a battery gauge preview above theme, label, font and weight controls." width="100%"></picture></td>
-  </tr>
-  <tr>
-    <td align="center">Home screen</td>
-    <td align="center">Widget gallery</td>
-    <td align="center">Widget editor</td>
+    <td width="33%"><img src="docs/pictures/1.webp" alt="Tessera: Beautiful home screen widgets" width="100%"></td>
+    <td width="33%"><img src="docs/pictures/2.webp" alt="Tessera: Time, weather, battery and more" width="100%"></td>
+    <td width="33%"><img src="docs/pictures/3.webp" alt="Tessera: Pick a colour, everything matches" width="100%"></td>
   </tr>
 </table>
 
@@ -42,14 +37,9 @@ Tessera is a free, open-source set of home screen widgets for Android. Put a clo
 
 <table>
   <tr>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/4-dark.webp"><img src="docs/screenshots/4-light.webp" alt="A home screen with a dial clock, water counter, framed photo, day counter and checklist, with a teal accent." width="100%"></picture></td>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/5-dark.webp"><img src="docs/screenshots/5-light.webp" alt="Two battery widgets with storage, memory and mobile speed on a home screen." width="100%"></picture></td>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/6-dark.webp"><img src="docs/screenshots/6-light.webp" alt="Golden hour, moon phase, a six-day forecast, wind and air pressure on a home screen." width="100%"></picture></td>
-  </tr>
-  <tr>
-    <td align="center">Another accent colour</td>
-    <td align="center">Battery and device</td>
-    <td align="center">Sun, moon and weather</td>
+    <td width="33%"><img src="docs/pictures/4.webp" alt="Tessera: Good looking in light and dark" width="100%"></td>
+    <td width="33%"><img src="docs/pictures/5.webp" alt="Tessera: Style each one your way" width="100%"></td>
+    <td width="33%"><img src="docs/pictures/6.webp" alt="Tessera: Catch the golden hour" width="100%"></td>
   </tr>
 </table>
 
