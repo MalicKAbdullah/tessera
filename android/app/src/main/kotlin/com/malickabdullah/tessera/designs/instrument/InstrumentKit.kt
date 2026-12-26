@@ -207,6 +207,27 @@ class InstrumentKit(val s: Scene, shrink: Float = 1f) {
         return fitted
     }
 
+    /**
+     * The size of a main figure whose room would hold it at [full]: a share of
+     * that, so that it stands clear of the object round it. One already no
+     * larger than [SMALL_FIGURE_DP] at the usual text size stays, to be read
+     * before the lines beside it.
+     */
+    fun figureType(full: Float) = max(full * FIGURE_SHARE, min(full, type(SMALL_FIGURE_DP / unit)))
+
+    /** How far a main figure is raised to stand in the middle of the room it would fill at [full]. */
+    fun figureLift(full: Float, step: Int = 0) = (capHeight(full, step) - capHeight(figureType(full), step)) / 2f
+
+    /** Draws a main figure built of shapes, [height] high about ([x], [y]), at the share of its room that type of that height gets. */
+    fun figureShapes(x: Float, y: Float, height: Float, shapes: InstrumentKit.() -> Unit) {
+        val full = height / capHeight(1f)
+        val share = figureType(full) / full
+        c.save()
+        c.scale(share, share, x, y)
+        shapes()
+        c.restore()
+    }
+
     private val turn = Matrix()
 
     /** Draws [lettering] about (0, 0), moved to ([x], [y]) and turned by [angle]. */
@@ -225,6 +246,7 @@ class InstrumentKit(val s: Scene, shrink: Float = 1f) {
      * user's size is applied, and the text shrinks to [keep] of that, or to
      * the smallest legible size, before it ends in an ellipsis. Only a [TextRole.NAME]
      * may do that: anything else cut makes [InstrumentDesign] lay the widget out with less.
+     * A [TextRole.FIGURE] is fitted the same way and then set at [figureType], in the middle of that room.
      */
     fun text(
         text: String, x: Float, y: Float, size: Float, maxWidth: Float,
@@ -233,10 +255,15 @@ class InstrumentKit(val s: Scene, shrink: Float = 1f) {
     ): Float {
         val wanted = type(size)
         val least = max(min(MIN_TEXT_DP / unit, wanted), wanted * keep)
-        val p = paint(max(least, fit(text, wanted, maxWidth, step, maxCap)), color, step, align)
+        val full = max(least, fit(text, wanted, maxWidth, step, maxCap))
+        if (role == TextRole.FIGURE) return line(text, x, y - figureLift(full, step), maxWidth, paint(figureType(full), color, step, align), role)
+        return line(text, x, y, maxWidth, paint(full, color, step, align), role)
+    }
+
+    private fun line(text: String, x: Float, y: Float, maxWidth: Float, p: Paint, role: TextRole): Float {
         val shown = TextFit.ellipsize(text, maxWidth) { measure(it, p) }
         val width = measure(shown, p)
-        val left = when (align) {
+        val left = when (p.textAlign) {
             Paint.Align.LEFT -> x
             Paint.Align.CENTER -> x - width / 2f
             Paint.Align.RIGHT -> x - width
@@ -316,6 +343,8 @@ class InstrumentKit(val s: Scene, shrink: Float = 1f) {
         private const val MIN_TEXT_DP = 9f
         private const val PARAGRAPH_DP = 11f
         private const val LINE = 1.22f
+        private const val FIGURE_SHARE = 0.88f
+        private const val SMALL_FIGURE_DP = 28f
 
         /** Tile edge to the object. */
         const val EDGE = 18f

@@ -15,6 +15,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.RemoteViews
+import androidx.lifecycle.Lifecycle
 import com.malickabdullah.tessera.data.City
 import com.malickabdullah.tessera.data.Content
 import com.malickabdullah.tessera.data.ContentKind
@@ -114,6 +115,10 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
             "bind" -> result.success(bind(call))
             "canPin" -> result.success(AppWidgetManager.getInstance(activity).isRequestPinAppWidgetSupported)
             "pin" -> result.success(pin(call))
+            "showHome" -> {
+                showHome()
+                result.success(null)
+            }
             "content" -> result.success(ContentStore.read(activity, owner(call)).toJson().toString())
             "setContent" -> {
                 setContent(call)
@@ -289,6 +294,12 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
         val preview = Renderer.build(activity, design, style, size.widthDp.toFloat(), size.heightDp.toFloat(), null, data = previewData(design, content))
         val extras = Bundle().apply { putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, preview) }
         return manager.requestPinAppWidget(slot.component(activity), extras, callback)
+    }
+
+    /** Only from a window the user still sees: they may have gone on to another app by the time it is asked for. */
+    private fun showHome() {
+        if (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        activity.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     private fun previewData(design: WidgetDesign, content: WidgetContent?) =

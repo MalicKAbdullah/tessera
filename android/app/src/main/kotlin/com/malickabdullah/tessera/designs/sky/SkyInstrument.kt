@@ -141,7 +141,7 @@ object DaylightInstrument : InstrumentSun() {
             if (set != null) text(clock(set, zone), arcRight - 16f, horizon + 34f, 26f, half, soft, align = Paint.Align.RIGHT)
         }
         if (word != null) text(word, centre, valueBase - tall - 14f, 27f, room, soft, align = Paint.Align.CENTER)
-        text(headline, centre, valueBase, size / s.k, room, step = 100, align = Paint.Align.CENTER)
+        text(headline, centre, valueBase, size / s.k, room, step = 100, align = Paint.Align.CENTER, role = TextRole.FIGURE)
         if (named) text(place.name, centre, valueBase + 38f, 24f, room, soft, align = Paint.Align.CENTER, role = TextRole.NAME)
     }
 }
@@ -207,7 +207,7 @@ object GoldenInstrument : InstrumentSun() {
         line(midX - r * 0.72f, horizon + 12f, midX + r * 0.72f, horizon + 12f, 7f, accent)
         line(midX - r * 0.34f, horizon + 26f, midX + r * 0.34f, horizon + 26f, 7f, accent)
         text(word, midX, wordBase, 26f, room, soft, align = Paint.Align.CENTER)
-        text(value, midX, valueBase, size / s.k, room, step = 100, align = Paint.Align.CENTER)
+        text(value, midX, valueBase, size / s.k, room, step = 100, align = Paint.Align.CENTER, role = TextRole.FIGURE)
         if (ended) {
             val other = if (running) "since ${clock(window.start, zone)}" else "to ${clock(window.end, zone)}"
             text(other, midX, endBase, 26f, room, align = Paint.Align.CENTER)
@@ -276,7 +276,7 @@ object MoonInstrument : InstrumentSky() {
             .forEach { (dx, dy, size) -> dot(midX + dx * r, y + dy * r, size * r, seas) }
         c.restore()
         val room = card.width() - 28f
-        if (shared) text("${(phase.illumination * 100).roundToInt()}% lit", midX, shareBase, 38f, room, step = 100, align = Paint.Align.CENTER)
+        if (shared) text("${(phase.illumination * 100).roundToInt()}% lit", midX, shareBase, 38f, room, step = 100, align = Paint.Align.CENTER, role = TextRole.FIGURE)
         if (named) text(phase.name, midX, nameBase, 24f, room, soft, align = Paint.Align.CENTER)
     }
 }

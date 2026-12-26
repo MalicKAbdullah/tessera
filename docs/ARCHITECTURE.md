@@ -226,7 +226,9 @@ screen therefore show the same pixels.
 
 - **From the app:** `pin` calls `requestPinAppWidget` on the slot for the
   chosen size with a mutable callback to `PinReceiver`, which binds the new id
-  to the design and style.
+  to the design and style. The editor then brings the home screen to the front
+  (`showHome`): a launcher places pinned widgets only once it is in front, and
+  one that finds several waiting can crash and lose them all.
 - **From the launcher picker:** providers declare `ConfigureActivity` with
   `reconfigurable`, so the configure screen opens as the widget is added and
   again from the launcher's long-press menu. It is the Flutter gallery

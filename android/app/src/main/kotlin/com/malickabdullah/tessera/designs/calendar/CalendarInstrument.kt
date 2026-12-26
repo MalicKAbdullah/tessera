@@ -10,6 +10,7 @@ import com.malickabdullah.tessera.designs.instrument.reading
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.SizeClass
+import com.malickabdullah.tessera.engine.TextRole
 import java.time.format.DateTimeFormatter
 
 /** Today as the top sheet of a tear-off pad. */
@@ -44,7 +45,7 @@ object CalendarTearInstrument : InstrumentDesign() {
         val weekdayBase = pad.bottom - 24f
         val top = header + 18f
         val bottom = if (weekday != null) weekdayBase - capHeight(type(30f)) - 16f else pad.bottom - 18f
-        mid("${s.now.dayOfMonth}", midX, (top + bottom) / 2f, 220f, pad.width() - 30f, step = 100, maxCap = bottom - top)
+        mid("${s.now.dayOfMonth}", midX, (top + bottom) / 2f, 220f, pad.width() - 30f, step = 100, maxCap = bottom - top, role = TextRole.FIGURE)
         if (weekday != null) {
             text(weekday, midX, weekdayBase, 30f, pad.width() - 30f, soft, align = android.graphics.Paint.Align.CENTER)
         }

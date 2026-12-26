@@ -182,9 +182,13 @@ class PinActionState extends ConsumerState<PinAction> {
     if (!accepted) HapticFeedback.heavyImpact();
   }
 
+  /// The launcher holds pinned widgets back until it is in front, then places
+  /// them as one batch; a batch that needs more than one new page can crash it
+  /// and lose them all. Going home for each widget keeps every batch to one.
   void _arrived() {
     setState(() => state = PinState.placed);
     HapticFeedback.mediumImpact();
+    ref.read(engineProvider).showHome();
     Future.delayed(const Duration(milliseconds: 1900), () {
       if (mounted) context.go('/');
     });

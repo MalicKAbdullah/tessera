@@ -273,6 +273,9 @@ enum class TextRole {
     /** A figure or the widget's own words; part of one is wrong or useless. */
     WORDS,
 
+    /** The value the widget exists for, read first and set larger than anything else on it. */
+    FIGURE,
+
     /** A name or sentence from outside the app, of any length: an event, a track, a note. It may end in an ellipsis. */
     NAME,
 

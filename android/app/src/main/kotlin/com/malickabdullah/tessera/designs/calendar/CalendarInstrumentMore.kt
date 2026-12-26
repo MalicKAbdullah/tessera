@@ -47,7 +47,7 @@ object CalendarWallInstrument : InstrumentDesign() {
         var top = card.top + 14f
         // Too narrow for seven columns: the day of the month alone.
         if (w < 280f) {
-            mid("${today.dayOfMonth}", midX, midY + 14f, 120f, card.width() - 24f, step = 200)
+            mid("${today.dayOfMonth}", midX, midY + 14f, 120f, card.width() - 24f, step = 200, role = TextRole.FIGURE)
             text(today.format(DateTimeFormatter.ofPattern("MMMM")), midX, card.top + 36f, 28f, card.width() - 20f, soft, align = Paint.Align.CENTER)
             return
         }
@@ -221,14 +221,14 @@ object CalendarTicketInstrument : InstrumentEvents() {
         val counting = countdown(event)
         if (h < 220f) {
             val room = ticket.width() - 36f
-            mid(clock(event.begin), midX, ticket.top + ticket.height() * 0.34f, 62f, room, accentPrint, step = 200)
+            mid(clock(event.begin), midX, ticket.top + ticket.height() * 0.34f, 62f, room, accentPrint, step = 200, role = TextRole.FIGURE)
             text(event.title, midX, ticket.bottom - 20f, 34f, room, step = 100, align = Paint.Align.CENTER, keep = 0.8f, role = TextRole.NAME)
         } else if (w >= h * 1.4f) {
             val tear = ticket.left + ticket.width() * 0.34f
             perforation(tear, ticket.top, tear, ticket.bottom)
             val stub = tear - ticket.left - 28f
             val x = (ticket.left + tear) / 2f
-            mid(clock(event.begin), x, ticket.centerY(), 62f, stub, accentPrint, step = 200)
+            mid(clock(event.begin), x, ticket.centerY(), 62f, stub, accentPrint, step = 200, role = TextRole.FIGURE)
             text(day(date), x, ticket.centerY() - 56f, 28f, stub, soft, align = Paint.Align.CENTER)
             text("to ${clock(event.end)}", x, ticket.centerY() + 70f, 28f, stub, soft, align = Paint.Align.CENTER)
             val from = tear + 28f
@@ -247,7 +247,7 @@ object CalendarTicketInstrument : InstrumentEvents() {
             val tear = ticket.top + ticket.height() * 0.4f
             perforation(ticket.left, tear, ticket.right, tear)
             val room = ticket.width() - 32f
-            mid(clock(event.begin), midX, (ticket.top + tear) / 2f, 70f, room, accentPrint, step = 200, maxCap = (tear - ticket.top) * 0.55f)
+            mid(clock(event.begin), midX, (ticket.top + tear) / 2f, 70f, room, accentPrint, step = 200, maxCap = (tear - ticket.top) * 0.55f, role = TextRole.FIGURE)
             text(counting ?: day(date), midX, ticket.bottom - 18f, 27f, room, soft, align = Paint.Align.CENTER)
             paragraph(event.title, RectF(ticket.left + 16f, tear + 12f, ticket.right - 16f, ticket.bottom - 52f), 36f, step = 100, align = Paint.Align.CENTER, role = TextRole.NAME)
         }
@@ -390,7 +390,7 @@ object CalendarGlassInstrument : InstrumentDesign() {
         val room = card.right - 12f - left
         val at = left + room / 2f
         val days = today.lengthOfYear() - today.dayOfYear
-        mid("${(gone * 100).toInt()}%", at, waist, 90f, room, step = 200)
+        mid("${(gone * 100).toInt()}%", at, waist, 90f, room, step = 200, role = TextRole.FIGURE)
         if (h < 250f) return
         if (s.flag(Extra.label.key)) text("${today.year}", at, waist - 60f, 30f, room, soft, align = Paint.Align.CENTER)
         if (s.flag(Extra.daysLeft.key)) {

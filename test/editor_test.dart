@@ -193,6 +193,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('On your home screen'), findsOneWidget);
+    expect(engine.homeShown, 1);
 
     await tester.pumpAndSettle(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 2));

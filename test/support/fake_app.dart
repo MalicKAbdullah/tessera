@@ -233,6 +233,12 @@ class FakeEngine extends Engine {
     SizeInfo size,
     WidgetContent? content,
   ) => Future.value(pinAccepted);
+
+  /// How often the app sent the user to the home screen.
+  int homeShown = 0;
+
+  @override
+  Future<void> showHome() async => homeShown++;
 }
 
 /// Documents kept in memory, as JSON round-trips like the encrypted vault.

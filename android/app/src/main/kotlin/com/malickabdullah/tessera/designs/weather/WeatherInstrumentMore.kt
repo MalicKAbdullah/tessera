@@ -61,7 +61,7 @@ object RecorderInstrument : InstrumentForecast() {
             return
         }
         val head = card.top + 66f
-        val used = text("${shown(weather.temperature)}°", card.left + 24f, head, 64f, card.width() * 0.3f, step = 100)
+        val used = text("${shown(weather.temperature)}°", card.left + 24f, head, 64f, card.width() * 0.3f, step = 100, role = TextRole.FIGURE)
         // A narrow tile has the reading and its trace.
         val aside = if (w < 320f) emptyList() else listOfNotNull(
             place(weather)?.let { it to TextRole.NAME },
@@ -135,7 +135,7 @@ object RainGaugeInstrument : InstrumentForecast() {
         val unit = if (imperial) "in of rain" else "mm of rain"
 
         if (w < NARROW_TILE) {
-            mid(amount, midX, midY - 16f, 100f, card.width() - 24f, step = 100)
+            mid(amount, midX, midY - 16f, 100f, card.width() - 24f, step = 100, role = TextRole.FIGURE)
             text(unit, midX, card.bottom - 18f, 26f, card.width() - 20f, soft, align = Paint.Align.CENTER)
             return
         }
@@ -159,18 +159,18 @@ object RainGaugeInstrument : InstrumentForecast() {
         val left = tube.right + 40f
         val room = card.right - 16f - left
         if (h < LOW_TILE) {
-            mid(amount, left, midY - 18f, 100f, room, step = 100, align = Paint.Align.LEFT)
+            mid(amount, left, midY - 18f, 100f, room, step = 100, align = Paint.Align.LEFT, role = TextRole.FIGURE)
             text(unit, left, card.bottom - 16f, 25f, room, soft)
             return
         }
         val where = place(weather)
         if (where == null && !s.flag(Extra.rainTimes.key)) {
             // Alone, the amount takes the middle of the space beside the tube.
-            mid(amount, left + room / 2f, midY - 20f, 150f, room, step = 100)
+            mid(amount, left + room / 2f, midY - 20f, 150f, room, step = 100, role = TextRole.FIGURE)
             text(unit, left + room / 2f, midY + 84f, 30f, room, soft, align = Paint.Align.CENTER)
             return
         }
-        text(amount, left, card.top + 100f, 100f, room, step = 100)
+        text(amount, left, card.top + 100f, 100f, room, step = 100, role = TextRole.FIGURE)
         text(unit, left, card.top + 134f, 25f, room, soft)
         var base = card.bottom - 20f
         where?.let {
@@ -254,11 +254,11 @@ object CompassInstrument : InstrumentForecast() {
         val print = InstrumentPalette.LIGHT.ink
         val quiet = InstrumentPalette.LIGHT.soft
         if (r < 70f) {
-            mid(speed, midX, midY, 58f, hub * 1.7f, print, step = 200)
+            mid(speed, midX, midY, 58f, hub * 1.7f, print, step = 200, role = TextRole.FIGURE)
             return
         }
         val gusted = r >= 100f && gusts != null
-        mid(speed, midX, midY - if (gusted) 14f else 8f, 58f, hub * 1.5f, print, step = 200)
+        mid(speed, midX, midY - if (gusted) 14f else 8f, 58f, hub * 1.5f, print, step = 200, role = TextRole.FIGURE)
         mid(unit, midX, midY + if (gusted) 20f else 30f, 21f, hub * 1.5f, quiet)
         if (gusted) mid(checkNotNull(gusts), midX, midY + 42f, 18f, hub * 1.3f, quiet)
     }
@@ -284,7 +284,7 @@ object UvMeterInstrument : InstrumentForecast() {
         val reading = uv.roundToInt()
         val band = WeatherMath.uvLabel(uv)
         if (w < NARROW_TILE) {
-            mid("$reading", midX, midY - 16f, 100f, card.width() - 24f, step = 200)
+            mid("$reading", midX, midY - 16f, 100f, card.width() - 24f, step = 200, role = TextRole.FIGURE)
             text("UV $band", midX, card.bottom - 18f, 26f, card.width() - 20f, step = 100, align = Paint.Align.CENTER)
             return
         }
@@ -297,14 +297,14 @@ object UvMeterInstrument : InstrumentForecast() {
         val left = card.left + 140f
         val room = card.right - 14f - left
         if (h < LOW_TILE) {
-            mid("$reading", left + room / 2f, midY - 18f, 100f, room, step = 200)
+            mid("$reading", left + room / 2f, midY - 18f, 100f, room, step = 200, role = TextRole.FIGURE)
             text(band, left + room / 2f, card.bottom - 16f, 28f, room, step = 100, align = Paint.Align.CENTER)
             return
         }
         val titled = s.flag(Extra.label.key)
         val timed = s.flag(Extra.until.key)
         if (titled) text("UV index", left, card.top + 46f, 25f, room, soft)
-        mid("$reading", left + room / 2f, midY - 14f, 130f, room, step = 200)
+        mid("$reading", left + room / 2f, midY - 14f, 130f, room, step = 200, role = TextRole.FIGURE)
         text(band, left + room / 2f, midY + 68f, 30f, room, step = 100, align = Paint.Align.CENTER)
         val change = hours.firstOrNull { WeatherMath.uvLabel(it.uv) != band }
         if (timed && change != null) {
@@ -348,7 +348,7 @@ object HygrometerInstrument : InstrumentForecast() {
         }
         needle(midX, pivotY, start + sweep * weather.humidity / 100f, r - 20f)
         pivot(midX, pivotY)
-        text("${weather.humidity}%", midX, figureBase, 70f, card.width() - 40f, step = 200, align = Paint.Align.CENTER, maxCap = figureBase - pivotY - 18f)
+        text("${weather.humidity}%", midX, figureBase, 70f, card.width() - 40f, step = 200, align = Paint.Align.CENTER, maxCap = figureBase - pivotY - 18f, role = TextRole.FIGURE)
         if (titled) text("Humidity", midX, labelBase, 23f, card.width() - 30f, soft, align = Paint.Align.CENTER)
         if (felt) text("Feels ${WeatherKit.deg(s, weather.feelsLike)}", midX, feltBase, 25f, card.width() - 30f, step = 100, align = Paint.Align.CENTER)
     }
@@ -390,10 +390,10 @@ object BarometerInstrument : InstrumentForecast() {
             pivot(midX, midY)
         }
         if (r < 70f) {
-            mid(figure, midX, midY, 52f, r * 1.4f, step = 200)
+            mid(figure, midX, midY, 52f, r * 1.4f, step = 200, role = TextRole.FIGURE)
             return
         }
-        mid(figure, midX, midY + r * 0.48f, 52f, r * 1.0f, step = 200)
+        mid(figure, midX, midY + r * 0.48f, 52f, r * 1.0f, step = 200, role = TextRole.FIGURE)
         mid(unit, midX, midY + r * 0.76f, 22f, r * 0.7f, soft)
     }
 }
@@ -428,7 +428,7 @@ object AirTunerInstrument : InstrumentDesign() {
         val top = card.top + if (titled) 52f else 16f
         val named = window.top - 12f
         val figure = named - 36f
-        mid("$index", midX, (top + figure) / 2f, 130f, room, step = 200, maxCap = figure - top)
+        mid("$index", midX, (top + figure) / 2f, 130f, room, step = 200, maxCap = figure - top, role = TextRole.FIGURE)
         text(kind.name(index), midX, named, 30f, room, step = 100, align = Paint.Align.CENTER)
 
         face(window, palette.solid, 18f)

@@ -66,10 +66,12 @@ object ClockLcdInstrument : InstrumentClock() {
         val height = (bottom - top - gap) / 2f
         val width = min(height * 0.9f, (screen.width() - 68f) / 2f)
         listOf(hours to ink, minutes to accent).forEachIndexed { row, (figures, color) ->
-            figures.forEachIndexed { i, figure ->
-                val x = midX - width - 17f + i * (width + 34f)
-                val y = top + row * (height + gap)
-                digit(figure.digitToIntOrNull(), RectF(x, y, x + width, y + height), color, mix(glass, palette.ink, 0.05f))
+            val y = top + row * (height + gap)
+            figureShapes(midX, y + height / 2f, height) {
+                figures.forEachIndexed { i, figure ->
+                    val x = midX - width - 17f + i * (width + 34f)
+                    digit(figure.digitToIntOrNull(), RectF(x, y, x + width, y + height), color, mix(glass, palette.ink, 0.05f))
+                }
             }
         }
         if (under.isNotEmpty()) text(under, midX, screen.bottom - 16f, 28f, screen.width() - 24f, soft, align = Paint.Align.CENTER)
@@ -84,17 +86,19 @@ object ClockLcdInstrument : InstrumentClock() {
         val colon = 34f
         val height = min(screen.height() - 28f, 150f)
         val width = min(height * 0.56f, (screen.width() - aside - 32f - 2 * gap - colon) / 4f)
-        var x = screen.centerX() - aside / 2f - (4 * width + 2 * gap + colon) / 2f
+        val centre = screen.centerX() - aside / 2f
         val off = mix(glass, palette.ink, 0.05f)
-        for ((figures, color) in listOf(hours to ink, minutes to accent)) {
-            for (figure in figures) {
-                digit(figure.digitToIntOrNull(), RectF(x, midY - height / 2f, x + width, midY + height / 2f), color, off)
-                x += width + gap
+        figureShapes(centre, midY, height) {
+            var x = centre - (4 * width + 2 * gap + colon) / 2f
+            for ((figures, color) in listOf(hours to ink, minutes to accent)) {
+                for (figure in figures) {
+                    digit(figure.digitToIntOrNull(), RectF(x, midY - height / 2f, x + width, midY + height / 2f), color, off)
+                    x += width + gap
+                }
+                x += colon - gap
             }
-            x += colon - gap
+            for (side in listOf(-1, 1)) dot(centre, midY + side * height * 0.18f, 6f, ink)
         }
-        x = screen.centerX() - aside / 2f
-        for (side in listOf(-1, 1)) dot(x, midY + side * height * 0.18f, 6f, ink)
         if (!s.use24h) text(half(), screen.right - 14f, midY - height / 2f + 18f, 22f, aside - 4f, soft, align = Paint.Align.RIGHT)
     }
 
@@ -162,7 +166,7 @@ object ClockRulerInstrument : InstrumentClock() {
         val shown = listOf(s.now.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH" else "h")), s.now.format(DateTimeFormatter.ofPattern("mm")))
         val size = fit("00", 120f, window - 24f, step = 100, maxCap = height * 0.62f)
         listOf(top, bottom).zip(shown).forEach { (strip, figures) ->
-            mid(figures, midX, strip.centerY(), size / s.k, window - 16f, onAccent, step = 100)
+            mid(figures, midX, strip.centerY(), size / s.k, window - 16f, onAccent, step = 100, role = TextRole.FIGURE)
         }
     }
 
@@ -236,7 +240,7 @@ object ClockDayInstrument : InstrumentClock() {
         }
         disc(midX, midY, hub, palette.solid)
         line(midX + (hub + 4f) * cos(now), midY + (hub + 4f) * sin(now), midX + (r - 12f) * cos(now), midY + (r - 12f) * sin(now), 9f, ink)
-        mid(s.now.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH:mm" else "h:mm")), midX, midY, 50f, hub * 1.74f, palette.onSolid, step = 100)
+        mid(s.now.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH:mm" else "h:mm")), midX, midY, 50f, hub * 1.74f, palette.onSolid, step = 100, role = TextRole.FIGURE)
     }
 }
 
@@ -385,7 +389,7 @@ object ClockAlarmInstrument : InstrumentClock() {
             mid("No alarm", x, y, 34f, room, soft)
             return
         }
-        mid(time(at.toLocalTime()), x, y, 62f, room, step = 100)
+        mid(time(at.toLocalTime()), x, y, 62f, room, step = 100, role = TextRole.FIGURE)
         if (weekday != null) mid(weekday, x, y - r * 0.42f, 24f, room * 0.8f, soft)
         if (left != null) mid(left, x, y + r * 0.42f, 24f, room * 0.8f, soft)
     }
@@ -440,7 +444,7 @@ object ClockWordsInstrument : InstrumentClock() {
         // Too small for the grid's letters to be read: the lit words alone.
         if (min(w, h) < 250f) {
             val spoken = words.drop(2).joinToString(" ") { it.text }
-            paragraph(spoken, RectF(panel.left + 12f, panel.top + 10f, panel.right - 12f, panel.bottom - 10f), 60f, palette.onSolid, step = 100, align = Paint.Align.CENTER)
+            paragraph(spoken, RectF(panel.left + 12f, panel.top + 10f, panel.right - 12f, panel.bottom - 10f), 60f, palette.onSolid, step = 100, align = Paint.Align.CENTER, role = TextRole.FIGURE)
             return
         }
         val step = (panel.width() - 32f) / WordGrid.rows.first().length

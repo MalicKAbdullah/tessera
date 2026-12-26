@@ -95,7 +95,7 @@ object ScreenDialInstrument : InstrumentDesign() {
                 // Hours over minutes: the two lines stay large inside the ring.
                 val hours = "${use.today.minutes / 60}h"
                 val minutes = "${"%02d".format(use.today.minutes % 60)}m"
-                mid(hours, card.centerX(), y - r * 0.17f, 46f, inside, step = 100, maxCap = r * 0.27f)
+                mid(hours, card.centerX(), y - r * 0.17f, 46f, inside, step = 100, maxCap = r * 0.27f, role = TextRole.FIGURE)
                 mid(minutes, card.centerX(), y + r * 0.22f, 32f, inside, soft, maxCap = r * 0.2f)
             }
         }

@@ -53,6 +53,12 @@ fonts, sizes, the provider and its slot all follow from the list.
   live key leaves it out. The main value has no switch.
 - **Text is measured, never assumed.** `text`, `mid` and `paragraph` apply the
   user's font, weight, size and spacing, and shrink to the room they are given.
+- **The main figure has a share of its room.** Set it with
+  `role = TextRole.FIGURE` (`figure`, `reading` and the counter wheels do). It
+  is fitted to its room, then set at 88% of that size in the middle of the room,
+  so lay the rest out as if it filled it. A figure at or under 28 dp at the
+  usual text size keeps its full size, and none is brought below that. Numbers
+  on a scale and secondary lines are plain text.
 - **Never a cut value.** `InstrumentDesign` lays a widget out before it draws
   it. If a string is cut, meets another or leaves the tile, it leaves out as few
   extras as will do, the last in `options` first, and then sets the main value
@@ -89,6 +95,7 @@ units, never larger margins, so derive positions from `w`, `h`, `midX` and
 | `numeral` | A number printed on a scale |
 | `drop` | Water |
 | `text`, `mid`, `paragraph` | One line on a baseline, one line centred, wrapped text |
+| `figureShapes` | A main figure made of shapes, at the size type would get |
 | `turned` | Lettering along a dial, where the layout check can follow it |
 | `fit`, `width`, `capHeight`, `type` | Measuring at the user's type |
 | `time` | A time on the user's clock |

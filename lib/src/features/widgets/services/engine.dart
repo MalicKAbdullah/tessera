@@ -127,6 +127,10 @@ class Engine {
     'size': size.id,
   }))!;
 
+  /// Brings the home screen to the front, unless the user has already left
+  /// the app.
+  Future<void> showHome() => _channel.invokeMethod('showHome');
+
   Future<void> finishConfigure(
     String design,
     WidgetStyle style,
