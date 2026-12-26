@@ -14,9 +14,9 @@ Beautiful widgets for your home screen, from clocks and weather to battery and c
 
 <table>
   <tr>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/1-dark.webp"><img src="docs/screenshots/1-light.webp" alt="An Android home screen with Tessera clock, battery and calendar widgets." width="100%"></picture></td>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/2-dark.webp"><img src="docs/screenshots/2-light.webp" alt="The Tessera gallery of widget designs grouped by category." width="100%"></picture></td>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/3-dark.webp"><img src="docs/screenshots/3-light.webp" alt="The editor with a widget preview above font, colour and background controls." width="100%"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/1-dark.webp"><img src="docs/screenshots/1-light.webp" alt="An Android home screen with a flip clock, thermometer, battery gauge, tear-off calendar and sunset widget from Tessera." width="100%"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/2-dark.webp"><img src="docs/screenshots/2-light.webp" alt="The Tessera gallery with placed widgets, ten accent colours, category tabs and a flip clock shown dark and light." width="100%"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/3-dark.webp"><img src="docs/screenshots/3-light.webp" alt="The editor with a battery gauge preview above theme, label, font and weight controls." width="100%"></picture></td>
   </tr>
   <tr>
     <td align="center">Home screen</td>
@@ -33,23 +33,21 @@ Tessera is a free, open-source set of home screen widgets for Android. Put a clo
 - **Weather**: temperature, the week ahead, rain, wind, UV, humidity, pressure and air quality for a city you type.
 - **Sun and moon**: sunrise, sunset, golden hour and the moon tonight.
 - **Calendar and dates**: today, the month, your next event and days left to a date.
-- **Battery**: your phone, its last day, and connected earbuds or watch.
-- **Phone and network**: storage, memory, quick switches, live speed, data used, Wi-Fi and signal.
+- **Phone and network**: battery, connected earbuds or watch, storage, memory, live speed, data used and signal.
 - **Screen time**: today, the week, top apps, unlocks and notifications.
 - **Habits and health**: habits, steps and glasses of water, with buttons that work from the home screen.
 - **Music, notes and photos**: player controls, checklists, notes, quotes and framed photos.
-- **One look**: pick one accent colour, light or dark, and every widget matches. Each can still have its own font, weight and size.
-- **Only what you want**: switch off the extra lines on a widget and keep the main figure.
+- **One look**: pick one accent colour, light or dark, and every widget matches. Each can still have its own font, weight and size, and you can switch off the extra lines.
 - **Easy on the battery**: widgets redraw when something changes, and rest while the screen is off.
 
 <table>
   <tr>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/4-dark.webp"><img src="docs/screenshots/4-light.webp" alt="A home screen with Tessera widgets in a different font and colour." width="100%"></picture></td>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/5-dark.webp"><img src="docs/screenshots/5-light.webp" alt="Battery, storage and memory widgets on a home screen." width="100%"></picture></td>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/6-dark.webp"><img src="docs/screenshots/6-light.webp" alt="Sun, moon phase and weather widgets on a home screen." width="100%"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/4-dark.webp"><img src="docs/screenshots/4-light.webp" alt="A home screen with a dial clock, water counter, framed photo, day counter and checklist, with a teal accent." width="100%"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/5-dark.webp"><img src="docs/screenshots/5-light.webp" alt="Two battery widgets with storage, memory and mobile speed on a home screen." width="100%"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/6-dark.webp"><img src="docs/screenshots/6-light.webp" alt="Golden hour, moon phase, a six-day forecast, wind and air pressure on a home screen." width="100%"></picture></td>
   </tr>
   <tr>
-    <td align="center">A second style</td>
+    <td align="center">Another accent colour</td>
     <td align="center">Battery and device</td>
     <td align="center">Sun, moon and weather</td>
   </tr>
