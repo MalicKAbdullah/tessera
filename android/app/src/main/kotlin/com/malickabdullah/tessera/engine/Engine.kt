@@ -69,7 +69,8 @@ object Engine {
         val design = Registry.design(binding.designId)
         val sizes = WidgetSizes.of(manager.getAppWidgetOptions(id), slot.size, context.landscape)
         val own = own(context, id, slot, data)
-        manager.updateAppWidget(id, views(context, design, binding.style, sizes, WidgetTap.pendingIntent(context, id), now, own))
+        val click = TapTargets.pendingIntent(context, id, binding.tap, now)
+        manager.updateAppWidget(id, views(context, design, binding.style, sizes, click, now, own, WidgetTap.pendingIntent(context, id)))
         Instances.setLastKey(context, id, key(SceneInputs(context, design, binding.style, own, now)))
         if (Signal.BATTERY in design.signalsFor(binding.style) && !data.battery.charging) Work.armChargingTrigger(context)
     }
@@ -85,8 +86,8 @@ object Engine {
         manager.updateAppWidget(
             id,
             Renderer.build(
-                context, design, binding.style, size.width, size.height, WidgetTap.pendingIntent(context, id), now,
-                own(context, id, slot, data), bothThemes = false,
+                context, design, binding.style, size.width, size.height, TapTargets.pendingIntent(context, id, binding.tap, now), now,
+                own(context, id, slot, data), bothThemes = false, editor = WidgetTap.pendingIntent(context, id),
             ),
         )
     }
@@ -114,9 +115,10 @@ object Engine {
         click: PendingIntent?,
         now: ZonedDateTime,
         data: Data,
+        editor: PendingIntent? = click,
     ): RemoteViews {
         val budget = Renderer.budget(context) / sizes.size
-        val one = { size: SizeF -> Renderer.build(context, design, style, size.width, size.height, click, now, data, budget) }
+        val one = { size: SizeF -> Renderer.build(context, design, style, size.width, size.height, click, now, data, budget, editor = editor) }
         return when {
             sizes.size == 1 -> one(sizes.single())
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> RemoteViews(sizes.associateWith(one))

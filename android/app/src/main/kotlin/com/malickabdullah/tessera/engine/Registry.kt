@@ -62,6 +62,7 @@ object Registry {
             JSONArray(
                 Category.entries.filter { c -> designs.any { it.category == c } }.map { c ->
                     JSONObject().put("id", c.id).put("label", c.label)
+                        .put("pages", JSONArray(TapTargets.offered(context, c).map { JSONObject().put("id", it.id).put("label", it.label) }))
                 },
             ),
         )
@@ -78,6 +79,7 @@ object Registry {
                         .put("name", d.name)
                         .put("blurb", d.blurb)
                         .put("motion", d.motion ?: JSONObject.NULL)
+                        .put("takesEveryTap", d.takesEveryTap)
                         .put(
                             "sizes",
                             JSONArray(

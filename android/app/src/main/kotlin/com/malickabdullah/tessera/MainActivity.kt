@@ -21,6 +21,7 @@ import com.malickabdullah.tessera.engine.LiveService
 import com.malickabdullah.tessera.engine.PickerPreviews
 import com.malickabdullah.tessera.engine.Slots
 import com.malickabdullah.tessera.engine.Style
+import com.malickabdullah.tessera.engine.TapChoice
 import com.malickabdullah.tessera.engine.WidgetTap
 import com.malickabdullah.tessera.engine.Work
 import io.flutter.embedding.android.FlutterActivity
@@ -29,11 +30,13 @@ import io.flutter.embedding.engine.FlutterEngine
 open class MainActivity : FlutterActivity() {
     private companion object {
         const val REQUEST_PHOTOS = 0x7E55
+        const val REQUEST_TEXT = 0x7E56
     }
 
     private var channel: EngineChannel? = null
     private var lastBattery: String? = null
     private var onPhotosPicked: ((List<Uri>) -> Unit)? = null
+    private var onTextPicked: ((Uri?) -> Unit)? = null
 
     /** While the app is open, battery changes redraw live widgets and previews immediately. */
     private val batteryReceiver = object : BroadcastReceiver() {
@@ -110,8 +113,20 @@ open class MainActivity : FlutterActivity() {
         startActivityForResult(intent, REQUEST_PHOTOS)
     }
 
+    /** The document picker, which grants read access to the chosen file only. */
+    fun pickText(onPicked: (Uri?) -> Unit) {
+        onTextPicked = onPicked
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/*"), REQUEST_TEXT)
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_TEXT) {
+            val picked = onTextPicked ?: return
+            onTextPicked = null
+            picked(data?.data.takeIf { resultCode == RESULT_OK })
+            return
+        }
         if (requestCode != REQUEST_PHOTOS) return
         // A process recreated while the picker was open has no caller left to answer.
         val picked = onPhotosPicked ?: return
@@ -151,8 +166,8 @@ class ConfigureActivity : MainActivity() {
     override fun launchTarget(): Map<String, Any> = mapOf("mode" to "configure", "id" to widgetId)
 
     /** [content] is null for a design that shows nothing of the user's own. */
-    fun complete(designId: String, style: Style, content: WidgetContent?) {
-        Instances.put(this, widgetId, Binding(designId, style))
+    fun complete(designId: String, style: Style, content: WidgetContent?, tap: TapChoice?) {
+        Instances.put(this, widgetId, Binding(designId, style, tap = tap))
         if (content != null) ContentStore.write(this, ContentOwner.widget(widgetId), content)
         Engine.render(this, widgetId)
         Engine.onPlacementChanged(this)

@@ -45,7 +45,7 @@ object MusicRecordInstrument : InstrumentDesign() {
 
     override fun InstrumentKit.draw() {
         val media = s.data.media ?: return notice("Music", "Notification access is off", "Tap to allow it")
-        val track = media.track ?: return notice("Music", "Nothing is playing", "Start something and it appears")
+        val track = media.track ?: return notice("Music", "Nothing is playing", "Start something and it appears", opensEditor = false)
         if (oneRow) return strip(track)
         val edge = InstrumentKit.EDGE
         // The record needs a tile wider than it is high; a squarer one keeps the track and its buttons.

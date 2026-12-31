@@ -2,6 +2,7 @@ package com.malickabdullah.tessera.designs.clock
 
 import android.graphics.Paint
 import android.graphics.RectF
+import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
@@ -92,19 +93,24 @@ object ClockWords : DrawnClock() {
     override val sizes = listOf(SizeClass.SMALL, SizeClass.LARGE)
     override val defaults = Style.of("mono", 500, text = 0xFFEAF0FF, accent = 0xFF8FB3FF, background = 0xFF0F1A2B)
 
-    override fun liveKey(scene: SceneInputs) = "${scene.now.hour}:${scene.now.minute}|${scene.data.exactAlarms}"
+    override val toggles = listOf(Extra.nextAlarmOff)
+
+    override fun liveKey(scene: SceneInputs) = "${scene.now.hour}:${scene.now.minute}|${scene.data.exactAlarms}${alarmKey(scene)}"
 
     override fun clock(s: Scene) {
-        if (s.w < 240f) small(s) else grid(s)
         val b = s.box
+        val alarmH = alarmHeight(s)
+        val words = RectF(b.left, b.top, b.right, b.bottom - alarmH)
+        if (s.w < 240f) small(s, words) else grid(s, words)
+        // Between the two lower minute dots.
+        if (alarmH > 0f) alarmLine(s, b.centerX(), b.bottom - alarmH / 2f + 2f, b.width() - 24f, centred = true)
         val dots = s.now.minute % 5
         val corners = listOf(b.left + 3f to b.top + 3f, b.right - 3f to b.top + 3f, b.right - 3f to b.bottom - 3f, b.left + 3f to b.bottom - 3f)
         corners.forEachIndexed { i, (x, y) -> s.canvas.drawCircle(x, y, 2.2f, s.fill(if (i < dots) s.accent else s.ink(0.1f))) }
     }
 
     /** The full letter grid with the phrase lit, in cells that fill the box. */
-    private fun grid(s: Scene) {
-        val b = s.box
+    private fun grid(s: Scene, b: RectF) {
         val inset = 8f
         val cell = min((b.width() - 2 * inset) / WordClock.COLS, (b.height() - 2 * inset) / WordClock.grid.size)
         val left = b.centerX() - cell * WordClock.COLS / 2f
@@ -124,8 +130,7 @@ object ClockWords : DrawnClock() {
      * 2×2 is too small for a readable 11-letter grid: the lit phrase is set
      * large, one part per line, over the grid as a faint texture.
      */
-    private fun small(s: Scene) {
-        val b = s.box
+    private fun small(s: Scene, b: RectF) {
         val cell = min(b.width() / WordClock.COLS, b.height() / WordClock.grid.size)
         val texture = s.paint(cell * 0.6f, s.ink(0.06f), weight = 400, align = Paint.Align.CENTER, tracking = 0f)
         val gx = b.centerX() - cell * WordClock.COLS / 2f

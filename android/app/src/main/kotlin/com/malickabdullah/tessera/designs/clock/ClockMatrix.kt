@@ -5,6 +5,7 @@ import android.graphics.RectF
 import android.view.Gravity
 import com.malickabdullah.tessera.designs.DotText
 import com.malickabdullah.tessera.designs.Kit
+import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.ClockText
 import com.malickabdullah.tessera.engine.Scene
@@ -26,6 +27,7 @@ object ClockMatrix : DrawnClock() {
         hourFormatToggle,
         Toggle.Switch("pulse", "Pulsing LED", true),
         Toggle.Switch("track", "Day track", true),
+        Extra.nextAlarmOff,
     )
     override val motion = "The LED beside the date pulses once a second."
 
@@ -54,7 +56,8 @@ object ClockMatrix : DrawnClock() {
 
         val track = s.flag("track") && s.h >= 120f
         val tall = s.h >= 300f
-        val footerH = (if (track) 16f else 0f) + (if (tall) 16f else 0f)
+        val alarmH = alarmHeight(s)
+        val footerH = (if (track) 16f else 0f) + (if (tall) 16f else 0f) + alarmH
         val area = RectF(b.left, b.top + headerH + 6f, b.right, b.bottom - footerH)
         // Square boxes stack hours over minutes, so the digits use the height instead of one thin row.
         val stacked = s.h >= s.w * 0.8f
@@ -90,6 +93,7 @@ object ClockMatrix : DrawnClock() {
             digits(s, "mm", colon + cell, baseline, p)
         }
 
+        if (alarmH > 0f) alarmLine(s, b.left, b.bottom - footerH + alarmH / 2f, b.width())
         if (track) drawDayTrack(s, RectF(b.left, b.bottom - 8f, b.right, b.bottom))
         if (tall) {
             val week = s.now.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)

@@ -25,7 +25,8 @@ Gallery / Editor ── MethodChannel ──▶  EngineChannel ─▶ Registry (
 | `Slots.kt` | One `AppWidgetProvider` per category × size (`Slot`); enables only slots some design fills. |
 | `Instances.kt` | Per-`appWidgetId` binding (design id + `Style`, in the vault) and the last live key. |
 | `Engine.kt` | Resolves an id to its binding, renders it per launcher size, and decides what to redraw. |
-| `WidgetSizes.kt` | `WidgetSizes`: the boxes a launcher lays a widget out in. `WidgetTap`: the per-widget tap intent. |
+| `WidgetSizes.kt` | `WidgetSizes`: the boxes a launcher lays a widget out in. `WidgetTap`: the intent that opens a widget's editor. |
+| `TapTarget.kt` | `TapChoice`: what the user chose a widget's tap to open. `TapTargets`: the phone pages offered per category and the click's `PendingIntent`. |
 | `Renderer.kt` | Draws the surface and design into a bitmap, attaches overlays, returns `RemoteViews`. |
 | `Scene.kt` | The drawing API a design gets: canvas in dp, paints, fitting, overlays. |
 | `Style.kt` | v2 style JSON (mirror of `widget_style.dart`). |
@@ -107,7 +108,7 @@ The engine stores the key per instance and redraws only when it changes.
 | **Calendar changes** (WorkManager content-URI trigger on `CalendarContract.CONTENT_URI`) | Runs a few seconds after any event is added, edited or removed, even with the app closed; redraws `Signal.CALENDAR` designs and re-arms itself (triggers are one-shot). Armed only while READ_CALENDAR is granted. |
 | **Live service** (`LiveService`, 2 s, foreground service) | Runs only while a placed widget has the Live option on, and ticks only while the screen is on and unlocked; see [instrument.md](instrument.md). |
 | **App foreground** (`MainActivity.onResume`) | Redraws everything; a runtime battery receiver redraws on every level/plug change while the app is open. |
-| **System events** (`SystemEventsReceiver`) | Boot, package update, time set, time zone and locale changes run `Engine.restore` on a worker thread (`goAsync`): enable slots, schedule the jobs, redraw every widget and re-arm the ticker, without the app being opened. |
+| **System events** (`SystemEventsReceiver`) | Boot, package update, time set, time zone and locale changes run `Engine.restore` on a worker thread (`goAsync`): enable slots, schedule the jobs, redraw every widget and re-arm the ticker, without the app being opened. A fully removed app does the same. |
 
 A render, refresh or tick pass draws each widget on its own: one that throws
 keeps its last bitmap and is logged, the rest are still drawn, and the ticker
@@ -162,7 +163,7 @@ images are never deleted.
 
 ### Content per widget
 
-What the user gives a widget (a city, a note or checklist, a countdown, photos)
+What the user gives a widget (a city, a note or checklist, own quotes, a countdown, photos)
 belongs to that placed widget. `ContentStore` keeps one vault document per
 owner: `contents/<widget id>`, or `contents/draft.<kind>` for the next widget
 of a `ContentKind`, filled in before it is placed. `Data.of(content)` gives each
@@ -170,8 +171,9 @@ widget its own view while the phone's readings are shared across a pass.
 
 - The editor's `contentProvider` is keyed by what is being edited. A placed
   widget is saved shortly after each edit; content chosen in the launcher's
-  configure step travels with `finishConfigure`, and a pinned widget's with
-  the pin callback, which also empties the draft.
+  configure step travels with `finishConfigure`. A pinned widget's waits in
+  `contents/pin.<token>` for the pin callback, which carries only the token (the
+  content can be larger than an intent holds) and also empties the draft.
 - A new widget's main button names what is missing until there is something
   to show (`ContentKind.isIn`).
 - Previews of a design that belongs to no widget use the newest widget's
@@ -236,7 +238,18 @@ screen therefore show the same pixels.
 - **Changing the design** of a placed widget: its editor's "Change design"
   opens the same filtered gallery (`/widget/<id>/designs`) and binds the
   design tapped.
-- **Editing a placed widget:** tapping a widget fires `WidgetTap`'s
+- **What a tap opens:** each placed widget's binding holds the user's choice:
+  its editor (no choice), a page of the phone, or an installed app by its
+  launcher activity. `TapTargets.pages` is the one table of pages per
+  `Category`; the catalog carries those this phone resolves and may start, and
+  every intent in it has a match in the manifest's `<queries>`. A page or app
+  that is gone leaves the tap on the editor, and removing an app redraws the
+  widgets. A widget showing something only its editor settles (a notice) opens
+  the editor whatever the choice (`Scene.needsEditor`). Designs whose own tap
+  zones cover them (`takesEveryTap`) offer no choice. The editor of any widget
+  is reached from the gallery's "On your home screen" row and from the
+  launcher's reconfigure.
+- **Editing a placed widget:** its editor tap fires `WidgetTap`'s
   PendingIntent: explicit to `MainActivity`, the widget id as request code
   and extra, immutable, `CLEAR_TOP|SINGLE_TOP` so a running app gets it in
   `onNewIntent`. On a cold start `main()` reads the launch target before
@@ -370,7 +383,7 @@ its colon as two round dots between the hours and the minutes.
 ## Taps inside a widget
 
 A design marks a rectangle with `InstrumentKit.tap`; `Renderer` lays a clickable
-view over it, above the widget's own tap, and `WidgetAction` carries the action
+view over it, above the tap on the rest of the widget, and `WidgetAction` carries the action
 out. Android lets an app switch the torch and control a media session, but not
 toggle Wi-Fi or Bluetooth, so those zones open the system's control.
 

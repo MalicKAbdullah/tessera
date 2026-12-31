@@ -29,6 +29,7 @@ object PhotoFrameInstrument : InstrumentDesign() {
     override fun InstrumentKit.draw() {
         val photo = PhotoKit.pick(s, s.choice(PhotoKit.showToggle.key))
             ?: return resting("Tap to add photos") { area ->
+                s.needsEditor = true
                 face(area, if (palette.dark) palette.face else palette.solid, 24f)
                 flat(RectF(area).apply { inset(22f, 22f) }, palette.well, 12f)
             }

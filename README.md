@@ -31,7 +31,8 @@ Tessera is a free, open-source set of home screen widgets for Android. Put a clo
 - **Phone and network**: battery, connected earbuds or watch, storage, memory, live speed, data used and signal.
 - **Screen time**: today, the week, top apps, unlocks and notifications.
 - **Habits and health**: habits, steps and glasses of water, with buttons that work from the home screen.
-- **Music, notes and photos**: player controls, checklists, notes, quotes and framed photos.
+- **Music, notes and photos**: player controls, checklists, notes, quotes (the built-in set or your own) and framed photos.
+- **Your tap**: a widget opens its editor, a page of your phone or any app you choose.
 - **One look**: pick one accent colour, light or dark, and every widget matches. Each can still have its own font, weight and size, and you can switch off the extra lines.
 - **Easy on the battery**: widgets redraw when something changes, and rest while the screen is off.
 

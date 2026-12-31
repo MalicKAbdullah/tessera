@@ -50,6 +50,7 @@ class PrimaryAction extends ConsumerWidget {
             target.design,
             ref.read(styleProvider(target)),
             _content(ref, target),
+            ref.read(tapProvider(target)),
           ),
       child: const Row(
         mainAxisSize: MainAxisSize.min,
@@ -176,6 +177,7 @@ class PinActionState extends ConsumerState<PinAction> {
           ref.read(styleProvider(widget.target)),
           widget.size,
           _content(ref, widget.target),
+          ref.read(tapProvider(widget.target)),
         );
     if (!mounted) return;
     setState(() => state = accepted ? PinState.confirming : PinState.declined);

@@ -31,6 +31,7 @@ import com.malickabdullah.tessera.engine.PinReceiver
 import com.malickabdullah.tessera.engine.Registry
 import com.malickabdullah.tessera.engine.Renderer
 import com.malickabdullah.tessera.engine.Signal
+import com.malickabdullah.tessera.engine.TapChoice
 import com.malickabdullah.tessera.engine.TickReceiver
 import com.malickabdullah.tessera.security.Vault
 import com.malickabdullah.tessera.widgets.CountdownSmallWidget
@@ -197,6 +198,8 @@ class WidgetContentTest {
         val draft = ContentOwner.draft(ContentKind.NOTE)
         val mine = WidgetContent.EMPTY.copy(content = Content.EMPTY.copy(note = "Rent"))
         ContentStore.write(context, draft, mine)
+        val waiting = ContentOwner.pin(7)
+        ContentStore.write(context, waiting, mine)
         val id = place(NoteSmallWidget::class.java)
         val design = Registry.design("note.classic")
         PinReceiver().onReceive(
@@ -204,10 +207,21 @@ class WidgetContentTest {
             Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                 .putExtra(PinReceiver.EXTRA_DESIGN, design.id)
                 .putExtra(PinReceiver.EXTRA_STYLE, design.defaults.toJson().toString())
-                .putExtra(PinReceiver.EXTRA_CONTENT, mine.toJson().toString()),
+                .putExtra(PinReceiver.EXTRA_CONTENT, "7")
+                .putExtra(PinReceiver.EXTRA_TAP, TapChoice.Page("battery").toJson().toString()),
         )
         assertEquals("Rent", of(id).content.note)
+        assertEquals(TapChoice.Page("battery"), Instances.get(context, id)!!.tap)
         assertEquals(WidgetContent.EMPTY, ContentStore.read(context, draft))
+        assertFalse(Vault.exists(context, waiting.doc))
+    }
+
+    @Test
+    fun whatAPinNeverPlacedKeptIsSwept() {
+        val waiting = ContentOwner.pin(8)
+        ContentStore.write(context, waiting, WidgetContent.SAMPLE)
+        ContentStore.sweep(context)
+        assertFalse(Vault.exists(context, waiting.doc))
     }
 
     private fun damage(doc: String, bytes: ByteArray) =

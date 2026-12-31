@@ -106,6 +106,7 @@ object PedometerInstrument : InstrumentDesign() {
 /** An abacus of glasses: each tap slides a bead across, and a tap below slides it back. */
 object WaterAbacusInstrument : InstrumentDesign() {
     override val id = "habits.abacus_instrument"
+    override val takesEveryTap = true
     override val category = Category.HABITS
     override val name = "Water beads"
     override val blurb = "Slide a bead for every glass. Tap the figure to take one back."

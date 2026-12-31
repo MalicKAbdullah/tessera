@@ -104,6 +104,7 @@ internal object SkyKit {
             x += 6f
         }
         s.canvas.drawText("SET A PLACE", cx, horizon + 22f * s.k, label(s, 10f, s.text, Paint.Align.CENTER))
+        s.needsEditor = true
         s.canvas.drawText(
             "Tap to choose a city",
             cx,

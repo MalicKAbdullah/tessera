@@ -132,13 +132,17 @@ object TypewriterInstrument : InstrumentDesign() {
     override val name = "Typewriter"
     override val blurb = "A new quotation every day, typed on a fresh sheet."
     override val sizes = listOf(SizeClass.WIDE)
-    override val asks = emptyList<ContentField>()
+    override val asks = listOf(ContentField.QUOTES)
     override val options = listOf(Extra.author)
+    override val signals = setOf(Signal.CONTENT)
 
-    override fun liveKey(scene: SceneInputs) = "${scene.now.toLocalDate()}"
+    override fun liveKey(scene: SceneInputs): String {
+        val today = scene.now.toLocalDate()
+        return "$today|${Quotes.shown(scene.data.content, today)}"
+    }
 
     override fun InstrumentKit.draw() {
-        val quote = Quotes.of(s.now.toLocalDate())
+        val quote = Quotes.shown(s.data.content, s.now.toLocalDate()) ?: return notice(name, "No quotes yet", "Tap to add one")
         val sheet = RectF(InstrumentKit.EDGE + 26f, InstrumentKit.EDGE, w - InstrumentKit.EDGE - 26f, h - 44f)
         face(sheet, palette.face, 8f)
         // The roller the sheet comes out of, with a knob at each end.
@@ -147,8 +151,9 @@ object TypewriterInstrument : InstrumentDesign() {
         for (x in listOf(roller.left + 4f, roller.right - 4f)) dot(x, roller.centerY(), 13f, accent)
         line(sheet.left + 20f, roller.top + 7f, sheet.right - 20f, roller.top + 7f, 2f, palette.mute)
         var bottom = sheet.bottom - 22f
-        if (s.flag(Extra.author.key)) {
-            text(quote.author, sheet.right - 22f, sheet.bottom - 24f, 24f, sheet.width() - 44f, soft, align = Paint.Align.RIGHT, role = TextRole.NAME)
+        val author = quote.author.takeIf { s.flag(Extra.author.key) }
+        if (author != null) {
+            text(author, sheet.right - 22f, sheet.bottom - 24f, 24f, sheet.width() - 44f, soft, align = Paint.Align.RIGHT, role = TextRole.NAME)
             bottom -= 34f
         }
         paragraph(quote.text, RectF(sheet.left + 24f, sheet.top + 16f, sheet.right - 24f, bottom), 46f, role = TextRole.NAME)

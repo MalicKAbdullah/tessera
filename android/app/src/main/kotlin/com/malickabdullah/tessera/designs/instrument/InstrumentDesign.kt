@@ -35,6 +35,7 @@ abstract class InstrumentDesign : WidgetDesign {
         val drawn = lay(layouts.firstOrNull { fits(lay(it, Canvas())) } ?: layouts.last(), s.canvas)
         s.texts += drawn.texts
         s.taps += drawn.taps
+        s.needsEditor = drawn.needsEditor
     }
 
     private class Layout(val style: Style, val shrink: Float = 1f)

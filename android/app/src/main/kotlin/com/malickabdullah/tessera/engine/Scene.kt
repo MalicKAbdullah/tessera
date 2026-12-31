@@ -46,9 +46,9 @@ open class SceneInputs(
     /** Whether the tile follows the phone's theme. */
     val followsTheme: Boolean get() = themeToggle in design.toggles && choice(themeToggle.key) == "system"
 
-    /** Whether time reads as 24-hour, honouring the design's [hourFormatToggle]. */
+    /** Whether time reads as 24-hour: the design's [hourFormatToggle], or the phone's setting where it offers none. */
     val use24h: Boolean
-        get() = when (choice(hourFormatToggle.key)) {
+        get() = when (if (hourFormatToggle in design.toggles) choice(hourFormatToggle.key) else null) {
             "24" -> true
             "12" -> false
             else -> DateFormat.is24HourFormat(context)
@@ -82,8 +82,11 @@ class Scene(
 
     val overlays = mutableListOf<Overlay>()
 
-    /** Parts of the widget with their own tap, over the tap that opens the editor. */
+    /** Parts of the widget with their own tap, over the tap on the rest of it. */
     val taps = mutableListOf<TapZone>()
+
+    /** Set by a design that shows something only the widget's editor settles, so a tap goes there whatever the user chose. */
+    var needsEditor = false
 
     /** Every string a [com.malickabdullah.tessera.designs.instrument.InstrumentKit] design set, in dp, in drawing order. */
     val texts = mutableListOf<TextMark>()

@@ -4,8 +4,18 @@ import 'package:flutter/services.dart';
 
 import '../models/catalog.dart';
 import '../models/photo_album.dart';
+import '../models/tap_choice.dart';
 import '../models/widget_content.dart';
 import '../models/widget_style.dart';
+
+/// An app with a launcher icon.
+class InstalledApp {
+  const InstalledApp(this.component, this.label);
+
+  /// The component name of its launcher activity.
+  final String component;
+  final String label;
+}
 
 /// Where the app was opened from.
 sealed class LaunchTarget {
@@ -113,6 +123,32 @@ class Engine {
         'style': jsonEncode(style.toJson()),
       }))!;
 
+  /// Changes what a tap on placed widget [id] opens; false when it has left
+  /// the home screen.
+  Future<bool> setTap(int id, TapChoice? tap) async => (await _channel
+      .invokeMethod<bool>('setTap', {'id': id, 'tap': _encodeTap(tap)}))!;
+
+  static String? _encodeTap(TapChoice? tap) =>
+      tap == null ? null : jsonEncode(tap.toJson());
+
+  /// The installed apps a tap may open, by name.
+  Future<List<InstalledApp>> apps() async => [
+    for (final a
+        in jsonDecode((await _channel.invokeMethod<String>('apps'))!)
+            as List<dynamic>)
+      InstalledApp(
+        (a as Map<String, dynamic>)['component'] as String,
+        a['label'] as String,
+      ),
+  ];
+
+  /// The app's icon as a PNG, or null once it has been uninstalled.
+  Future<Uint8List?> appIcon(String component) =>
+      _channel.invokeMethod<Uint8List>('appIcon', {'component': component});
+
+  /// The bytes of a file the user picks, or null when the pick was cancelled.
+  Future<Uint8List?> pickText() => _channel.invokeMethod<Uint8List>('pickText');
+
   Future<bool> canPin() async => (await _channel.invokeMethod<bool>('canPin'))!;
 
   Future<bool> pin(
@@ -120,8 +156,10 @@ class Engine {
     WidgetStyle style,
     SizeInfo size,
     WidgetContent? content,
+    TapChoice? tap,
   ) async => (await _channel.invokeMethod<bool>('pin', {
     'content': _encode(content),
+    'tap': _encodeTap(tap),
     'design': design,
     'style': jsonEncode(style.toJson()),
     'size': size.id,
@@ -135,8 +173,10 @@ class Engine {
     String design,
     WidgetStyle style,
     WidgetContent? content,
+    TapChoice? tap,
   ) => _channel.invokeMethod('finishConfigure', {
     'content': _encode(content),
+    'tap': _encodeTap(tap),
     'design': design,
     'style': jsonEncode(style.toJson()),
   });

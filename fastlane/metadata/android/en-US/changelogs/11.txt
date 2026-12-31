@@ -1,0 +1,3 @@
+Choose what a tap on a widget opens: Tessera, a page of your phone such as Alarms or Battery settings, or any app.
+Daily quotes can be your own. Type them or pick a text file, one quote per line.
+Four more clocks can show your next alarm. Switch it on under Options.

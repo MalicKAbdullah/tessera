@@ -1,9 +1,13 @@
 package com.malickabdullah.tessera.designs.note
 
+import com.malickabdullah.tessera.data.Content
 import java.time.LocalDate
 
-/** [source] names the work and, where the wording is a translation, the public-domain translator. */
-data class Quote(val text: String, val author: String, val source: String)
+/**
+ * [source] names the work and, where the wording is a translation, the
+ * public-domain translator. The user's own quotes have none, and some no author.
+ */
+data class Quote(val text: String, val author: String?, val source: String?)
 
 /**
  * Bundled quotations for the daily-quote design. Every author died before 1900
@@ -44,6 +48,16 @@ object Quotes {
         Quote("That government of the people, by the people, for the people, shall not perish from the earth.", "Abraham Lincoln", "Gettysburg Address, 1863"),
     )
 
-    /** The quote for [date]: one per calendar day, cycling through the whole set. */
-    fun of(date: LocalDate): Quote = all[Math.floorMod(date.toEpochDay(), all.size.toLong()).toInt()]
+    /** The built-in quote for [date]. */
+    fun of(date: LocalDate): Quote = daily(all, date)
+
+    /** What a widget holding [content] shows on [date]; null when it is to show the user's own quotes and has none. */
+    fun shown(content: Content, date: LocalDate): Quote? = when {
+        !content.ownQuotes -> of(date)
+        content.quotes.isEmpty() -> null
+        else -> daily(content.quotes, date).let { Quote(it.text, it.author, null) }
+    }
+
+    /** One per calendar day, cycling through the whole list. */
+    private fun <T> daily(list: List<T>, date: LocalDate): T = list[Math.floorMod(date.toEpochDay(), list.size.toLong()).toInt()]
 }

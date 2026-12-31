@@ -5,18 +5,22 @@ import com.malickabdullah.tessera.engine.Toggle
 
 /**
  * The secondary lines of Instrument widgets. Each is the user's to switch off,
- * on by default, with one name and key wherever it appears. A widget's main
+ * on by default unless its name says otherwise, with one name and key wherever
+ * it appears. A widget's main
  * value has no switch. A design lists the ones it shows in its options, lays
  * out without the ones that are off, and leaves them out of its live key.
  */
 object Extra {
-    private fun switch(key: String, label: String, signal: Signal? = null) =
-        Toggle.Switch(key, label, default = true, signal = signal)
+    private fun switch(key: String, label: String, signal: Signal? = null, default: Boolean = true) =
+        Toggle.Switch(key, label, default = default, signal = signal)
 
     val date = switch("date", "Date")
     val weekday = switch("weekday", "Weekday")
     val month = switch("month", "Month")
     val nextAlarm = switch("alarm", "Next alarm", Signal.ALARM)
+
+    /** [nextAlarm] for a design that shipped without the line: widgets already placed stay as they are. */
+    val nextAlarmOff = switch("alarm", "Next alarm", Signal.ALARM, default = false)
     val city = switch("city", "City")
     val highLow = switch("highLow", "High and low")
     val rainChance = switch("rainChance", "Rain mark")
@@ -68,7 +72,7 @@ object Extra {
     val details = switch("details", "Details")
 
     val all get() = listOf(
-        date, weekday, month, nextAlarm, city, highLow, rainChance, label, weekTotal, artist, progress, details,
+        date, weekday, month, nextAlarm, nextAlarmOff, city, highLow, rainChance, label, weekTotal, artist, progress, details,
         place, timeLeft, daysLeft, nextEvent, daylight, figures, difference, rainTimes, gusts, until, feelsLike,
         dialWords, times, author, phaseName, litShare, leftToDo, eventNames,
         total, restarted, state, upload, forecast, linkSpeed, carrier, yesterday, waiting, average, goal, count, caption,

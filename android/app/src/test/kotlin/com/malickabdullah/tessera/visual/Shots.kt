@@ -15,6 +15,7 @@ import com.malickabdullah.tessera.engine.Registry
 import com.malickabdullah.tessera.engine.Renderer
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
+import com.malickabdullah.tessera.engine.Toggle
 import com.malickabdullah.tessera.engine.WidgetDesign
 import com.malickabdullah.tessera.engine.liveToggle
 import com.malickabdullah.tessera.engine.luminance
@@ -62,7 +63,10 @@ object Shots {
     }
 
     /** The secondary lines [design] offers to switch off. */
-    fun extras(design: WidgetDesign) = design.toggles.filter { it in Extra.all }
+    fun extras(design: WidgetDesign) = design.toggles.filter { it in Extra.all && (it as Toggle.Switch).default }
+
+    /** The secondary lines [design] offers to switch on. */
+    fun optional(design: WidgetDesign) = design.toggles.filter { it in Extra.all && !(it as Toggle.Switch).default }
 
     fun isLight(style: Style) = style.bg.kind != BgKind.TRANSPARENT && luminance(style.bg.color) > 0.5f
 

@@ -316,8 +316,13 @@ class InstrumentKit(val s: Scene, shrink: Float = 1f) {
         if (lines.last().endsWith('…') && !text.endsWith('…')) s.texts += s.texts.removeAt(s.texts.lastIndex).shortened()
     }
 
-    /** What a widget shows when it has nothing true to draw: its name, what is missing, and what a tap does about it. */
-    fun notice(name: String, message: String, action: String) {
+    /**
+     * What a widget shows when it has nothing true to draw: its name, what is
+     * missing, and what to do about it. [opensEditor] is false where the editor
+     * has nothing to do about it, which leaves the tap to the user's choice.
+     */
+    fun notice(name: String, message: String, action: String, opensEditor: Boolean = true) {
+        if (opensEditor) s.needsEditor = true
         if (oneRow) return message(message, action)
         val card = RectF(EDGE, EDGE, w - EDGE, h - EDGE)
         face(card)

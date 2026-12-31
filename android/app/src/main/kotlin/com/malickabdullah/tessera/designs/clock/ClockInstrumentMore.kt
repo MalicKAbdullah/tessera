@@ -39,9 +39,12 @@ object ClockLcdInstrument : InstrumentClock() {
     override val name = "Digital"
     override val blurb = "A segment display, hours over minutes."
     override val sizes = listOf(SizeClass.SMALL)
-    override val options = listOf(Extra.date, hourFormatToggle)
+    override val options = listOf(Extra.date, Extra.nextAlarmOff, hourFormatToggle)
 
-    override fun liveKey(scene: SceneInputs) = "${super.liveKey(scene)}|${scene.use24h}"
+    override fun liveKey(scene: SceneInputs): String {
+        val alarm = if (scene.flag(Extra.nextAlarmOff.key)) "|${scene.data.nextAlarm?.at}" else ""
+        return "${super.liveKey(scene)}|${scene.use24h}$alarm"
+    }
 
     /** Which of the segments (top, upper right, lower right, bottom, lower left, upper left, middle) each figure lights. */
     private val segments = listOf("1111110", "0110000", "1101101", "1111001", "0110011", "1011011", "1011111", "1110000", "1111111", "1111011")
@@ -52,12 +55,15 @@ object ClockLcdInstrument : InstrumentClock() {
         val glass = mix(palette.well, palette.face, if (palette.dark) 0.8f else 0.55f)
         flat(screen, glass, 22f)
         val dated = s.flag(Extra.date.key) && h >= 220f
+        val rings = s.data.nextAlarm?.takeIf { s.flag(Extra.nextAlarmOff.key) && h >= 220f }
         // The line under the figures: the date, and the half of the day on a 12-hour clock.
         val under = listOfNotNull(
             if (dated) s.now.format(DateTimeFormatter.ofPattern("EEE d MMM")) else null,
             if (s.use24h) null else half(),
         ).joinToString("  ")
-        val bottom = if (under.isEmpty()) screen.bottom - 14f else screen.bottom - max(46f, capHeight(type(28f)) + 28f)
+        val lines = listOfNotNull(under.ifEmpty { null }, rings?.let { "Alarm ${time(it.at.atZone(s.now.zone).toLocalTime())}" })
+        val step = capHeight(type(28f)) + 16f
+        val bottom = if (lines.isEmpty()) screen.bottom - 14f else screen.bottom - max(46f, capHeight(type(28f)) + 28f) - step * (lines.size - 1)
         val top = screen.top + 14f
         val hours = s.now.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH" else "h")).padStart(2, ' ')
         val minutes = s.now.format(DateTimeFormatter.ofPattern("mm"))
@@ -74,7 +80,9 @@ object ClockLcdInstrument : InstrumentClock() {
                 }
             }
         }
-        if (under.isNotEmpty()) text(under, midX, screen.bottom - 16f, 28f, screen.width() - 24f, soft, align = Paint.Align.CENTER)
+        lines.forEachIndexed { i, line ->
+            text(line, midX, screen.bottom - 16f - step * (lines.size - 1 - i), 28f, screen.width() - 24f, soft, align = Paint.Align.CENTER)
+        }
     }
 
     private fun InstrumentKit.half() = s.now.format(DateTimeFormatter.ofPattern("a"))

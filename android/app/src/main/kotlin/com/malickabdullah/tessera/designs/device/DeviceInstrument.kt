@@ -300,6 +300,7 @@ object SwitchKeysInstrument : InstrumentDesign() {
 /** A torch that throws its beam while the flashlight is on; a tap flips it. */
 object FlashlightInstrument : InstrumentDesign() {
     override val id = "device.torch_instrument"
+    override val takesEveryTap = true
     override val category = Category.DEVICE
     override val name = "Flashlight"
     override val blurb = "Tap the torch to light the phone's flash, tap again to put it out."

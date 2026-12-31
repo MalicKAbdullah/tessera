@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:core_theme/core_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -20,6 +21,7 @@ List<Widget> contentControls(List<ContentField> asks, EditTarget target) => [
     switch (field) {
       ContentField.city => WeatherControls(target: target),
       ContentField.note => NoteControls(target: target),
+      ContentField.quotes => QuotesControls(target: target),
       ContentField.checklist => ChecklistControls(target: target),
       ContentField.date => CountdownControls(target: target),
       ContentField.events => EventsControls(target: target),
@@ -69,6 +71,95 @@ class NoteControls extends ConsumerWidget {
             ),
             onChanged: (v) => notifier.edit((c) => c.copyWith(noteAuthor: v)),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Whose quotations a daily quote shows, and the user's own as text.
+class QuotesControls extends ConsumerStatefulWidget {
+  const QuotesControls({super.key, required this.target});
+  final EditTarget target;
+
+  @override
+  ConsumerState<QuotesControls> createState() => _QuotesControlsState();
+}
+
+class _QuotesControlsState extends ConsumerState<QuotesControls> {
+  late final _text = TextEditingController(
+    text: formatQuotes(
+      ref.read(contentProvider(widget.target)).requireValue.quotes,
+    ),
+  );
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _edit(WidgetContent Function(WidgetContent) change) =>
+      ref.read(contentProvider(widget.target).notifier).edit(change);
+
+  Future<void> _pickFile() async {
+    final messenger = ScaffoldMessenger.of(context);
+    void tell(String message) =>
+        messenger.showSnackBar(SnackBar(content: Text(message)));
+    final List<OwnQuote> quotes;
+    try {
+      final bytes = await ref.read(engineProvider).pickText();
+      if (bytes == null || !mounted) return;
+      quotes = quotesFromFile(bytes);
+    } on PlatformException catch (e) {
+      tell('Could not read that file: ${e.message}');
+      return;
+    } on FormatException catch (e) {
+      tell(e.message);
+      return;
+    }
+    _text.text = formatQuotes(quotes);
+    _edit((c) => c.copyWith(quotes: quotes));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final own = ref
+        .watch(contentProvider(widget.target))
+        .requireValue
+        .ownQuotes;
+    return Section(
+      title: 'Quotes',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PillSelector(
+            options: const {false: 'Built-in', true: 'My own'},
+            selected: own,
+            onSelected: (v) => _edit((c) => c.copyWith(ownQuotes: v)),
+          ),
+          if (own) ...[
+            const SizedBox(height: Gap.m),
+            Text(
+              'One quote per line. To add an author, put | and the name '
+              'after the quote',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: Gap.s),
+            TextField(
+              controller: _text,
+              minLines: 4,
+              maxLines: 10,
+              keyboardType: TextInputType.multiline,
+              decoration: const InputDecoration(
+                labelText: 'Your quotes',
+                alignLabelWithHint: true,
+              ),
+              onChanged: (v) =>
+                  _edit((c) => c.copyWith(quotes: parseQuotes(v))),
+            ),
+            QuietButton(label: 'Choose a text file', onTap: _pickFile),
+          ],
         ],
       ),
     );
