@@ -18,6 +18,7 @@ import 'package:tessera/src/features/widgets/models/widget_content.dart';
 import 'package:tessera/src/features/widgets/models/widget_style.dart';
 import 'package:tessera/src/features/widgets/providers/widget_providers.dart';
 import 'package:tessera/src/features/widgets/services/engine.dart';
+import 'package:tessera/src/features/widgets/services/weather_service.dart';
 
 /// A widget the user has not filled in.
 const empty = WidgetContent(
@@ -203,6 +204,25 @@ class FakeEngine extends Engine {
   @override
   Future<Uint8List?> appIcon(String component) async => pixel;
 
+  /// What the next photo pick imports, and how many each pick asked for.
+  List<AlbumPhoto> photos = const [];
+  final List<int> photosAsked = [];
+
+  @override
+  Future<List<AlbumPhoto>> pickPhotos(int max) async {
+    photosAsked.add(max);
+    return photos;
+  }
+
+  @override
+  Future<Uint8List> photoBytes(String id) async => pixel;
+
+  /// The city of every forecast asked for.
+  final List<City> forecasts = [];
+
+  @override
+  Future<void> refreshWeather(City city) async => forecasts.add(city);
+
   /// What the document picker returns; null is a cancelled pick.
   Uint8List? pickedText;
 
@@ -337,6 +357,7 @@ Future<ProviderContainer> fakeContainer(
   IUpdateService? updates,
   StarPrompt? star,
   Catalog designs = catalog,
+  WeatherService? weather,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final sp = await SharedPreferences.getInstance();
@@ -353,6 +374,7 @@ Future<ProviderContainer> fakeContainer(
       updateServiceProvider.overrideWithValue(updates ?? FakeUpdateService()),
       appVersionProvider.overrideWith((ref) => '0.2.1'),
       starPromptProvider.overrideWithValue(star ?? fakeStar()),
+      if (weather != null) weatherServiceProvider.overrideWithValue(weather),
     ],
   );
 }

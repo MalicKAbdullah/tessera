@@ -30,10 +30,19 @@ class SettingsScreen extends ConsumerWidget {
             ],
           ),
           const _Gap(),
-          const SectionHeader(title: 'Updates'),
-          const UpdateTiles(),
-          const _Gap(),
-          const SectionHeader(title: 'About'),
+          const SectionHeader(title: 'Updates and about'),
+          RowGroup(
+            children: [
+              SettingsTile(
+                icon: Icons.new_releases_outlined,
+                title: "What's new",
+                subtitle: 'Changes in each version',
+                onTap: () => openWhatsNew(context, whatsNewAsset),
+              ),
+              const UpdateTiles(),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.smd),
           VaultCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -137,7 +146,8 @@ class UpdateTilesState extends ConsumerState<UpdateTiles> {
   }
 
   @override
-  Widget build(BuildContext context) => RowGroup(
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
     children: [
       SettingsTile(
         icon: Icons.system_update_alt,
@@ -149,6 +159,7 @@ class UpdateTilesState extends ConsumerState<UpdateTiles> {
           onChanged: (on) => setUpdateAutoCheck(ref, on),
         ),
       ),
+      const Divider(height: 1, indent: 68),
       SettingsTile(
         icon: Icons.refresh,
         title: 'Check now',

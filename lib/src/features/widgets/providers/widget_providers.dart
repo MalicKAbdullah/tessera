@@ -97,13 +97,16 @@ class AccentNotifier extends Notifier<Color> {
     final previous = state;
     if (color == previous) return;
     final store = ref.read(storeProvider);
-    for (final d in ref.read(catalogProvider).designs) {
-      final draft = store.draft(d.id);
-      if (d.isThemed && draft != null && draft.accent == previous) {
-        await store.saveDraft(d.id, draft.copyWith(accent: color));
-      }
-    }
+    // Every draft changes before the first await: an accent chosen while they
+    // are being written has to find them all wearing this one.
+    final writes = [
+      for (final d in ref.read(catalogProvider).designs)
+        if (store.draft(d.id) case final draft?
+            when d.isThemed && draft.accent == previous)
+          store.saveDraft(d.id, draft.copyWith(accent: color)),
+    ];
     state = color;
+    await Future.wait(writes);
     await ref.read(engineProvider).setAccent(color);
     ref.invalidate(placedProvider);
   }

@@ -1,0 +1,7 @@
+New
+- What's new page: See what changed in each version, from Settings.
+
+Fixed
+- City search no longer shows results for something you typed earlier.
+- Changing the accent colour quickly updates every widget you are editing.
+- Photo widgets keep to 12 photos on older phones.

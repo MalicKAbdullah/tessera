@@ -15,6 +15,9 @@ final appVersionProvider = FutureProvider<String>(
   (ref) async => (await PackageInfo.fromPlatform()).version,
 );
 
+/// The history of what changed, shipped in the app.
+const whatsNewAsset = 'assets/whats_new.md';
+
 final updateServiceProvider = Provider<IUpdateService>(
   (ref) => GithubUpdateService(owner: 'MalicKAbdullah', repo: 'tessera'),
 );

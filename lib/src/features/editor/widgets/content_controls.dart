@@ -243,6 +243,9 @@ class WeatherControls extends ConsumerStatefulWidget {
 
 class _WeatherControlsState extends ConsumerState<WeatherControls> {
   Timer? _debounce;
+
+  /// Counts what was asked, as answers arrive in any order.
+  int _asked = 0;
   List<City> _results = const [];
   String? _error;
 
@@ -254,6 +257,7 @@ class _WeatherControlsState extends ConsumerState<WeatherControls> {
 
   void _search(String query) {
     _debounce?.cancel();
+    final asked = ++_asked;
     if (query.trim().length < 2) {
       setState(() => _results = const []);
       return;
@@ -263,13 +267,13 @@ class _WeatherControlsState extends ConsumerState<WeatherControls> {
         final found = await ref
             .read(weatherServiceProvider)
             .searchCities(query.trim());
-        if (!mounted) return;
+        if (!mounted || asked != _asked) return;
         setState(() {
           _results = found;
           _error = null;
         });
       } on Exception catch (e) {
-        if (mounted) setState(() => _error = '$e');
+        if (mounted && asked == _asked) setState(() => _error = '$e');
       }
     });
   }
@@ -322,6 +326,8 @@ class _WeatherControlsState extends ConsumerState<WeatherControls> {
                     scale: 0.985,
                     onTap: () {
                       FocusScope.of(context).unfocus();
+                      _debounce?.cancel();
+                      _asked++;
                       setState(() => _results = const []);
                       ref
                           .read(contentProvider(widget.target).notifier)
