@@ -181,7 +181,7 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
         activity.pickPhotos(max) { uris ->
             photoImport.execute {
                 try {
-                    val photos = JSONArray(PhotoStore.import(activity, uris).map { it.toJson() })
+                    val photos = JSONArray(PhotoStore.import(activity, uris, max).map { it.toJson() })
                     main.post { result.success(photos.toString()) }
                 } catch (e: Exception) {
                     main.post { result.error("import", e.message, null) }

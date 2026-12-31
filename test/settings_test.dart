@@ -32,7 +32,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final appearance = tester.getTopLeft(find.text('Appearance'));
-    final updates = tester.getTopLeft(find.text('Updates'));
+    final updates = tester.getTopLeft(find.text('Updates and about'));
     expect(appearance.dy, lessThan(updates.dy));
     expect(container.read(appearanceProvider).mode, ThemeMode.system);
 

@@ -5,8 +5,9 @@ This app ships **signed APKs** to GitHub Releases automatically via the
 
 ## Cut a release
 
-1. Bump the version in `pubspec.yaml` (e.g. `version: 0.2.0+2`) and commit it
-   (via a PR, since `main` is protected).
+1. Bump the version in `pubspec.yaml` (e.g. `version: 0.2.0+2`), describe the
+   release as the newest section of `assets/whats_new.md` with the same words in
+   the fastlane changelog, and commit it (via a PR, since `main` is protected).
 2. Create and push a matching tag:
 
    ```sh
@@ -15,8 +16,8 @@ This app ships **signed APKs** to GitHub Releases automatically via the
    ```
 
 3. The workflow builds signed APKs (universal + `arm64-v8a` + `armeabi-v7a` +
-   `x86_64`) and publishes a **GitHub Release** for the tag with auto-generated
-   notes. Most phones want the `arm64-v8a` APK; grab `universal` if unsure.
+   `x86_64`) and publishes a **GitHub Release** for the tag, with that section as
+   its "What's new". Most phones want the `arm64-v8a` APK; grab `universal` if unsure.
    The `update` files are copies of the phone APKs for the in-app updater.
 
 You can also run it manually: **Actions → Release → Run workflow**.

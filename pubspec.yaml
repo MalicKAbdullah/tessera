@@ -2,7 +2,7 @@ name: tessera
 description: Tessera — minimal, deeply customizable Android home-screen widgets.
 publish_to: none
 
-version: 0.7.0+11
+version: 0.8.0+12
 
 environment:
   sdk: ^3.11.1
@@ -22,27 +22,27 @@ dependencies:
     git:
       url: https://github.com/MalicKAbdullah/secure-suite-core.git
       path: core_crypto
-      ref: 998ba08d7bc16c51fa8a2b4d988aaa4fe46b6b31
+      ref: 2313377d3565c42fc9826b40da318ea0353a0ef9
   core_star:
     git:
       url: https://github.com/MalicKAbdullah/secure-suite-core.git
       path: core_star
-      ref: 998ba08d7bc16c51fa8a2b4d988aaa4fe46b6b31
+      ref: 2313377d3565c42fc9826b40da318ea0353a0ef9
   core_theme:
     git:
       url: https://github.com/MalicKAbdullah/secure-suite-core.git
       path: core_theme
-      ref: 998ba08d7bc16c51fa8a2b4d988aaa4fe46b6b31
+      ref: 2313377d3565c42fc9826b40da318ea0353a0ef9
   core_ui:
     git:
       url: https://github.com/MalicKAbdullah/secure-suite-core.git
       path: core_ui
-      ref: 998ba08d7bc16c51fa8a2b4d988aaa4fe46b6b31
+      ref: 2313377d3565c42fc9826b40da318ea0353a0ef9
   core_update:
     git:
       url: https://github.com/MalicKAbdullah/secure-suite-core.git
       path: core_update
-      ref: 998ba08d7bc16c51fa8a2b4d988aaa4fe46b6b31
+      ref: 2313377d3565c42fc9826b40da318ea0353a0ef9
 
 dev_dependencies:
   flutter_test:
@@ -57,6 +57,7 @@ flutter:
 
   # Licences of the widget typefaces, shown on the licence page.
   assets:
+    - assets/whats_new.md
     - android/app/src/main/assets/licenses/
 
 # App icon from the Offlyne brand kit (secure-suite-core brand/icons/tessera).

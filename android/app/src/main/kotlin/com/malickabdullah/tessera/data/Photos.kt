@@ -69,10 +69,14 @@ object PhotoStore {
     fun background(context: Context, id: String): ByteArray =
         checkNotNull(Vault.read(context, backgroundName(id))) { "Photo surface $id is missing" }
 
-    /** Seals a copy of each of [uris], for the caller to list in a widget's content. Runs off the main thread. */
-    fun import(context: Context, uris: List<Uri>): List<Photo> {
+    /**
+     * Seals a copy of each of [uris], for the caller to list in a widget's content.
+     * Only the first [max] are taken: the document picker knows no limit, so more
+     * than the album has room for can be picked. Runs off the main thread.
+     */
+    fun import(context: Context, uris: List<Uri>, max: Int): List<Photo> {
         val maxShort = context.resources.displayMetrics.let { min(it.widthPixels, it.heightPixels) }
-        return uris.take(MAX).map { importOne(context, it, maxShort) }
+        return uris.take(max).map { importOne(context, it, maxShort) }
     }
 
     private fun importOne(context: Context, uri: Uri, maxShort: Int): Photo {
