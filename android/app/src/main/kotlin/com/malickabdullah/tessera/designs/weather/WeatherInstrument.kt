@@ -30,7 +30,7 @@ abstract class InstrumentForecast : InstrumentDesign() {
 
     final override fun InstrumentKit.draw() {
         if (s.data.content.city == null) return notice(name, "No city yet", "Tap to choose one")
-        val weather = WeatherKit.usable(s) ?: return notice(name, "Waiting for the forecast", "Needs internet")
+        val weather = WeatherKit.usable(s) ?: return notice(name, "Waiting for the forecast", "Needs internet", opensEditor = false)
         forecast(weather)
     }
 

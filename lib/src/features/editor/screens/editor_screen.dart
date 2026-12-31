@@ -19,6 +19,7 @@ import '../widgets/access_controls.dart';
 import '../widgets/content_controls.dart';
 import '../widgets/controls.dart';
 import '../widgets/primary_action.dart';
+import '../widgets/tap_controls.dart';
 
 /// Editing a design before adding it to the home screen.
 class DraftEditorScreen extends StatelessWidget {
@@ -140,6 +141,8 @@ class _EditorState extends ConsumerState<_Editor>
     final catalog = ref.watch(catalogProvider);
     final design = catalog.design(widget.target.design);
     final style = ref.watch(styleProvider(widget.target));
+    // Watched here so the choice outlives its section scrolling out of view.
+    final tap = ref.watch(tapProvider(widget.target));
     final content = ContentKind.of(design.category) == null
         ? null
         : ref.watch(contentProvider(widget.target)).valueOrNull;
@@ -229,6 +232,14 @@ class _EditorState extends ConsumerState<_Editor>
         ),
       if (design.access case final access?) AccessControls(access: access),
       if (content != null) ...contentControls(design.asks, widget.target),
+      if (!design.takesEveryTap)
+        TapControls(
+          target: widget.target,
+          pages: catalog.categories
+              .firstWhere((c) => c.id == design.category)
+              .pages,
+          tap: tap,
+        ),
       if (design.isThemed)
         _ThemeControls(target: widget.target, design: design),
       if (options.isNotEmpty)

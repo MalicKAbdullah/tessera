@@ -1,9 +1,13 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'photo_album.dart';
 
 /// One thing the editor asks the user for (data/ContentStore.kt).
 enum ContentField {
   city('Choose a city first'),
   note('Write something first'),
+  quotes('Add a quote first'),
   checklist('Add an item first'),
   date('Pick a date first'),
   events('Add an event first'),
@@ -17,6 +21,8 @@ enum ContentField {
   bool isIn(WidgetContent content) => switch (this) {
     city => content.city != null,
     note => content.note.trim().isNotEmpty,
+    // The built-in quotes need nothing from the user.
+    quotes => !content.ownQuotes || content.quotes.isNotEmpty,
     checklist => content.checklist.isNotEmpty,
     date => content.countdownDate != null,
     events => content.events.isNotEmpty,
@@ -54,6 +60,8 @@ class WidgetContent {
     this.events = const [],
     this.checklist = const [],
     this.city,
+    this.ownQuotes = false,
+    this.quotes = const [],
   });
 
   final PhotoAlbum album;
@@ -70,6 +78,11 @@ class WidgetContent {
   final List<ChecklistItem> checklist;
   final City? city;
 
+  /// Whether the daily quotation is drawn from [quotes] rather than the
+  /// built-in set.
+  final bool ownQuotes;
+  final List<OwnQuote> quotes;
+
   WidgetContent copyWith({
     PhotoAlbum? album,
     String? note,
@@ -80,6 +93,8 @@ class WidgetContent {
     List<CountdownEvent>? events,
     List<ChecklistItem>? checklist,
     City? city,
+    bool? ownQuotes,
+    List<OwnQuote>? quotes,
   }) => WidgetContent(
     album: album ?? this.album,
     note: note ?? this.note,
@@ -90,6 +105,8 @@ class WidgetContent {
     events: events ?? this.events,
     checklist: checklist ?? this.checklist,
     city: city ?? this.city,
+    ownQuotes: ownQuotes ?? this.ownQuotes,
+    quotes: quotes ?? this.quotes,
   );
 
   /// Picks the target and restarts the progress ring from [today].
@@ -108,6 +125,8 @@ class WidgetContent {
     'events': [for (final e in events) e.toJson()],
     'checklist': [for (final i in checklist) i.toJson()],
     'city': city?.toJson(),
+    'ownQuotes': ownQuotes,
+    'quotes': [for (final q in quotes) q.toJson()],
   };
 
   factory WidgetContent.fromJson(Map<String, dynamic> json) => WidgetContent(
@@ -136,7 +155,73 @@ class WidgetContent {
       final Map<String, dynamic> m => City.fromJson(m),
       _ => null,
     },
+    ownQuotes: json['ownQuotes'] as bool? ?? false,
+    quotes: [
+      for (final q in (json['quotes'] as List<dynamic>? ?? const []))
+        OwnQuote.fromJson(q as Map<String, dynamic>),
+    ],
   );
+}
+
+/// One of the user's own quotes.
+class OwnQuote {
+  const OwnQuote(this.text, [this.author]);
+  final String text;
+  final String? author;
+
+  Map<String, Object?> toJson() => {'text': text, 'author': author};
+
+  factory OwnQuote.fromJson(Map<String, dynamic> json) =>
+      OwnQuote(json['text'] as String, json['author'] as String?);
+
+  @override
+  bool operator ==(Object other) =>
+      other is OwnQuote && other.text == text && other.author == author;
+  @override
+  int get hashCode => Object.hash(text, author);
+}
+
+/// One quote per line, with its author after the last `|`. Lines without a
+/// quote are skipped.
+List<OwnQuote> parseQuotes(String source) {
+  final quotes = <OwnQuote>[];
+  for (final line in const LineSplitter().convert(source)) {
+    final bar = line.lastIndexOf('|');
+    final text = (bar < 0 ? line : line.substring(0, bar)).trim();
+    final author = bar < 0 ? '' : line.substring(bar + 1).trim();
+    if (text.isNotEmpty) {
+      quotes.add(OwnQuote(text, author.isEmpty ? null : author));
+    }
+  }
+  return quotes;
+}
+
+/// [quotes] as [parseQuotes] reads them.
+String formatQuotes(List<OwnQuote> quotes) => [
+  for (final q in quotes)
+    if (q.author != null)
+      '${q.text} | ${q.author}'
+    // A closing bar keeps one inside the quote from naming an author.
+    else if (q.text.contains('|'))
+      '${q.text} |'
+    else
+      q.text,
+].join('\n');
+
+/// The quotes of a UTF-8 text file, with or without a byte order mark. Throws a
+/// [FormatException] that says what is wrong with any other file.
+List<OwnQuote> quotesFromFile(Uint8List bytes) {
+  const notText = FormatException('That file is not UTF-8 text');
+  final String text;
+  try {
+    text = utf8.decode(bytes);
+  } on FormatException {
+    throw notText;
+  }
+  if (text.contains('\u0000')) throw notText;
+  final quotes = parseQuotes(text);
+  if (quotes.isEmpty) throw const FormatException('That file holds no quote');
+  return quotes;
 }
 
 class CountdownEvent {

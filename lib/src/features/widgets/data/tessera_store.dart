@@ -2,10 +2,11 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/tap_choice.dart';
 import '../models/widget_style.dart';
 import 'vault.dart';
 
-/// App-side persistence: the style being drafted for each design, and
+/// App-side persistence: the style and tap being drafted for each design, and
 /// settings. Placed widgets keep their own binding and content natively.
 ///
 /// Everything the user typed or chose is in encrypted [Documents], held in
@@ -28,6 +29,7 @@ class TesseraStore {
   final Documents _docs;
 
   static const _draftsDoc = 'drafts';
+  static const _tapsDoc = 'taps';
   static const _settingsDoc = 'settings';
   static const _updateAutoCheck = 'updateAutoCheck';
   static const _schemaKey = 'schema';
@@ -45,13 +47,15 @@ class TesseraStore {
 
   Map<String, WidgetStyle> _drafts = {};
   Map<String, Object?> _settings = {};
+  Map<String, TapChoice> _taps = {};
 
   /// Re-reads every document. The launcher's configure screen runs a second
   /// Flutter engine over the same files with its own in-memory copy.
   Future<void> reload() async {
-    final [drafts, settings] = await Future.wait([
+    final [drafts, settings, taps] = await Future.wait([
       _docs.read(_draftsDoc),
       _docs.read(_settingsDoc),
+      _docs.read(_tapsDoc),
     ]);
     // A document that was never written reads as null.
     _drafts = {
@@ -61,6 +65,21 @@ class TesseraStore {
           key: WidgetStyle.fromJson(value as Map<String, dynamic>),
     };
     _settings = {...?settings as Map<String, dynamic>?};
+    _taps = {
+      if (taps != null)
+        for (final MapEntry(:key, :value)
+            in (taps as Map<String, dynamic>).entries)
+          key: TapChoice.fromJson(value as Map<String, dynamic>)!,
+    };
+  }
+
+  TapChoice? draftTap(String design) => _taps[design];
+
+  Future<void> saveDraftTap(String design, TapChoice? tap) {
+    tap == null ? _taps.remove(design) : _taps[design] = tap;
+    return _docs.write(_tapsDoc, {
+      for (final MapEntry(:key, :value) in _taps.entries) key: value.toJson(),
+    });
   }
 
   WidgetStyle? draft(String design) => _drafts[design];

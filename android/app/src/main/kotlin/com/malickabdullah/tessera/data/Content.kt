@@ -49,6 +49,8 @@ data class CountdownEvent(val title: String, val date: LocalDate)
 
 data class ChecklistItem(val text: String, val done: Boolean)
 
+data class OwnQuote(val text: String, val author: String?)
+
 /** What the user typed or picked for one widget; the Dart model is `WidgetContent`. */
 data class Content(
     val note: String,
@@ -62,6 +64,9 @@ data class Content(
     val events: List<CountdownEvent>,
     val checklist: List<ChecklistItem>,
     val city: City?,
+    /** Whether the daily quotation is drawn from [quotes] rather than the built-in set. */
+    val ownQuotes: Boolean,
+    val quotes: List<OwnQuote>,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("note", note)
@@ -72,10 +77,12 @@ data class Content(
         .put("events", JSONArray(events.map { JSONObject().put("title", it.title).put("date", it.date.toString()) }))
         .put("checklist", JSONArray(checklist.map { JSONObject().put("text", it.text).put("done", it.done) }))
         .put("city", city?.toJson() ?: JSONObject.NULL)
+        .put("ownQuotes", ownQuotes)
+        .put("quotes", JSONArray(quotes.map { JSONObject().put("text", it.text).put("author", it.author ?: JSONObject.NULL) }))
 
     companion object {
         /** A widget the user has not filled in. */
-        val EMPTY = Content("", "", "", null, null, emptyList(), emptyList(), null)
+        val EMPTY = Content("", "", "", null, null, emptyList(), emptyList(), null, false, emptyList())
 
         fun parse(json: JSONObject) = Content(
             note = json.getString("note"),
@@ -87,6 +94,8 @@ data class Content(
             events = json.objects("events").map { CountdownEvent(it.getString("title"), checkNotNull(it.date("date"))) },
             checklist = json.objects("checklist").map { ChecklistItem(it.getString("text"), it.getBoolean("done")) },
             city = json.optJSONObject("city")?.let(City::parse),
+            ownQuotes = json.optBoolean("ownQuotes"),
+            quotes = json.objects("quotes").map { OwnQuote(it.getString("text"), if (it.isNull("author")) null else it.getString("author")) },
         )
 
         /** Dart writes a date with a time of day; only the day counts. */

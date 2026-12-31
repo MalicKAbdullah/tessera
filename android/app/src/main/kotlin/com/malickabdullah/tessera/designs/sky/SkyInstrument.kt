@@ -61,7 +61,7 @@ abstract class InstrumentSky : InstrumentDesign() {
 abstract class InstrumentSun : InstrumentSky() {
     final override fun InstrumentKit.sky(place: SkyPlace) {
         val zone = place.zone ?: return if (place.zoned) {
-            notice(name, "This phone does not know the city's time zone", "A system update may add it")
+            notice(name, "This phone does not know the city's time zone", "A system update may add it", opensEditor = false)
         } else {
             notice(name, "The city has no time zone yet", "Tap to choose it again")
         }

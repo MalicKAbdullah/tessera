@@ -415,8 +415,8 @@ object AirTunerInstrument : InstrumentDesign() {
 
     override fun InstrumentKit.draw() {
         if (s.data.content.city == null) return notice(name, "No city yet", "Tap to choose one")
-        val air = s.data.air ?: return notice(name, "Waiting for the forecast", "Needs internet")
-        val hour = air.at(s.now.toInstant()) ?: return notice(name, "Forecast out of date", "Needs internet")
+        val air = s.data.air ?: return notice(name, "Waiting for the forecast", "Needs internet", opensEditor = false)
+        val hour = air.at(s.now.toInstant()) ?: return notice(name, "Forecast out of date", "Needs internet", opensEditor = false)
         val kind = AirScale.entries.first { it.id == s.choice("scale") }
         val index = kind.of(hour)
         if (oneRow) return reading("$index", kind.name(index))

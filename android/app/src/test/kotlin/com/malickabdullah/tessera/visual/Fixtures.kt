@@ -167,9 +167,11 @@ object Fixed {
             ChecklistItem("Call Mum", false),
         ),
         city = berlin,
+        ownQuotes = false,
+        quotes = emptyList(),
     )
 
-    val emptyContent = Content("", "", "", null, null, emptyList(), emptyList(), null)
+    val emptyContent = Content.EMPTY
 
     private const val LONG_CITY = "Llanfairpwllgwyngyll"
     private const val LONG_TITLE = "Grandmother Wilhelmina's ninetieth birthday weekend"
@@ -193,6 +195,8 @@ object Fixed {
             ChecklistItem("Book the accommodation for September", false),
         ),
         city = City(LONG_CITY, "United Kingdom", 53.22, -4.2, "Europe/London"),
+        ownQuotes = false,
+        quotes = emptyList(),
     )
 
     val longEvents = events.map { it.copy(title = "Quarterly ${it.title} with the Wednesday working group", location = "Conference Room Wolfgang") }

@@ -216,7 +216,10 @@ object BatteryCellsInstrument : InstrumentDesign() {
             shown.forEachIndexed { i, (name, level) -> reading("$level%", name, room = column(i), size = 80f, role = TextRole.NAME) }
             if (cells.size == 1) {
                 if (Access.BLUETOOTH.granted(s.context)) reading("Nothing else", "reports a battery", room = column(1), size = 40f)
-                else reading("Accessories", "Tap to allow", room = column(1), size = 40f)
+                else {
+                    s.needsEditor = true
+                    reading("Accessories", "Tap to allow", room = column(1), size = 40f)
+                }
             }
             return
         }
@@ -238,6 +241,7 @@ object BatteryCellsInstrument : InstrumentDesign() {
         if (alone) {
             val x = card.left + 12f + width + width * (COLUMNS - 1) / 2f
             val allowed = Access.BLUETOOTH.granted(s.context)
+            if (!allowed) s.needsEditor = true
             val room = width * (COLUMNS - 1) - 24f
             text(if (allowed) "No accessory" else "Accessories", x, card.centerY(), 36f, room, step = 100, align = Paint.Align.CENTER)
             text(if (allowed) "reports a battery" else "Tap to allow", x, card.centerY() + 40f, 27f, room, soft, align = Paint.Align.CENTER)

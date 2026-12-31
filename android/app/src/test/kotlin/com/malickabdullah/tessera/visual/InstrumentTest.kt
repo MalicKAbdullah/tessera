@@ -64,6 +64,9 @@ class InstrumentTest {
 
     private fun bare(design: WidgetDesign, style: Style) = Shots.extras(design).fold(style) { s, extra -> s.with(extra.key, false) }
 
+    /** Every secondary line the design has, also those it starts without. */
+    private fun all(design: WidgetDesign, style: Style) = Shots.optional(design).fold(style) { s, extra -> s.with(extra.key, true) }
+
     private fun data(state: DataState, city: City?): FixedData =
         if (city == null) FixedData(context, state, ScreenshotEnv.photoDir) else Named(context, state, city)
 
@@ -82,7 +85,7 @@ class InstrumentTest {
                     for (city in if (design.id.startsWith("weather")) cities else cities.take(1)) {
                         val chosen = design.defaults.copy(font = font.key, weight = weight, scale = scale, tracking = tracking)
                             .with("hours", hours).with(liveToggle.key, state.live)
-                        val style = if (extras) chosen else bare(design, chosen)
+                        val style = if (extras) all(design, chosen) else bare(design, chosen)
                         val at = "${design.id} ${w.toInt()}x${h.toInt()} ${state.id} ${font.key}$weight x$scale $tracking $hours${if (extras) "" else " bare"}"
                         val (bitmap, scene) = Renderer.draw(context, design, style, w, h, 0.5f, state.now, data(state, city), Long.MAX_VALUE)
                         bitmap.recycle()
@@ -174,7 +177,7 @@ class InstrumentTest {
             for (scale in listOf(1f, 1.3f)) for (extras in listOf(true, false)) {
                 val chosen = InstrumentPalette.of(false).applyTo(design.defaults).copy(scale = scale).with(themeToggle.key, "light").with(liveToggle.key, state.live)
                     .with("hours", if (state == DataState.LONG12) "12" else "24")
-                val style = if (extras) chosen else bare(design, chosen)
+                val style = if (extras) all(design, chosen) else bare(design, chosen)
                 val at = "${design.id} ${size.id} ${h.toInt()} ${state.id} x$scale${if (extras) "" else " bare"}"
                 val layers = layers(design, style, rowWidth(size), h, state, dark = false)
                 val words = layers.letterings.filter { it.mark.role != TextRole.TEXTURE }

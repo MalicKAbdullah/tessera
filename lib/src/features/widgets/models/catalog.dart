@@ -1,5 +1,6 @@
 import 'package:flutter/painting.dart';
 
+import 'tap_choice.dart';
 import 'widget_content.dart';
 import 'widget_style.dart';
 
@@ -58,6 +59,13 @@ class Catalog {
         CategoryInfo(
           (c as Map<String, dynamic>)['id'] as String,
           c['label'] as String,
+          pages: [
+            for (final p in c['pages'] as List<dynamic>)
+              PhonePageInfo(
+                (p as Map<String, dynamic>)['id'] as String,
+                p['label'] as String,
+              ),
+          ],
         ),
     ],
     designs: [
@@ -116,7 +124,16 @@ class AccessInfo {
 }
 
 class CategoryInfo {
-  const CategoryInfo(this.id, this.label);
+  const CategoryInfo(this.id, this.label, {this.pages = const []});
+  final String id;
+  final String label;
+
+  /// The pages of this phone a widget's tap may open.
+  final List<PhonePageInfo> pages;
+}
+
+class PhonePageInfo {
+  const PhonePageInfo(this.id, this.label);
   final String id;
   final String label;
 }
@@ -216,6 +233,7 @@ class DesignInfo {
     required this.toggles,
     this.asks = const [],
     this.access,
+    this.takesEveryTap = false,
   });
 
   /// The collection whose surface and text colour belong to the theme, with
@@ -236,6 +254,10 @@ class DesignInfo {
   final List<ContentField> asks;
   final AccessInfo? access;
 
+  /// Whether the design's own tap zones cover all of it, which leaves no tap
+  /// for the user to choose.
+  final bool takesEveryTap;
+
   bool get isThemed => collection == instrumentCollection;
 
   SizeInfo size(String id) => sizes.firstWhere((s) => s.id == id);
@@ -252,6 +274,7 @@ class DesignInfo {
     name: json['name'] as String,
     blurb: json['blurb'] as String,
     motion: json['motion'] as String?,
+    takesEveryTap: json['takesEveryTap'] as bool,
     sizes: [
       for (final s in json['sizes'] as List<dynamic>)
         SizeInfo.fromJson(s as Map<String, dynamic>),
@@ -273,6 +296,7 @@ class PlacedWidget {
     required this.bound,
     required this.design,
     required this.style,
+    this.tap,
   });
 
   final int id;
@@ -284,6 +308,7 @@ class PlacedWidget {
   final bool bound;
   final String design;
   final WidgetStyle style;
+  final TapChoice? tap;
 
   factory PlacedWidget.fromJson(Map<String, dynamic> json) => PlacedWidget(
     id: json['id'] as int,
@@ -292,5 +317,6 @@ class PlacedWidget {
     bound: json['bound'] as bool,
     design: json['design'] as String,
     style: WidgetStyle.fromJson(json['style'] as Map<String, dynamic>),
+    tap: TapChoice.fromJson(json['tap'] as Map<String, dynamic>?),
   );
 }

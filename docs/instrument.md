@@ -73,8 +73,8 @@ fonts, sizes, the provider and its slot all follow from the list.
   there to be read is `TextRole.TEXTURE`.
 - **Truth only.** Missing data has its own state: `notice(name, what is
   missing, what a tap does)`. No sample numbers, and no old value dressed as
-  current. A tap on a widget opens its editor, where its access or content is
-  the first section.
+  current. A tap on a notice opens the widget's editor, where its access or
+  content is the first section.
 - **No endless motion.** A widget changes when its data changes.
 - **No middle dots or bullets** as separators in text a user can see.
 

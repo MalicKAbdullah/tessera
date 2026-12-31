@@ -79,7 +79,7 @@ class TextFitTest {
 
     @Test
     fun everyQuoteIsCitedAndDistinct() {
-        assertTrue(Quotes.all.all { it.text.isNotBlank() && it.author.isNotBlank() && it.source.isNotBlank() })
+        assertTrue(Quotes.all.all { it.text.isNotBlank() && !it.author.isNullOrBlank() && !it.source.isNullOrBlank() })
         assertEquals(Quotes.all.size, Quotes.all.map { it.text }.toSet().size)
     }
 }

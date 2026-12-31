@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/tessera_store.dart';
 import '../models/catalog.dart';
+import '../models/tap_choice.dart';
 import '../models/widget_content.dart';
 import '../models/widget_style.dart';
 import '../services/engine.dart';
@@ -254,6 +255,46 @@ class ContentNotifier
     });
   }
 }
+
+/// What a tap on the widget being edited opens; null opens its editor.
+final tapProvider = NotifierProvider.autoDispose
+    .family<TapNotifier, TapChoice?, EditTarget>(TapNotifier.new);
+
+class TapNotifier extends AutoDisposeFamilyNotifier<TapChoice?, EditTarget> {
+  @override
+  TapChoice? build(EditTarget target) => switch (target) {
+    DraftTarget() => ref.read(storeProvider).draftTap(target.design),
+    // The placed editor is built only once its widget has loaded.
+    PlacedTarget(:final widgetId) =>
+      ref.read(placedWidgetProvider(widgetId)).requireValue!.tap,
+  };
+
+  Future<void> choose(TapChoice? tap) async {
+    state = tap;
+    switch (arg) {
+      case DraftTarget(:final design):
+        await ref.read(storeProvider).saveDraftTap(design, tap);
+      case PlacedTarget(:final widgetId, configuring: false):
+        final kept = await ref.read(engineProvider).setTap(widgetId, tap);
+        ref.invalidate(placedProvider);
+        // Removed while its editor was open: the editor shows that.
+        if (!kept) ref.invalidate(placedWidgetProvider(widgetId));
+      case PlacedTarget(configuring: true):
+        break;
+    }
+  }
+}
+
+/// Listed again on every return to Tessera: apps come and go while it is away.
+final appsProvider = FutureProvider.autoDispose<List<InstalledApp>>((ref) {
+  final lifecycle = AppLifecycleListener(onResume: ref.invalidateSelf);
+  ref.onDispose(lifecycle.dispose);
+  return ref.read(engineProvider).apps();
+});
+
+final appIconProvider = FutureProvider.autoDispose.family<Uint8List?, String>(
+  (ref, component) => ref.read(engineProvider).appIcon(component),
+);
 
 final accessProvider = FutureProvider.autoDispose.family<AccessState, String>(
   (ref, id) => ref.read(engineProvider).access(id),

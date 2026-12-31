@@ -102,12 +102,14 @@ class PinReceiver : BroadcastReceiver() {
             Binding(
                 checkNotNull(intent.getStringExtra(EXTRA_DESIGN)),
                 Style.parse(JSONObject(checkNotNull(intent.getStringExtra(EXTRA_STYLE)))),
+                tap = intent.getStringExtra(EXTRA_TAP)?.let { TapChoice.parse(JSONObject(it)) },
             ),
         )
         val slot = Slots.forWidget(AppWidgetManager.getInstance(context), id)
         ContentKind.of(slot.category)?.let { kind ->
-            val content = WidgetContent.parse(JSONObject(checkNotNull(intent.getStringExtra(EXTRA_CONTENT))))
-            ContentStore.write(context, ContentOwner.widget(id), content)
+            val waiting = ContentOwner.pin(checkNotNull(intent.getStringExtra(EXTRA_CONTENT)).toInt())
+            ContentStore.write(context, ContentOwner.widget(id), ContentStore.waiting(context, waiting))
+            ContentStore.remove(context, waiting)
             // The next widget of the kind asks for its own.
             ContentStore.remove(context, ContentOwner.draft(kind))
         }
@@ -120,6 +122,7 @@ class PinReceiver : BroadcastReceiver() {
         const val EXTRA_DESIGN = "tessera.design"
         const val EXTRA_STYLE = "tessera.style"
         const val EXTRA_CONTENT = "tessera.content"
+        const val EXTRA_TAP = "tessera.tap"
     }
 }
 

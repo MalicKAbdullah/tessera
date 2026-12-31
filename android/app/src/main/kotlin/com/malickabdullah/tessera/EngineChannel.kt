@@ -2,8 +2,10 @@ package com.malickabdullah.tessera
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Build
@@ -36,6 +38,8 @@ import com.malickabdullah.tessera.engine.Renderer
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Slots
 import com.malickabdullah.tessera.engine.Style
+import com.malickabdullah.tessera.engine.TapChoice
+import com.malickabdullah.tessera.engine.TapTargets
 import com.malickabdullah.tessera.engine.WidgetDesign
 import com.malickabdullah.tessera.engine.Work
 import com.malickabdullah.tessera.security.Vault
@@ -43,6 +47,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
+import java.text.Collator
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 import org.json.JSONArray
@@ -52,6 +57,7 @@ import org.json.JSONObject
 class EngineChannel(private val activity: MainActivity, messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
     companion object {
         const val ACCESS_REQUEST = 41
+        private const val ICON_DP = 40
         private const val PERMISSIONS = "tessera.permissions"
 
         private var swept = false
@@ -113,6 +119,13 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
             "specimen" -> specimen(call, result)
             "placed" -> result.success(placed().toString())
             "bind" -> result.success(bind(call))
+            "setTap" -> result.success(setTap(call))
+            "apps" -> painter.execute {
+                val apps = apps().toString()
+                main.post { result.success(apps) }
+            }
+            "appIcon" -> appIcon(call.argument<String>("component")!!, result)
+            "pickText" -> pickText(result)
             "canPin" -> result.success(AppWidgetManager.getInstance(activity).isRequestPinAppWidgetSupported)
             "pin" -> result.success(pin(call))
             "showHome" -> {
@@ -152,7 +165,7 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
             }
             "finishConfigure" -> {
                 val configure = activity as ConfigureActivity
-                configure.complete(call.argument<String>("design")!!, style(call), content(call))
+                configure.complete(call.argument<String>("design")!!, style(call), content(call), tap(call))
                 result.success(null)
             }
             else -> result.notImplemented()
@@ -233,10 +246,67 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
     private fun bind(call: MethodCall): Boolean {
         val id = call.argument<Int>("id")!!
         val slot = Slots.placed(activity).firstOrNull { it.first == id }?.second ?: return false
-        Instances.put(activity, id, Binding(call.argument<String>("design")!!, style(call)))
+        Instances.rebind(activity, id, call.argument<String>("design")!!, style(call))
         Engine.render(activity, id, slot = slot)
         Engine.onPlacementChanged(activity)
         return true
+    }
+
+    /** Changes what a tap on a placed widget opens; false when it is no longer on the home screen. */
+    private fun setTap(call: MethodCall): Boolean {
+        val id = call.argument<Int>("id")!!
+        val slot = Slots.placed(activity).firstOrNull { it.first == id }?.second ?: return false
+        Instances.put(activity, id, Engine.resolve(activity, id, slot).copy(tap = tap(call)))
+        Engine.render(activity, id, slot = slot)
+        return true
+    }
+
+    private fun tap(call: MethodCall): TapChoice? = call.argument<String>("tap")?.let { TapChoice.parse(JSONObject(it)) }
+
+    /** The apps a widget's tap may open, by name. */
+    private fun apps(): JSONArray {
+        val byName = Collator.getInstance()
+        return JSONArray(
+            TapTargets.apps(activity)
+                .map { it.loadLabel(activity.packageManager).toString() to ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
+                .sortedWith { a, b -> byName.compare(a.first, b.first) }
+                .map { (label, component) -> JSONObject().put("label", label).put("component", component.flattenToString()) },
+        )
+    }
+
+    /** The icon of a launcher activity, or null when it was uninstalled since it was listed. */
+    private fun appIcon(component: String, result: MethodChannel.Result) {
+        val side = (ICON_DP * activity.resources.displayMetrics.density).roundToInt()
+        painter.execute {
+            val icon = try {
+                activity.packageManager.getActivityIcon(checkNotNull(ComponentName.unflattenFromString(component)))
+            } catch (_: PackageManager.NameNotFoundException) {
+                main.post { result.success(null) }
+                return@execute
+            }
+            val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+            icon.setBounds(0, 0, side, side)
+            icon.draw(Canvas(bitmap))
+            main.post { encode(bitmap, result) }
+        }
+    }
+
+    /** The bytes of a file the user picks, or null when the pick was cancelled. */
+    private fun pickText(result: MethodChannel.Result) {
+        activity.pickText { uri ->
+            if (uri == null) {
+                result.success(null)
+                return@pickText
+            }
+            photoImport.execute {
+                try {
+                    val bytes = checkNotNull(activity.contentResolver.openInputStream(uri)) { "The file cannot be opened" }.use { it.readBytes() }
+                    main.post { result.success(bytes) }
+                } catch (e: Exception) {
+                    main.post { result.error("read", e.message, null) }
+                }
+            }
+        }
     }
 
     /** The placed widget named by `id`, or the next widget of the kind `design` shows. */
@@ -269,6 +339,7 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
                 .put("bound", binding.chosen)
                 .put("design", binding.designId)
                 .put("style", binding.style.toJson())
+                .put("tap", binding.tap?.toJson() ?: JSONObject.NULL)
         },
     )
 
@@ -279,21 +350,28 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
         val size = SizeClass.entries.first { it.id == call.argument<String>("size")!! }
         val style = style(call)
         val content = content(call)
+        val tap = tap(call)
         val slot = Slots.of(design.category, size)
         // The launcher appends EXTRA_APPWIDGET_ID to this intent, so it must be mutable.
         val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        // The content waits in the vault: it can be larger than an intent may carry.
+        val token = System.currentTimeMillis().toInt()
+        val waiting = content?.let { ContentOwner.pin(token).also { owner -> ContentStore.write(activity, owner, content) } }
         val callback = PendingIntent.getBroadcast(
             activity,
-            System.currentTimeMillis().toInt(),
+            token,
             Intent(activity, PinReceiver::class.java)
                 .putExtra(PinReceiver.EXTRA_DESIGN, design.id)
                 .putExtra(PinReceiver.EXTRA_STYLE, style.toJson().toString())
-                .putExtra(PinReceiver.EXTRA_CONTENT, content?.toJson()?.toString()),
+                .putExtra(PinReceiver.EXTRA_TAP, tap?.toJson()?.toString())
+                .putExtra(PinReceiver.EXTRA_CONTENT, token.takeIf { waiting != null }?.toString()),
             mutable or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val preview = Renderer.build(activity, design, style, size.widthDp.toFloat(), size.heightDp.toFloat(), null, data = previewData(design, content))
         val extras = Bundle().apply { putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, preview) }
-        return manager.requestPinAppWidget(slot.component(activity), extras, callback)
+        val accepted = manager.requestPinAppWidget(slot.component(activity), extras, callback)
+        if (!accepted) waiting?.let { ContentStore.remove(activity, it) }
+        return accepted
     }
 
     /** Only from a window the user still sees: they may have gone on to another app by the time it is asked for. */

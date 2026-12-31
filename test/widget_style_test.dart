@@ -131,7 +131,13 @@ void main() {
       ],
       'accent': 0xFFFFA62B,
       'categories': [
-        {'id': 'clock', 'label': 'Clock'},
+        {
+          'id': 'clock',
+          'label': 'Clock',
+          'pages': [
+            {'id': 'alarms', 'label': 'Alarms'},
+          ],
+        },
       ],
       'designs': [
         {
@@ -142,6 +148,7 @@ void main() {
           'asks': ['checklist'],
           'name': 'Dot Matrix',
           'blurb': 'b',
+          'takesEveryTap': false,
           'motion': null,
           'sizes': [
             {

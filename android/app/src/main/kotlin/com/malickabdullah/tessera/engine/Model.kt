@@ -135,6 +135,9 @@ interface WidgetDesign {
     /** What the design shows of the user's own, in the editor's order: the editor asks for this and nothing else. */
     val asks: List<ContentField> get() = listOfNotNull(ContentKind.of(category)?.usual)
 
+    /** Whether the design's own tap zones cover all of it, which leaves no tap for the user to choose. */
+    val takesEveryTap: Boolean get() = false
+
     /** Human-readable description of any motion, shown in the gallery. */
     val motion: String? get() = null
 

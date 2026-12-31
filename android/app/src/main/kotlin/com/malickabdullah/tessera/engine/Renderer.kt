@@ -62,6 +62,8 @@ object Renderer {
         bothThemes: Boolean = true,
         /** [R.layout.widget_frame], or a layout with its ids. */
         frame: Int = R.layout.widget_frame,
+        /** The tap instead of [click] while the widget shows something only its editor settles. */
+        editor: PendingIntent? = click,
     ): RemoteViews {
         val density = context.resources.displayMetrics.density
         val views = RemoteViews(context.packageName, frame)
@@ -82,9 +84,10 @@ object Renderer {
         }
         views.setContentDescription(R.id.bg, (listOf(design.name) + scene.texts.map { it.text }).joinToString(", "))
         views.removeAllViews(R.id.overlay)
-        scene.overlays.forEachIndexed { i, it -> views.addInPlace(R.id.overlay, overlay(context, it, wDp, hDp, density, click), i) }
+        val tapped = if (scene.needsEditor) editor else click
+        scene.overlays.forEachIndexed { i, it -> views.addInPlace(R.id.overlay, overlay(context, it, wDp, hDp, density, tapped), i) }
         scene.taps.forEachIndexed { i, tap -> views.addInPlace(R.id.overlay, zone(context, tap, wDp, hDp, density), scene.overlays.size + i) }
-        if (click != null) views.setOnClickPendingIntent(R.id.root, click)
+        if (tapped != null) views.setOnClickPendingIntent(R.id.root, tapped)
         return views
     }
 

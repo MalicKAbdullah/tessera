@@ -13,6 +13,7 @@ import 'package:tessera/src/features/widgets/data/tessera_store.dart';
 import 'package:tessera/src/features/widgets/data/vault.dart';
 import 'package:tessera/src/features/widgets/models/catalog.dart';
 import 'package:tessera/src/features/widgets/models/photo_album.dart';
+import 'package:tessera/src/features/widgets/models/tap_choice.dart';
 import 'package:tessera/src/features/widgets/models/widget_content.dart';
 import 'package:tessera/src/features/widgets/models/widget_style.dart';
 import 'package:tessera/src/features/widgets/providers/widget_providers.dart';
@@ -177,7 +178,36 @@ class FakeEngine extends Engine {
     String design,
     WidgetStyle style,
     WidgetContent? content,
-  ) async => configured = content;
+    TapChoice? tap,
+  ) async {
+    configured = content;
+    configuredTap = tap;
+  }
+
+  TapChoice? configuredTap;
+
+  /// Every tap set on a placed widget, in order.
+  final List<(int, TapChoice?)> taps = [];
+
+  @override
+  Future<bool> setTap(int id, TapChoice? tap) async {
+    taps.add((id, tap));
+    return true;
+  }
+
+  List<InstalledApp> installed = const [];
+
+  @override
+  Future<List<InstalledApp>> apps() async => installed;
+
+  @override
+  Future<Uint8List?> appIcon(String component) async => pixel;
+
+  /// What the document picker returns; null is a cancelled pick.
+  Uint8List? pickedText;
+
+  @override
+  Future<Uint8List?> pickText() async => pickedText;
 
   @override
   Future<Uint8List> specimen(
@@ -232,7 +262,13 @@ class FakeEngine extends Engine {
     WidgetStyle style,
     SizeInfo size,
     WidgetContent? content,
-  ) => Future.value(pinAccepted);
+    TapChoice? tap,
+  ) {
+    pinnedTap = tap;
+    return Future.value(pinAccepted);
+  }
+
+  TapChoice? pinnedTap;
 
   /// How often the app sent the user to the home screen.
   int homeShown = 0;

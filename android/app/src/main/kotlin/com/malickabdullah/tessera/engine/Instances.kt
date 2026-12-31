@@ -11,9 +11,9 @@ import org.json.JSONObject
 /**
  * The design and style one placed widget (appWidgetId) is bound to.
  * [chosen] is false while that is only the default its slot had when the
- * widget was placed.
+ * widget was placed. [tap] is null while a tap opens the widget's editor.
  */
-data class Binding(val designId: String, val style: Style, val chosen: Boolean = true)
+data class Binding(val designId: String, val style: Style, val chosen: Boolean = true, val tap: TapChoice? = null)
 
 /**
  * Per-appWidgetId bindings. The pin callback, the configure screen and the
@@ -38,7 +38,12 @@ object Instances {
 
     fun get(context: Context, id: Int): Binding? {
         val json = all(context).optJSONObject("$id") ?: return null
-        return Binding(json.getString("design"), Style.parse(json.getJSONObject("style")), chosen = !json.has("default"))
+        return Binding(
+            json.getString("design"),
+            Style.parse(json.getJSONObject("style")),
+            chosen = !json.has("default"),
+            tap = json.optJSONObject("tap")?.let(TapChoice::parse),
+        )
     }
 
     /** Synchronized: the pin callback, configure screen and editor may bind at once, and each rewrites the whole document. */
@@ -47,10 +52,15 @@ object Instances {
         Registry.design(binding.designId)
         val json = JSONObject().put("design", binding.designId).put("style", binding.style.toJson())
         if (!binding.chosen) json.put("default", true)
+        binding.tap?.let { json.put("tap", it.toJson()) }
         val all = all(context).put("$id", json)
         Vault.writeText(context, DOC, all.toString())
         prefs(context).edit().remove("k.$id").apply()
     }
+
+    /** Binds [id] to another design or style; what its tap opens is its own setting and stays. */
+    @Synchronized
+    fun rebind(context: Context, id: Int, designId: String, style: Style) = put(context, id, Binding(designId, style, tap = get(context, id)?.tap))
 
     @Synchronized
     fun remove(context: Context, id: Int) {

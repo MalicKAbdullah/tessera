@@ -9,6 +9,7 @@ import org.json.JSONObject
 enum class ContentField(val id: String) {
     CITY("city"),
     NOTE("note"),
+    QUOTES("quotes"),
     CHECKLIST("checklist"),
     DATE("date"),
     EVENTS("events"),
@@ -38,7 +39,15 @@ data class WidgetContent(val content: Content, val photos: PhotoAlbum) {
         val none = Content.EMPTY
         return when (kind) {
             ContentKind.CITY -> EMPTY.copy(content = none.copy(city = content.city))
-            ContentKind.NOTE -> EMPTY.copy(content = none.copy(note = content.note, noteAuthor = content.noteAuthor, checklist = content.checklist))
+            ContentKind.NOTE -> EMPTY.copy(
+                content = none.copy(
+                    note = content.note,
+                    noteAuthor = content.noteAuthor,
+                    checklist = content.checklist,
+                    ownQuotes = content.ownQuotes,
+                    quotes = content.quotes,
+                ),
+            )
             ContentKind.COUNTDOWN -> EMPTY.copy(
                 content = none.copy(
                     countdownTitle = content.countdownTitle,
@@ -71,12 +80,20 @@ class ContentOwner private constructor(internal val doc: String) {
         fun widget(id: Int) = ContentOwner("$DIR/$id")
 
         fun draft(kind: ContentKind) = ContentOwner("$DIR/draft.${kind.id}")
+
+        internal const val PIN = "$DIR/pin."
+
+        /** A widget the launcher has been asked to pin and has not placed yet. */
+        fun pin(token: Int) = ContentOwner("$PIN$token")
     }
 }
 
 /** One document per [ContentOwner]. A photo's file lives as long as some document lists it. */
 object ContentStore {
     fun read(context: Context, owner: ContentOwner): WidgetContent = parse(context, owner.doc) ?: WidgetContent.EMPTY
+
+    /** What was stored for a pin request: its absence is a fault, not an empty widget. */
+    fun waiting(context: Context, owner: ContentOwner): WidgetContent = checkNotNull(parse(context, owner.doc)) { "No content waits in ${owner.doc}" }
 
     @Synchronized
     fun write(context: Context, owner: ContentOwner, content: WidgetContent) {
@@ -93,12 +110,14 @@ object ContentStore {
     }
 
     /**
-     * Deletes photos imported for a widget that was never placed, forecasts
+     * Deletes what was kept for pin requests the launcher never placed, photos
+     * imported for a widget that was never placed, forecasts
      * for cities no widget shows, and what [SharedContent] has handed out.
      * Only safe before an editor is open: photos just picked are not listed yet.
      */
     @Synchronized
     fun sweep(context: Context) {
+        Vault.list(context, ContentOwner.DIR).filter { it.startsWith(ContentOwner.PIN) }.forEach { Vault.delete(context, it) }
         val all = all(context)
         val photos = all.flatMap { it.photos.photos }.map { PhotoStore.photoName(it.id) }.toSet()
         (Vault.list(context, PhotoStore.PHOTOS) - photos).forEach { Vault.delete(context, it) }

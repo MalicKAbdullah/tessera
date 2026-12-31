@@ -5,6 +5,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.view.Gravity
 import com.malickabdullah.tessera.designs.Kit
+import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SizeClass
@@ -19,7 +20,7 @@ object ClockStack : DrawnClock() {
     override val blurb = "Hours over minutes, set big and heavy, with a ruler of the day along the edge."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.LARGE)
     override val defaults = Style.of("grotesk", 700, text = 0xFF141414, accent = 0xFF2F6BFF, background = 0xFFEEF0F3, tracking = -0.02f)
-    override val toggles = listOf(hourFormatToggle, Toggle.Switch("ruler", "Hour ruler", true))
+    override val toggles = listOf(hourFormatToggle, Toggle.Switch("ruler", "Hour ruler", true), Extra.nextAlarmOff)
 
     override fun clock(s: Scene) {
         val b = s.box
@@ -52,7 +53,8 @@ object ClockStack : DrawnClock() {
             caps = true,
         )
 
-        val area = RectF(b.left - 2f, b.top + metaH + 2f, b.right - rulerW - 4f, b.bottom)
+        val alarmH = alarmHeight(s)
+        val area = RectF(b.left - 2f, b.top + metaH + 2f, b.right - rulerW - 4f, b.bottom - alarmH)
         val rowH = area.height() / 2f
         val hours = s.timePattern("hh", "HH")
         val size = s.clockSize(listOf(hours, "mm"), area.width(), rowH, s.fit(Kit.widest(s, "88"), area.width(), rowH) * s.hero)
@@ -60,6 +62,7 @@ object ClockStack : DrawnClock() {
         s.clock(RectF(area.left, area.top + rowH, area.right, area.bottom), "mm", size, s.accent, gravity = Gravity.START or Gravity.CENTER_VERTICAL)
         s.canvas.drawLine(b.left, area.top + rowH, area.right, area.top + rowH, s.stroke(s.ink(0.1f), 1f))
 
+        if (alarmH > 0f) alarmLine(s, b.left, b.bottom - alarmH / 2f, b.width() - rulerW - 4f)
         if (ruler) drawRuler(s, RectF(b.right - 10f, b.top + 2f, b.right, b.bottom - 2f))
     }
 
