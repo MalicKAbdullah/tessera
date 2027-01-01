@@ -30,6 +30,7 @@ class NativePreview extends ConsumerStatefulWidget {
     required this.width,
     this.content,
     this.widgetId,
+    this.kept = false,
   });
 
   final String design;
@@ -41,6 +42,9 @@ class NativePreview extends ConsumerStatefulWidget {
   /// [widgetId], else the latest the user gave any widget of the kind.
   final WidgetContent? content;
   final int? widgetId;
+
+  /// Whether its picture is kept while it is scrolled out of sight.
+  final bool kept;
 
   @override
   ConsumerState<NativePreview> createState() => _NativePreviewState();
@@ -61,6 +65,7 @@ class _NativePreviewState extends ConsumerState<NativePreview> {
     widget.size,
     content: widget.content,
     widgetId: widget.widgetId,
+    kept: widget.kept,
   );
 
   /// Runs while a preview under another screen waits for the editing there to

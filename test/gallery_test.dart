@@ -200,6 +200,28 @@ void main() {
       const Offset(0, -400),
     );
     expect(engine.rendered, contains('c${many - 1}.only'));
+    await tester.pumpAndSettle();
+
+    // On the way back nothing has changed, so nothing is drawn again.
+    Future<void> toTop() async {
+      await tester.dragUntilVisible(
+        find.text('Design 0'),
+        find.byType(CustomScrollView),
+        const Offset(0, 400),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final drawn = engine.rendered.length;
+    await toTop();
+    expect(engine.rendered, hasLength(drawn));
+
+    // New data redraws what is on screen and leaves the rest until it is seen.
+    container.read(dataRevisionProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    final again = engine.rendered.skip(drawn).toSet();
+    expect(again, contains('c0.only'));
+    expect(again.length, lessThan(5));
   });
 
   test('the minute is silent until it turns', () async {

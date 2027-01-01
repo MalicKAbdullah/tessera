@@ -364,6 +364,7 @@ class PreviewRequest {
     this.size, {
     this.content,
     this.widgetId,
+    this.kept = false,
   });
   final String design;
   final WidgetStyle style;
@@ -372,6 +373,10 @@ class PreviewRequest {
   /// What an open editor holds; an edit always makes a new object.
   final WidgetContent? content;
   final int? widgetId;
+
+  /// Whether the picture outlives being on screen, for lists that scroll it
+  /// away and back. Not part of which picture it is.
+  final bool kept;
 
   @override
   bool operator ==(Object other) =>
@@ -389,6 +394,7 @@ class PreviewRequest {
 /// A PNG of the exact RemoteViews the launcher would draw.
 final previewProvider = FutureProvider.autoDispose
     .family<Uint8List, PreviewRequest>((ref, request) {
+      if (request.kept) ref.keepAlive();
       ref.watch(minuteProvider);
       ref.watch(dataRevisionProvider);
       return ref

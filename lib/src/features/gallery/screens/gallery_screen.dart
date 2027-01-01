@@ -754,6 +754,7 @@ class _Looks extends StatelessWidget {
                 widgetId: widgetId,
                 size: size,
                 width: width,
+                kept: true,
               ),
           ],
         ),
