@@ -17,10 +17,20 @@ import com.malickabdullah.tessera.data.DataUsage
 import com.malickabdullah.tessera.data.NotificationLog
 import com.malickabdullah.tessera.data.WidgetContent
 import java.time.ZonedDateTime
+import java.util.concurrent.Executors
 
 /** Resolves what each placed widget shows and pushes fresh RemoteViews to the launcher. */
 object Engine {
     private const val TAG = "TesseraEngine"
+
+    private val background = Executors.newSingleThreadExecutor { Thread(it, "tessera-engine") }
+
+    /**
+     * Runs [work] after the work given before it, off the main thread: Flutter
+     * draws the app's screen on that one, so a widget drawn there while the
+     * app is open shows as a stutter.
+     */
+    fun inBackground(work: () -> Unit) = background.execute(work)
 
     /**
      * The app window that redraws its previews when live data changes. The
@@ -58,13 +68,18 @@ object Engine {
         now: ZonedDateTime = ZonedDateTime.now(),
         slot: Slot = Slots.forWidget(AppWidgetManager.getInstance(context), id),
     ) {
-        val binding = resolve(context, id, slot)
-        Recorders.record(context, signals(binding), data, now)
-        push(context, id, binding, slot, data, now)
+        Recorders.record(context, signals(resolve(context, id, slot)), data, now)
+        push(context, id, slot, data, now)
     }
 
-    /** Draws and sends one widget; what its design records has been recorded. */
-    private fun push(context: Context, id: Int, binding: Binding, slot: Slot, data: Data, now: ZonedDateTime) {
+    /**
+     * Draws and sends one widget; what its design records has been recorded.
+     * The app, receivers and workers draw at the same moment: each takes its
+     * turn and reads the binding in it, so the last one sent is never an older one.
+     */
+    @Synchronized
+    private fun push(context: Context, id: Int, slot: Slot, data: Data, now: ZonedDateTime) {
+        val binding = resolve(context, id, slot)
         val manager = AppWidgetManager.getInstance(context)
         val design = Registry.design(binding.designId)
         val sizes = WidgetSizes.of(manager.getAppWidgetOptions(id), slot.size, context.landscape)
@@ -141,7 +156,7 @@ object Engine {
         val now = ZonedDateTime.now()
         try {
             recordPlaced(context, data, now)
-            eachPlaced(context) { id, slot -> push(context, id, resolve(context, id, slot), slot, data, now) }
+            eachPlaced(context) { id, slot -> push(context, id, slot, data, now) }
         } finally {
             onInstancesChanged(context)
             onDataChanged?.invoke()
@@ -168,7 +183,7 @@ object Engine {
                 val binding = resolve(context, id, slot)
                 val design = Registry.design(binding.designId)
                 val key = key(SceneInputs(context, design, binding.style, own(context, id, slot, data), now))
-                if (key != null && key != Instances.lastKey(context, id)) push(context, id, binding, slot, data, now)
+                if (key != null && key != Instances.lastKey(context, id)) push(context, id, slot, data, now)
             }
         } finally {
             // The ticker is one-shot: it must be re-armed even when a pass fails.

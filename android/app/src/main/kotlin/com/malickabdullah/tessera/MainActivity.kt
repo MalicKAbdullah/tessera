@@ -45,7 +45,7 @@ open class MainActivity : FlutterActivity() {
                 intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
             if (key == lastBattery) return
             lastBattery = key
-            Engine.tick(context)
+            Engine.inBackground { Engine.tick(applicationContext) }
         }
     }
 
@@ -68,7 +68,7 @@ open class MainActivity : FlutterActivity() {
         PickerPreviews.sync(this)
         LiveService.onAppOpened()
         Work.fetchWeatherIfStale(this)
-        Engine.renderAll(this)
+        Engine.inBackground { Engine.renderAll(applicationContext) }
         registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     }
 
@@ -151,6 +151,8 @@ open class MainActivity : FlutterActivity() {
 /**
  * The launcher's configure step (and "reconfigure" on Android 12+). Backing
  * out leaves RESULT_CANCELED, which tells the launcher not to place the widget.
+ * A widget whose design is already chosen is not being placed: it goes to its
+ * own editor, the one a tap on it opens.
  */
 class ConfigureActivity : MainActivity() {
     private val widgetId by lazy {
@@ -161,6 +163,16 @@ class ConfigureActivity : MainActivity() {
         super.onCreate(savedInstanceState)
         check(widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) { "Configure launched without a widget id" }
         setResult(RESULT_CANCELED, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
+        editorOf(this, widgetId)?.let {
+            startActivity(it)
+            finish()
+        }
+    }
+
+    companion object {
+        /** The editor of widget [id], or null while it has no design of the user's choosing. */
+        fun editorOf(context: Context, id: Int): Intent? =
+            if (Instances.get(context, id)?.chosen == true) WidgetTap.intent(context, id) else null
     }
 
     override fun launchTarget(): Map<String, Any> = mapOf("mode" to "configure", "id" to widgetId)

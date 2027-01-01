@@ -48,6 +48,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.text.Collator
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 import org.json.JSONArray
@@ -116,10 +117,10 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
                 main.post { result.success(json) }
             }
             "render" -> renderPreview(call, result)
-            "specimen" -> specimen(call, result)
-            "placed" -> result.success(placed().toString())
-            "bind" -> result.success(bind(call))
-            "setTap" -> result.success(setTap(call))
+            "specimen" -> engine(result, painter) { specimen(call) }
+            "placed" -> engine(result) { placed().toString() }
+            "bind" -> engine(result) { bind(call) }
+            "setTap" -> engine(result) { setTap(call) }
             "apps" -> painter.execute {
                 val apps = apps().toString()
                 main.post { result.success(apps) }
@@ -132,21 +133,21 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
                 showHome()
                 result.success(null)
             }
-            "content" -> result.success(ContentStore.read(activity, owner(call)).toJson().toString())
-            "setContent" -> {
+            "content" -> engine(result) { ContentStore.read(activity, owner(call)).toJson().toString() }
+            "setContent" -> engine(result) {
                 setContent(call)
-                result.success(null)
+                null
             }
-            "settleContent" -> {
+            "settleContent" -> engine(result) {
                 Instances.settleTyped(activity, Content.parse(JSONObject(call.argument<String>("json")!!)))
-                result.success(null)
+                null
             }
             "refreshWeather" -> {
                 Work.fetchWeatherNow(activity, City.parse(JSONObject(call.argument<String>("city")!!)))
                 result.success(null)
             }
             "vault" -> result.success(mapOf("dir" to Vault.appDir(activity).path, "key" to Vault.key(activity)))
-            "photoBytes" -> result.success(PhotoStore.bytes(activity, call.argument<String>("id")!!))
+            "photoBytes" -> engine(result) { PhotoStore.bytes(activity, call.argument<String>("id")!!) }
             "pickPhotos" -> pickPhotos(call.argument<Int>("max")!!, result)
             "pickBackground" -> pickBackground(result)
             "access" -> result.success(state(access(call)))
@@ -155,9 +156,9 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
                 activity.startActivity(access(call).settings(activity))
                 result.success(null)
             }
-            "setAccent" -> {
+            "setAccent" -> engine(result) {
                 AccentChoice.set(activity, call.argument<Number>("color")!!.toInt())
-                result.success(null)
+                null
             }
             "launchTarget" -> {
                 launchTargetRequested = true
@@ -169,6 +170,17 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
                 result.success(null)
             }
             else -> result.notImplemented()
+        }
+    }
+
+    /** Answers with what [work] returns, in the order Dart asked, without holding up the screen. */
+    private fun engine(result: MethodChannel.Result, on: Executor = Executor { Engine.inBackground(it::run) }, work: () -> Any?) = on.execute {
+        try {
+            val answer = work()
+            main.post { result.success(answer) }
+        } catch (e: RuntimeException) {
+            Log.e("TesseraEngine", "The app's request failed", e)
+            main.post { result.error("engine", e.toString(), null) }
         }
     }
 
@@ -287,7 +299,7 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
             val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
             icon.setBounds(0, 0, side, side)
             icon.draw(Canvas(bitmap))
-            main.post { encode(bitmap, result) }
+            engine(result, painter) { png(bitmap) }
         }
     }
 
@@ -393,10 +405,10 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
         val design = Registry.design(call.argument<String>("design")!!)
         val wDp = call.argument<Double>("widthDp")!!.toFloat()
         val hDp = call.argument<Double>("heightDp")!!.toFloat()
-        val content = content(call) ?: call.argument<Int>("id")?.let { ContentStore.read(activity, ContentOwner.widget(it)) }
         val style = style(call)
         painter.execute {
             try {
+                val content = content(call) ?: call.argument<Int>("id")?.let { ContentStore.read(activity, ContentOwner.widget(it)) }
                 val views = Renderer.build(activity, design, style, wDp, hDp, null, data = previewData(design, content))
                 main.post { flatten(views, wDp, hDp, result) }
             } catch (e: RuntimeException) {
@@ -424,10 +436,10 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
         val bitmap = Bitmap.createBitmap(wPx, hPx, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
         decor.removeView(host)
-        encode(bitmap, result)
+        engine(result, painter) { png(bitmap) }
     }
 
-    private fun specimen(call: MethodCall, result: MethodChannel.Result) {
+    private fun specimen(call: MethodCall): ByteArray {
         val density = activity.resources.displayMetrics.density
         val size = call.argument<Double>("size")!!.toFloat()
         val text = call.argument<String>("text")!!
@@ -443,14 +455,9 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
             Bitmap.Config.ARGB_8888,
         )
         Canvas(bitmap).drawText(text, 1f, 1f - fm.ascent, paint)
-        encode(bitmap, result)
+        return png(bitmap)
     }
 
-    private fun encode(bitmap: Bitmap, result: MethodChannel.Result) {
-        painter.execute {
-            val out = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-            main.post { result.success(out.toByteArray()) }
-        }
-    }
+    private fun png(bitmap: Bitmap): ByteArray =
+        ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
 }
