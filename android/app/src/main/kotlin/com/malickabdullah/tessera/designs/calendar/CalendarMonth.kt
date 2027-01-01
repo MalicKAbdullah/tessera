@@ -80,8 +80,8 @@ object CalendarMonth : WidgetDesign {
                 if (isToday) s.canvas.drawCircle(cx, cy, min(cw, ch) * 0.42f, s.stroke(s.accent, 1.6f))
                 val alpha = when {
                     isToday -> 1f
-                    date.isBefore(today) -> 0.3f
-                    s.flag("weekends") && weekend(date.dayOfWeek) -> 0.55f
+                    date.isBefore(today) -> 0.45f
+                    s.flag("weekends") && weekend(date.dayOfWeek) -> 0.65f
                     else -> 0.88f
                 }
                 val p = s.paint(size, if (isToday) s.accent else s.ink(alpha), align = Paint.Align.CENTER)

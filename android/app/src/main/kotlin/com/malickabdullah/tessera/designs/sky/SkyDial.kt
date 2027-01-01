@@ -61,9 +61,12 @@ object SkyDial : DrawnClock() {
             )
         }
         val labelR = r - stroke / 2f - side * 0.06f
+        val hour = SkyKit.label(s, side / 170f * 7.5f, s.ink(0.4f), Paint.Align.CENTER)
+        // Enlarged text on a small tile must not outgrow the time in the middle.
+        hour.textSize = min(hour.textSize, side * 0.13f)
         listOf(0 to "00", 6 to "06", 12 to "12", 18 to "18").forEach { (h, t) ->
             val a = angle(h / 24f)
-            s.textMid(t, cx + cos(a).toFloat() * labelR, cy + sin(a).toFloat() * labelR, SkyKit.label(s, side / 170f * 7.5f, s.ink(0.4f), Paint.Align.CENTER))
+            s.textMid(t, cx + cos(a).toFloat() * labelR, cy + sin(a).toFloat() * labelR, hour)
         }
 
         val a = angle(SkyKit.nowFraction(s))

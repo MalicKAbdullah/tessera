@@ -37,7 +37,7 @@ internal object DeviceKit {
     fun memoryKey(s: SceneInputs) = "${(s.data.memory.usedFraction * 50).toInt()}|${s.data.memory.lowMemory}"
 
     fun label(s: Scene, size: Float = 9.5f, color: Int = s.ink(0.55f), align: Paint.Align = Paint.Align.LEFT) =
-        s.paint(size * s.k, color, font = "mono", weight = 500, align = align, tracking = 0.14f)
+        s.label(size, color, align)
 
     /** A row of rounded segments filled to [fraction]; the partial segment is filled proportionally. */
     fun segments(s: Scene, r: RectF, fraction: Float, count: Int, color: Int, gap: Float = 3f) {

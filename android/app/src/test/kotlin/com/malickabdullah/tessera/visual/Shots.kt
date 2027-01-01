@@ -17,6 +17,7 @@ import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
 import com.malickabdullah.tessera.engine.WidgetDesign
+import com.malickabdullah.tessera.engine.dateFormatToggle
 import com.malickabdullah.tessera.engine.liveToggle
 import com.malickabdullah.tessera.engine.luminance
 import com.malickabdullah.tessera.engine.themeToggle
@@ -30,10 +31,11 @@ enum class Theme(val id: String) { LIGHT("light"), DARK("dark") }
 
 /**
  * One screenshot: a design at a size, in a theme, showing one data state.
- * [bare] switches off every secondary line the design lets the user switch off.
+ * [bare] switches off every secondary line the design lets the user switch off;
+ * [all] switches on the ones it leaves off, with dates in figures.
  */
-data class Shot(val design: WidgetDesign, val size: SizeClass, val theme: Theme, val state: DataState, val bare: Boolean = false) {
-    val name: String get() = "${design.id}_${size.id}_${theme.id}_${state.id}" + if (bare) "_bare" else ""
+data class Shot(val design: WidgetDesign, val size: SizeClass, val theme: Theme, val state: DataState, val bare: Boolean = false, val all: Boolean = false) {
+    val name: String get() = "${design.id}_${size.id}_${theme.id}_${state.id}" + (if (bare) "_bare" else "") + (if (all) "_all" else "")
 }
 
 object Shots {
@@ -58,7 +60,8 @@ object Shots {
         d.sizes.flatMap { size ->
             Theme.entries.flatMap { theme -> states(category).map { Shot(d, size, theme, it) } } +
                 listOf(DataState.LONG, DataState.LONG12).map { Shot(d, size, Theme.DARK, it) } +
-                if (extras(d).isEmpty()) emptyList() else Theme.entries.map { Shot(d, size, it, DataState.FULL, bare = true) }
+                (if (extras(d).isEmpty()) emptyList() else Theme.entries.map { Shot(d, size, it, DataState.FULL, bare = true) }) +
+                if (optional(d).isEmpty() && dateFormatToggle !in d.toggles) emptyList() else listOf(Shot(d, size, Theme.DARK, DataState.FULL, all = true))
         }
     }
 
@@ -102,6 +105,10 @@ object Shots {
         Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, if (shot.state == DataState.LONG12) "12" else "24")
         var style = style(shot.design, shot.theme)
         if (shot.bare) extras(shot.design).forEach { style = style.with(it.key, false) }
+        if (shot.all) {
+            optional(shot.design).forEach { style = style.with(it.key, true) }
+            if (dateFormatToggle in shot.design.toggles) style = style.with(dateFormatToggle.key, "yyyy/MM/dd")
+        }
         // The longest second-city label Dual Time offers.
         if (shot.state.long) style = style.with("zone", "America/Los_Angeles")
         if (shot.state.live) style = style.with(liveToggle.key, true)

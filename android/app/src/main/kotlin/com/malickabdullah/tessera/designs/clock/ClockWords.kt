@@ -103,7 +103,7 @@ object ClockWords : DrawnClock() {
         val words = RectF(b.left, b.top, b.right, b.bottom - alarmH)
         if (s.w < 240f) small(s, words) else grid(s, words)
         // Between the two lower minute dots.
-        if (alarmH > 0f) alarmLine(s, b.centerX(), b.bottom - alarmH / 2f + 2f, b.width() - 24f, centred = true)
+        if (alarmH > 0f) alarmLine(s, b.centerX(), b.bottom + 2f, b.width() - 24f, centred = true)
         val dots = s.now.minute % 5
         val corners = listOf(b.left + 3f to b.top + 3f, b.right - 3f to b.top + 3f, b.right - 3f to b.bottom - 3f, b.left + 3f to b.bottom - 3f)
         corners.forEachIndexed { i, (x, y) -> s.canvas.drawCircle(x, y, 2.2f, s.fill(if (i < dots) s.accent else s.ink(0.1f))) }

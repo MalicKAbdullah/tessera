@@ -35,7 +35,7 @@ object WeatherMatrix : WidgetDesign {
         val track = RectF(b.left, b.bottom - 8f, b.right, b.bottom)
         drawTrack(s, w, track)
         val wide = s.w >= 280f
-        val info = if (wide) RectF(b.left + b.width() * 0.56f, b.top + 22f, b.right, track.top - 12f) else RectF(b.left, track.top - 38f * s.k, b.right, track.top - 10f)
+        val info = if (wide) RectF(b.left + b.width() * 0.56f, b.top + 22f, b.right, track.top - 20f) else RectF(b.left, track.top - 46f * s.k, b.right, track.top - 18f)
         val digitsBox = if (wide) RectF(b.left, b.top + 22f, info.left - 12f, track.top - 12f) else RectF(b.left, b.top + 22f, b.right, info.top - 6f)
         drawTemperature(s, w, digitsBox)
         drawInfo(s, w, info, wide)

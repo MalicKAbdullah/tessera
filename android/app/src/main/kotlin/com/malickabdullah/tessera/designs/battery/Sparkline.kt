@@ -58,7 +58,7 @@ internal object Sparkline {
         }
         s.canvas.drawCircle(r.right, y(s.data.battery.level), 3f, s.fill(color))
         if (labels) {
-            val p = s.paint(8f * s.k, s.ink(0.45f), font = "mono", weight = 500, tracking = 0.1f)
+            val p = s.label(8f, s.ink(0.45f), tracking = 0.1f)
             s.canvas.drawText("−24H", r.left, r.bottom + 11f, p)
             s.canvas.drawText("−12H", r.centerX(), r.bottom + 11f, p.apply { textAlign = Paint.Align.CENTER })
             s.canvas.drawText("NOW", r.right, r.bottom + 11f, Paint(p).apply { textAlign = Paint.Align.RIGHT })

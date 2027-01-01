@@ -12,6 +12,7 @@ import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
+import com.malickabdullah.tessera.engine.dateFormatToggle
 import com.malickabdullah.tessera.engine.hourFormatToggle
 import java.time.temporal.IsoFields
 import kotlin.math.min
@@ -25,6 +26,7 @@ object ClockMatrix : DrawnClock() {
     override val defaults = Style.of("dot", 700, text = 0xFFF2F3F5, accent = 0xFFD4FF3A, background = 0xFF0C0C0D)
     override val toggles = listOf(
         hourFormatToggle,
+        dateFormatToggle,
         Toggle.Switch("pulse", "Pulsing LED", true),
         Toggle.Switch("track", "Day track", true),
         Extra.nextAlarmOff,
@@ -38,7 +40,7 @@ object ClockMatrix : DrawnClock() {
         val headerH = 14f * s.k
         s.clock(
             RectF(b.left, b.top, b.right - 14f, b.top + headerH),
-            "EEE dd MMM",
+            s.datePattern("EEE dd MMM", "EEE "),
             10.5f * s.k,
             s.ink(0.72f),
             font = "mono",
@@ -93,7 +95,7 @@ object ClockMatrix : DrawnClock() {
             digits(s, "mm", colon + cell, baseline, p)
         }
 
-        if (alarmH > 0f) alarmLine(s, b.left, b.bottom - footerH + alarmH / 2f, b.width())
+        if (alarmH > 0f) alarmLine(s, b.left, b.bottom - footerH + alarmH, b.width())
         if (track) drawDayTrack(s, RectF(b.left, b.bottom - 8f, b.right, b.bottom))
         if (tall) {
             val week = s.now.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)

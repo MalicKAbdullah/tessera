@@ -73,7 +73,7 @@ object BatterySegments : WidgetDesign {
         }
 
         if (large) {
-            val chart = RectF(b.left, bar.bottom + 16f, b.right, b.bottom - specH - 14f)
+            val chart = RectF(b.left, bar.bottom + 16f, b.right, b.bottom - specH - 24f)
             Sparkline.draw(s, chart, s.data.batteryHistory, color)
         }
         drawSpecs(s, RectF(b.left, b.bottom - specH, b.right, b.bottom))
@@ -94,7 +94,7 @@ object BatterySegments : WidgetDesign {
         items.forEachIndexed { i, (label, value) ->
             val x = r.left + colW * i
             if (i > 0) s.canvas.drawLine(x - RULE_GAP, r.top + 2f, x - RULE_GAP, r.bottom - 2f, s.stroke(s.ink(0.1f), 1f))
-            s.canvas.drawText(label, x, r.top + 10f, s.paint(8f * s.k, s.ink(0.45f), weight = 500, tracking = 0.14f))
+            s.canvas.drawText(label, x, r.top + 10f, s.paint(9f * s.k, s.ink(0.55f), weight = 500, tracking = 0.1f))
             s.canvas.drawText(value, x, r.top + 29f, valuePaint)
         }
     }

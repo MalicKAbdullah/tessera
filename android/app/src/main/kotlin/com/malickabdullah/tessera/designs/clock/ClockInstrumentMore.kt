@@ -15,6 +15,7 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.TextRole
 import com.malickabdullah.tessera.engine.Toggle
+import com.malickabdullah.tessera.engine.dateFormatToggle
 import com.malickabdullah.tessera.engine.hourFormatToggle
 import com.malickabdullah.tessera.engine.mix
 import java.time.Duration
@@ -39,7 +40,7 @@ object ClockLcdInstrument : InstrumentClock() {
     override val name = "Digital"
     override val blurb = "A segment display, hours over minutes."
     override val sizes = listOf(SizeClass.SMALL)
-    override val options = listOf(Extra.date, Extra.nextAlarmOff, hourFormatToggle)
+    override val options = listOf(Extra.date, dateFormatToggle, Extra.nextAlarmOff, hourFormatToggle)
 
     override fun liveKey(scene: SceneInputs): String {
         val alarm = if (scene.flag(Extra.nextAlarmOff.key)) "|${scene.data.nextAlarm?.at}" else ""
@@ -58,7 +59,7 @@ object ClockLcdInstrument : InstrumentClock() {
         val rings = s.data.nextAlarm?.takeIf { s.flag(Extra.nextAlarmOff.key) && h >= 220f }
         // The line under the figures: the date, and the half of the day on a 12-hour clock.
         val under = listOfNotNull(
-            if (dated) s.now.format(DateTimeFormatter.ofPattern("EEE d MMM")) else null,
+            if (dated) s.now.format(DateTimeFormatter.ofPattern(s.datePattern("EEE d MMM"))) else null,
             if (s.use24h) null else half(),
         ).joinToString("  ")
         val lines = listOfNotNull(under.ifEmpty { null }, rings?.let { "Alarm ${time(it.at.atZone(s.now.zone).toLocalTime())}" })

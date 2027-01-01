@@ -11,6 +11,7 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
+import com.malickabdullah.tessera.engine.dateFormatToggle
 import kotlin.math.min
 
 object CountdownMatrix : WidgetDesign {
@@ -20,7 +21,7 @@ object CountdownMatrix : WidgetDesign {
     override val blurb = "Days and hours to go in LED dot-matrix digits over a lattice of unlit dots."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
     override val defaults = Style.of("dot", 700, text = 0xFFF2F3F5, accent = 0xFFD4FF3A, background = 0xFF0C0C0D)
-    override val toggles = listOf(countModeToggle)
+    override val toggles = listOf(countModeToggle, dateFormatToggle)
     override val signals = setOf(Signal.CONTENT)
     override val motion = "On 4×2, the two-dot separator between days and hours blinks once a second."
 
@@ -61,13 +62,13 @@ object CountdownMatrix : WidgetDesign {
                 if (i == 0) ys.forEach { drawCircle(sx, it, dot, s.fill(s.accent)) }
             }
         } else {
-            val rowH = area.height() * 0.62f
+            val rowH = area.height() * 0.52f
             readout(s, RectF(area.left, area.top, area.right, area.top + rowH), split.days.toString(), "D", s.text)
             readout(s, RectF(area.left, area.top + rowH + 6f, area.right, area.bottom), "%02d".format(split.hours), "H", s.accent)
         }
         if (footer > 0f) {
             val foot = s.tag(9.5f, s.ink(0.5f))
-            val until = "${v.target.weekday()} ${v.target.short().uppercase()}"
+            val until = "${v.target.weekday()} ${s.short(v.target).uppercase()}"
             s.canvas.drawText(until, b.left, b.bottom - 2f, foot)
             val pct = s.tag(9.5f, s.ink(0.5f), Paint.Align.RIGHT)
             s.canvas.drawText("${(v.progress * 100).toInt()}%", b.right, b.bottom - 2f, pct)

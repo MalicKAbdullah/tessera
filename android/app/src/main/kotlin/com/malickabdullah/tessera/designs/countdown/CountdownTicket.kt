@@ -13,6 +13,7 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
+import com.malickabdullah.tessera.engine.dateFormatToggle
 import kotlin.math.min
 
 object CountdownTicket : WidgetDesign {
@@ -22,7 +23,7 @@ object CountdownTicket : WidgetDesign {
     override val blurb = "A ticket for the trip ahead: event, date, a route line that fills as the day nears, and a tear-off stub with the days left."
     override val sizes = listOf(SizeClass.WIDE, SizeClass.LARGE)
     override val defaults = Style.of("condensed", 500, text = 0xFF16171A, accent = 0xFF2F5BD8, background = 0xFFEEF0F3, radius = 22f)
-    override val toggles = listOf(countModeToggle)
+    override val toggles = listOf(countModeToggle, dateFormatToggle)
     override val signals = setOf(Signal.CONTENT)
 
     override fun liveKey(scene: SceneInputs) = scene.now.toLocalDate().toString()
@@ -69,30 +70,27 @@ object CountdownTicket : WidgetDesign {
         s.canvas.drawLine(r.left, r.top + 15f, r.right, r.top + 15f, s.stroke(s.ink(0.18f), 1f))
 
         val tall = r.height() > 150f
+        val titleTop = r.top + if (tall) 32f else 24f
         val titleH = min(r.height() * 0.3f, if (tall) 76f else 52f)
         val title = v.title.uppercase()
         val titlePaint = s.paint(s.fit(title, r.width(), titleH) * s.hero, s.text)
-        s.canvas.drawText(title, r.left, r.top + 22f + s.capHeight(titlePaint) + 2f, titlePaint)
+        s.canvas.drawText(title, r.left, titleTop + s.capHeight(titlePaint), titlePaint)
 
-        val routeY = r.top + 22f + titleH + 14f
+        val routeY = titleTop + titleH + 12f
         route(s, v, RectF(r.left, routeY - 8f, r.right, routeY + 8f))
 
-        val fields = listOf("DATE" to v.target.dayMonth().uppercase(), "DAY" to v.target.weekday(), (if (v.countUp) "SINCE" else "STATUS") to statusWord(v))
-        // Fields sit on the bottom edge (above the date line when tall), leaving the title and route their room.
-        val fieldY = if (tall) r.bottom - 50f * s.k else r.bottom - 26f
+        val fields = listOf("DATE" to (if (tall) s.short(v.target) else s.dayMonth(v.target)).uppercase(), "DAY" to v.target.weekday(), (if (v.countUp) "SINCE" else "STATUS") to statusWord(v))
+        // Fields sit on the bottom edge, leaving the title and route their room.
+        val fieldY = if (tall) r.bottom - 30f * s.k else r.bottom - 26f
         val colW = r.width() / fields.size
         val label = s.tag(8.5f, s.ink(0.5f))
         // One size for the row, small enough that the longest value (BOARDING) is never cut.
-        val valueSize = min(if (tall) 24f * s.k else 20f * s.k, fields.minOf { (_, t) -> s.fit(t, colW - 8f, 100f, weight = 700) })
+        val valueSize = min(if (tall) 24f * s.k else 20f * s.k, fields.minOf { (_, t) -> s.fit(t, colW - 14f, 100f, weight = 700) })
         val value = s.paint(valueSize, s.text, weight = 700)
         fields.forEachIndexed { i, (l, t) ->
             val x = r.left + i * colW
             s.canvas.drawText(l, x, fieldY, label)
             s.canvas.drawText(TextFit.ellipsize(t, colW - 6f, value.measurer()), x, fieldY + (if (tall) 26f else 20f) * s.k, value)
-        }
-        if (tall) {
-            val phrase = s.paint(14f * s.k, s.ink(0.7f), font = "grotesk", weight = 400)
-            s.canvas.drawText(TextFit.ellipsize(v.target.short(), r.width(), phrase.measurer()), r.left, r.bottom - 2f, phrase)
         }
     }
 

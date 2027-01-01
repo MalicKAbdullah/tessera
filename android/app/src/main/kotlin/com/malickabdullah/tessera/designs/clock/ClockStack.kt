@@ -11,6 +11,7 @@ import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
+import com.malickabdullah.tessera.engine.dateFormatToggle
 import com.malickabdullah.tessera.engine.hourFormatToggle
 
 object ClockStack : DrawnClock() {
@@ -20,7 +21,7 @@ object ClockStack : DrawnClock() {
     override val blurb = "Hours over minutes, set big and heavy, with a ruler of the day along the edge."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.LARGE)
     override val defaults = Style.of("grotesk", 700, text = 0xFF141414, accent = 0xFF2F6BFF, background = 0xFFEEF0F3, tracking = -0.02f)
-    override val toggles = listOf(hourFormatToggle, Toggle.Switch("ruler", "Hour ruler", true), Extra.nextAlarmOff)
+    override val toggles = listOf(hourFormatToggle, dateFormatToggle, Toggle.Switch("ruler", "Hour ruler", true), Extra.nextAlarmOff)
 
     override fun clock(s: Scene) {
         val b = s.box
@@ -34,7 +35,8 @@ object ClockStack : DrawnClock() {
         val metaH = 14f * s.k
         s.clock(
             RectF(b.left, b.top, b.right - rulerW, b.top + metaH),
-            "EEEE",
+            // A date in figures is as long as the full weekday: a narrow tile holds only one of them.
+            if (b.width() < 200f && s.choice(dateFormatToggle.key) != dateFormatToggle.default) "EEE" else "EEEE",
             10.5f * s.k,
             s.ink(0.6f),
             font = "mono",
@@ -44,7 +46,7 @@ object ClockStack : DrawnClock() {
         )
         s.clock(
             RectF(b.left, b.top, b.right - rulerW - 4f, b.top + metaH),
-            "d MMM",
+            s.datePattern("d MMM"),
             10.5f * s.k,
             s.accent,
             font = "mono",
@@ -62,7 +64,7 @@ object ClockStack : DrawnClock() {
         s.clock(RectF(area.left, area.top + rowH, area.right, area.bottom), "mm", size, s.accent, gravity = Gravity.START or Gravity.CENTER_VERTICAL)
         s.canvas.drawLine(b.left, area.top + rowH, area.right, area.top + rowH, s.stroke(s.ink(0.1f), 1f))
 
-        if (alarmH > 0f) alarmLine(s, b.left, b.bottom - alarmH / 2f, b.width() - rulerW - 4f)
+        if (alarmH > 0f) alarmLine(s, b.left, b.bottom, b.width() - rulerW - 4f)
         if (ruler) drawRuler(s, RectF(b.right - 10f, b.top + 2f, b.right, b.bottom - 2f))
     }
 

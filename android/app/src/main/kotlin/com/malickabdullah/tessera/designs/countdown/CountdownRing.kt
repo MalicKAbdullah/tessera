@@ -11,6 +11,7 @@ import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
 import com.malickabdullah.tessera.engine.WidgetDesign
+import com.malickabdullah.tessera.engine.dateFormatToggle
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -22,7 +23,7 @@ object CountdownRing : WidgetDesign {
     override val blurb = "A big day count inside a ring that fills from the day you set the countdown to the target date."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
     override val defaults = Style.of("grotesk", 500, text = 0xFFF2F3F5, accent = 0xFF8F7BFF, background = 0xFF141416)
-    override val toggles = listOf(countModeToggle, Toggle.Switch("pulse", "Pulsing ring tip", true))
+    override val toggles = listOf(countModeToggle, dateFormatToggle, Toggle.Switch("pulse", "Pulsing ring tip", true))
     override val signals = setOf(Signal.CONTENT)
     override val motion = "The tip of the ring glows in a slow pulse."
 
@@ -48,16 +49,20 @@ object CountdownRing : WidgetDesign {
         val bigSize = s.fit(v.hero, r * 1.5f, r * 0.85f) * s.hero
         val big = s.paint(bigSize, s.text, align = Paint.Align.CENTER)
         s.textMid(v.hero, cx, cy - r * 0.1f, big)
-        val cap = if (v.days == 0L) v.target.short() else v.reading.caption
+        val cap = if (v.days == 0L) s.short(v.target) else v.reading.caption
         val capPaint = s.tag(min(r * 0.13f / s.k, 12f), s.ink(0.6f), Paint.Align.CENTER)
-        s.canvas.drawText(TextFit.ellipsize(cap.uppercase(), r * 1.7f, capPaint.measurer()), cx, cy + r * 0.5f, capPaint)
+        // The chord of the ring at the caption's height: closer letters first, then smaller ones.
+        val room = r * 1.5f
+        if (capPaint.measureText(cap.uppercase()) > room) capPaint.letterSpacing = 0f
+        capPaint.textSize *= min(1f, room / capPaint.measureText(cap.uppercase()))
+        s.canvas.drawText(cap.uppercase(), cx, cy + r * 0.5f, capPaint)
 
         if (textBox != null) drawSide(s, textBox, v)
         if (footer > 0f) {
             val items = if (v.countUp) {
-                listOf("SINCE" to v.target.short(), "YEARS" to "${if (v.days < 0) v.reading.number / CountdownMath.YEAR else 0}", "THIS YEAR" to "${(v.progress * 100).toInt()}%")
+                listOf("SINCE" to s.short(v.target), "YEARS" to "${if (v.days < 0) v.reading.number / CountdownMath.YEAR else 0}", "THIS YEAR" to "${(v.progress * 100).toInt()}%")
             } else {
-                listOf("START" to v.start.dayMonth(), "TARGET" to v.target.dayMonth(), "DONE" to "${(v.progress * 100).toInt()}%")
+                listOf("START" to s.dayMonth(v.start), "TARGET" to s.dayMonth(v.target), "DONE" to "${(v.progress * 100).toInt()}%")
             }
             s.statRow(RectF(b.left, b.bottom - 40f, b.right, b.bottom), items)
         }
@@ -111,7 +116,7 @@ object CountdownRing : WidgetDesign {
         val phrase = s.paint(22f * s.k, s.text, weight = 500)
         s.canvas.drawText(TextFit.ellipsize(v.reading.phrase, box.width(), phrase.measurer()), box.left, box.centerY() + 4f, phrase)
         val date = s.tag(10.5f, s.ink(0.6f))
-        s.canvas.drawText("${v.target.weekday()} ${v.target.short().uppercase()}", box.left, box.centerY() + 24f * s.k, date)
+        s.canvas.drawText("${v.target.weekday()} ${s.short(v.target).uppercase()}", box.left, box.centerY() + 24f * s.k, date)
         val bar = RectF(box.left, box.bottom - 6f, box.right, box.bottom)
         s.canvas.drawRoundRect(bar, 3f, 3f, s.fill(s.ink(0.1f)))
         if (v.progress > 0f) {

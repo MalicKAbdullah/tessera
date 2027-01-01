@@ -124,11 +124,19 @@ object SkyArc : WidgetDesign {
         s.canvas.drawCircle(sx, sy, SUN_HALO, s.fill(s.ink(if (up) 0.16f else 0.08f, c)))
         s.canvas.drawCircle(sx, sy, 7f, s.fill(s.ink(if (up) 0.3f else 0.12f, c)))
         s.canvas.drawCircle(sx, sy, 4.2f, s.fill(c))
-        s.canvas.drawText(
-            "%+.0f°".format(nowAlt),
-            (sx + 13f).coerceAtMost(r.right - 22f),
-            (sy - 8f).coerceIn(r.top + 8f, r.bottom),
-            SkyKit.label(s, 8.5f, s.ink(0.7f)),
-        )
+        val height = "%+.0f°".format(nowAlt)
+        val p = SkyKit.label(s, 8.5f, s.ink(0.7f))
+        if (!up) {
+            // Over the horizon, clear of the night's shallow curve.
+            val half = p.measureText(height) / 2f
+            s.canvas.drawText(height, sx.coerceIn(r.left + half, r.right - half) - half, horizon - 6f, p)
+            return
+        }
+        // On the side the curve falls away to: before the sun while it climbs, after it once it sinks.
+        val before = sx - 13f - p.measureText(height)
+        val after = sx + 13f
+        val climbs = alts[(f * (alts.size - 1)).toInt()] < alts[(f * (alts.size - 1)).toInt() + 1]
+        val x = if ((climbs && before >= r.left) || after + p.measureText(height) > r.right) before else after
+        s.canvas.drawText(height, x, (sy - 8f).coerceIn(r.top + 8f, r.bottom), p)
     }
 }

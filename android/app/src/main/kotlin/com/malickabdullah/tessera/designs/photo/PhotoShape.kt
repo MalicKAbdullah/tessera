@@ -49,13 +49,13 @@ object PhotoShape : WidgetDesign {
             val left = if (caption == null) b.centerX() - shapeWidth(mask, side) / 2f else b.left
             shapeRect = RectF(left, b.top, left + shapeWidth(mask, side), b.bottom)
         } else {
-            val room = if (caption != null && b.height() >= 120f) 22f * s.k else 0f
+            val room = if (caption != null && b.height() >= 120f) 22f * s.k + (if (s.flag("echo")) echo(b.height()) else 0f) else 0f
             val h = b.height() - room
             val w = min(b.width(), shapeWidth(mask, h))
             shapeRect = RectF(b.centerX() - w / 2f, b.top, b.centerX() + w / 2f, b.top + min(h, if (mask == "arch") h else w))
         }
         if (s.flag("echo")) {
-            val d = max(3f, min(shapeRect.width(), shapeRect.height()) * 0.035f)
+            val d = echo(min(shapeRect.width(), shapeRect.height()))
             s.canvas.drawPath(path(mask, RectF(shapeRect).apply { offset(d, d) }), s.fill(s.accent))
         }
         val clip = path(mask, shapeRect)
@@ -72,7 +72,7 @@ object PhotoShape : WidgetDesign {
             if (photo == null) {
                 val size = s.fit("Choose a photo", text.width(), text.height() * 0.3f).coerceAtMost(26f * s.k)
                 s.canvas.drawText("Choose a photo", text.left, text.centerY(), s.paint(size, s.text))
-                s.canvas.drawText("TAP TO ADD", text.left, text.centerY() + size * 0.9f, s.paint(8.5f * s.k, s.ink(0.55f), font = "mono", weight = 500, tracking = 0.1f))
+                s.canvas.drawText("TAP TO ADD", text.left, text.centerY() + size * 0.9f, s.label(8.5f, s.ink(0.55f), tracking = 0.1f))
             } else if (caption != null) {
                 val base = s.paint(100f)
                 val wrapped = Wrap.fit(caption, 3, text.width(), text.height() * 0.78f, 1.08f) { base.measureText(it) }
@@ -84,7 +84,7 @@ object PhotoShape : WidgetDesign {
                     y += lineH
                 }
                 if (s.choice("caption") == "text" && s.data.photos.caption.isNotBlank()) {
-                    s.canvas.drawText(PhotoKit.date(photo), text.left, b.bottom - 2f, s.paint(8.5f * s.k, s.ink(0.55f), font = "mono", weight = 500, tracking = 0.1f))
+                    s.canvas.drawText(PhotoKit.date(photo), text.left, b.bottom - 2f, s.label(8.5f, s.ink(0.55f), tracking = 0.1f))
                 }
             }
         } else if (caption != null && b.height() >= 120f) {
@@ -92,6 +92,9 @@ object PhotoShape : WidgetDesign {
             s.canvas.drawText(caption, b.centerX(), b.bottom - p.fontMetrics.descent, p)
         }
     }
+
+    /** How far the accent shape shows from behind a picture [side] across. */
+    private fun echo(side: Float) = max(3f, side * 0.035f)
 
     private fun shapeWidth(mask: String, h: Float) = if (mask == "arch") h * 0.78f else h
 

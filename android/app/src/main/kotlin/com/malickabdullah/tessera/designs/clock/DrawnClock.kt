@@ -26,10 +26,14 @@ abstract class DrawnClock : WidgetDesign {
 
     /** The height to keep free for the [alarmLine], or zero where it is off or the box is too low for it. */
     protected fun alarmHeight(s: Scene) =
-        if (offersAlarm && s.flag(Extra.nextAlarmOff.key) && s.box.height() >= ALARM_FROM) 14f * s.k else 0f
+        if (offersAlarm && s.flag(Extra.nextAlarmOff.key) && s.box.height() >= ALARM_FROM) (ALARM_GAP + ALARM_LINE) * s.k else 0f
 
-    /** A bell and when the next alarm rings, centred on [cy] and at most [width] wide, from [x] or about it. */
-    protected fun alarmLine(s: Scene, x: Float, cy: Float, width: Float, centred: Boolean = false) {
+    /**
+     * A bell and when the next alarm rings, at the foot of the [alarmHeight]
+     * that ends at [bottom], at most [width] wide, from [x] or about it.
+     */
+    protected fun alarmLine(s: Scene, x: Float, bottom: Float, width: Float, centred: Boolean = false) {
+        val cy = bottom - ALARM_LINE / 2f * s.k
         val next = s.data.nextAlarm
         val text = next?.at?.atZone(s.now.zone)?.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH:mm EEE" else "h:mm a EEE"))
             ?: "No alarm set"
@@ -65,5 +69,9 @@ abstract class DrawnClock : WidgetDesign {
 
     private companion object {
         const val ALARM_FROM = 100f
+
+        /** The alarm's own line, and the clear space that sets it off from the time above it. */
+        const val ALARM_LINE = 14f
+        const val ALARM_GAP = 7f
     }
 }

@@ -11,7 +11,10 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
+import com.malickabdullah.tessera.engine.dateFormatToggle
 import java.time.LocalDate
+import kotlin.math.abs
+import kotlin.math.max
 
 object CountdownList : WidgetDesign {
     override val id = "countdown.list"
@@ -21,6 +24,7 @@ object CountdownList : WidgetDesign {
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
     override val asks = listOf(ContentField.DATE, ContentField.EVENTS)
     override val defaults = Style.of("grotesk", 500, text = 0xFFF2F3F5, accent = 0xFF6FB1FF, background = 0xFF121417)
+    override val toggles = listOf(dateFormatToggle)
     override val signals = setOf(Signal.CONTENT)
 
     private const val TIMELINE_DAYS = 90
@@ -42,35 +46,48 @@ object CountdownList : WidgetDesign {
         val timelineH = if (large) 56f else 0f
         val list = RectF(b.left, b.top + 20f * s.k, b.right, b.bottom - timelineH)
         val rowH = list.height() / items.size
-        items.forEachIndexed { i, item -> row(s, RectF(list.left, list.top + i * rowH, list.right, list.top + (i + 1) * rowH), item, today, i == 0, i > 0) }
+        // The names start right after the widest number, so they get all the room there is.
+        val numbers = items.maxOf { max(number(s, it, today, list.width(), rowH).measureText(figure(it, today)), s.tag(8f).measureText(unit(it, today))) }
+        items.forEachIndexed { i, item -> row(s, RectF(list.left, list.top + i * rowH, list.right, list.top + (i + 1) * rowH), item, today, i == 0, i > 0, numbers + 12f) }
         if (large) timeline(s, RectF(b.left, b.bottom - timelineH + 10f, b.right, b.bottom), items, today)
     }
 
-    private fun row(s: Scene, r: RectF, item: CountdownMath.Item, today: LocalDate, first: Boolean, rule: Boolean) {
+    private fun row(s: Scene, r: RectF, item: CountdownMath.Item, today: LocalDate, first: Boolean, rule: Boolean, indent: Float) {
         if (rule) s.canvas.drawLine(r.left, r.top, r.right, r.top, s.stroke(s.ink(0.1f), 1f))
         val days = CountdownMath.days(today, item.date)
         val past = days < 0
-        val numW = r.width() * 0.26f
-        val numText = if (days == 0L) "0" else kotlin.math.abs(days).toString()
+        val numText = figure(item, today)
         val color = if (first && !past) s.accent else if (past) s.ink(0.45f) else s.text
-        val np = s.paint(s.fit(numText, numW, r.height() * 0.5f) * s.hero, color)
+        val np = number(s, item, today, r.width(), r.height()).apply { this.color = color }
         val cy = r.centerY()
         s.textMid(numText, r.left, cy - 4f, np)
-        val unit = s.tag(8f, s.ink(0.5f))
-        val unitText = when {
+        s.canvas.drawText(unit(item, today), r.left, cy + s.capHeight(np) / 2f + 10f, s.tag(8f))
+        val x = r.left + indent
+        val w = r.right - x
+        val title = s.paint(15f * s.k, if (past) s.ink(0.6f) else s.text, weight = 500)
+        // A long name is set smaller before it is cut.
+        title.textSize *= (w / title.measureText(item.title)).coerceIn(0.75f, 1f)
+        s.canvas.drawText(TextFit.ellipsize(item.title, w, title.measurer()), x, cy - 1f, title)
+        val date = s.tag(9f, s.ink(0.5f))
+        val dated = s.short(item.date).uppercase()
+        val full = "${item.date.weekday()} $dated"
+        s.canvas.drawText(if (date.measureText(full) <= w) full else dated, x, cy + 15f * s.k, date)
+    }
+
+    private fun figure(item: CountdownMath.Item, today: LocalDate) = abs(CountdownMath.days(today, item.date)).toString()
+
+    private fun unit(item: CountdownMath.Item, today: LocalDate): String {
+        val days = CountdownMath.days(today, item.date)
+        return when {
             days == 0L -> "TODAY"
-            past -> if (days == -1L) "DAY AGO" else "DAYS AGO"
+            days < 0 -> if (days == -1L) "DAY AGO" else "DAYS AGO"
             days == 1L -> "DAY"
             else -> "DAYS"
         }
-        s.canvas.drawText(unitText, r.left, cy + s.capHeight(np) / 2f + 10f, unit)
-        val x = r.left + numW + 12f
-        val w = r.right - x
-        val title = s.paint(15f * s.k, if (past) s.ink(0.6f) else s.text, weight = 500)
-        s.canvas.drawText(TextFit.ellipsize(item.title, w, title.measurer()), x, cy - 1f, title)
-        val date = s.tag(9f, s.ink(0.5f))
-        s.canvas.drawText("${item.date.weekday()} ${item.date.short().uppercase()}", x, cy + 15f * s.k, date)
     }
+
+    private fun number(s: Scene, item: CountdownMath.Item, today: LocalDate, width: Float, rowH: Float): Paint =
+        s.paint(s.fit(figure(item, today), width * 0.26f, rowH * 0.5f) * s.hero)
 
     private fun timeline(s: Scene, r: RectF, items: List<CountdownMath.Item>, today: LocalDate) {
         val y = r.top + 14f

@@ -11,6 +11,7 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
+import com.malickabdullah.tessera.engine.dateFormatToggle
 import com.malickabdullah.tessera.engine.hourFormatToggle
 import java.time.format.DateTimeFormatter
 
@@ -24,7 +25,7 @@ object ClockMinimal : DrawnClock() {
         "sans", 300, text = 0xFFF2F3F5, accent = 0xFFD4FF3A, background = 0xFF1B1C20,
         kind = BgKind.GRADIENT, background2 = 0xFF262A31, padding = 18f, tracking = -0.02f,
     )
-    override val toggles = listOf(hourFormatToggle, Toggle.Switch("seconds", "Seconds", false), Toggle.Switch("alarm", "Next alarm", true))
+    override val toggles = listOf(hourFormatToggle, dateFormatToggle, Toggle.Switch("seconds", "Seconds", false), Toggle.Switch("alarm", "Next alarm", true))
     override val signals = setOf(Signal.ALARM)
     override val motion = "Optional ticking seconds."
 
@@ -42,7 +43,7 @@ object ClockMinimal : DrawnClock() {
             s.clock(
                 RectF(b.left + 10f, b.top, b.right, b.top + dateH),
                 // The full weekday and month need a wide widget; narrow ones abbreviate the weekday.
-                if (b.width() >= 200f) "EEEE, d MMMM" else "EEE, d MMMM",
+                if (b.width() >= 200f) s.datePattern("EEEE, d MMMM", "EEEE, ") else s.datePattern("EEE, d MMMM", "EEE, "),
                 12f * s.k,
                 s.ink(0.7f),
                 weight = 400,
