@@ -2,7 +2,7 @@
 
 ### New
 
-- **Formats**: Set time, date, first day of the week and units once in Settings. Any widget can differ.
+- **Formats**: Set time, date, week start and units once in Settings. Any widget can differ.
 - **Location**: One place for all weather and sun widgets. Search an area or postcode, or tap Use my location.
 
 ### Improved
@@ -12,8 +12,9 @@
 
 ### Fixed
 
-- Dot Matrix: the date, time and alarm are evenly spaced.
-- Text no longer overlaps on eight widgets when set larger.
+- Dot Matrix: even gaps between date, time and alarm.
+- Larger text no longer overlaps on eight widgets.
+- Next alarm updates at once.
 - Sky: Opacity works.
 - Weeks start on your region's first day.
 
