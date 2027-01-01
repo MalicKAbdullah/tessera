@@ -160,16 +160,19 @@ class FormatsTest {
         return canvas.lines
     }
 
-    /** How many strings meet another, leave the tile or are cut short: what a longer wording must not add to. */
+    /** The strings that leave the tile or are cut short, which a longer wording must not add to, as a user's own words may be. */
     private fun faults(lines: List<Line>, size: SizeClass): List<String> {
         val tile = RectF(-0.5f, -0.5f, size.widthDp + 0.5f, size.heightDp + 0.5f)
         val out = lines.filterNot { tile.contains(it.box) }.map { "\"${it.text}\" leaves the tile ${it.box}" }
         // A line that leads with when and ends with the user's own event title gives the title up to the time.
-        val cut = lines.filter { it.text.endsWith("…") && !it.text.startsWith("TODAY ") }.map { "\"${it.text}\" is cut" }
-        val met = lines.indices.flatMap { i ->
-            (i + 1 until lines.size).filter { RectF.intersects(lines[i].box, lines[it].box) }.map { "\"${lines[i].text}\" meets \"${lines[it].text}\"" }
-        }
-        return out + cut + met
+        // So does one that ends with the user's own place.
+        val cut = lines.filter { it.text.endsWith("…") && !it.text.startsWith("TODAY ") && " · " !in it.text }.map { "\"${it.text}\" is cut" }
+        return out + cut
+    }
+
+    /** The strings drawn over another, which none may be outside [OVERDRAWN]. */
+    private fun collisions(lines: List<Line>): List<String> = lines.indices.flatMap { i ->
+        (i + 1 until lines.size).filter { RectF.intersects(lines[i].box, lines[it].box) }.map { "\"${lines[i].text}\" ${lines[i].box} meets \"${lines[it].text}\" ${lines[it].box}" }
     }
 
     @Test
@@ -179,7 +182,7 @@ class FormatsTest {
         assertTrue(formatted.count { Format.DATE in it.formats } >= 25)
         for (design in formatted) {
             val shown = mutableSetOf<String>()
-            for (size in design.sizes) for (state in listOf(DataState.FULL, DataState.LONG, DataState.LONG12)) for (scale in listOf(0.8f, 1.3f)) for (rare in listOf(false, true)) {
+            for (size in design.sizes) for (state in listOf(DataState.FULL, DataState.LONG, DataState.LONG12)) for (scale in listOf(0.8f, 1f, 1.3f)) for (rare in listOf(false, true)) {
                 Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, if (state == DataState.LONG12) "12" else "24")
                 // The data tape dates the plan only where it has no forecast to give.
                 val style = design.defaults.copy(scale = scale).let { if (rare) it.with(Extra.forecast.key, "false") else it }
@@ -189,6 +192,8 @@ class FormatsTest {
                     val lines = drawn(design, style.with(format.key, value), size, state, rare)
                     if (format == Format.DATE && lines.map { it.text } != usual.map { it.text }) shown += value
                     val found = faults(lines, size)
+                    val met = if (design.id in OVERDRAWN) emptyList() else collisions(lines)
+                    if (met.isNotEmpty()) failures += "${design.id} ${size.id} ${state.id} x$scale $value: ${met.joinToString()}"
                     if (found.size > known) failures += "${design.id} ${size.id} ${state.id} x$scale $value: ${found.joinToString()}"
                 }
             }
@@ -197,5 +202,10 @@ class FormatsTest {
             if (Format.DATE in design.formats && missing.isNotEmpty()) failures += "${design.id} never shows $missing"
         }
         assertTrue("${failures.size} failures\n" + failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    private companion object {
+        /** They print over themselves on purpose: words lit on their letter grid, and a figure in two colours split at the level. */
+        val OVERDRAWN = setOf("clock.words", "battery.numeric")
     }
 }

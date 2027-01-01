@@ -160,6 +160,14 @@ class Scene(
     /** Draws [s] with its cap height centred on [cy]. */
     fun textMid(s: String, x: Float, cy: Float, p: Paint) = canvas.drawText(s, x, cy + capHeight(p) / 2f, p)
 
+    /** Draws [left] and [right] at the two ends of one line; where both do not fit, they shrink together. */
+    fun ends(left: String, leftPaint: Paint, right: String, rightPaint: Paint, x0: Float, x1: Float, y: Float) {
+        val share = (x1 - x0 - ENDS_GAP) / (leftPaint.measureText(left) + rightPaint.measureText(right))
+        if (share < 1f) listOf(leftPaint, rightPaint).forEach { it.textSize *= share }
+        canvas.drawText(left, x0, y, leftPaint)
+        canvas.drawText(right, x1, y, rightPaint)
+    }
+
     fun dotGrid(rect: RectF, pitch: Float, radius: Float, color: Int) {
         val p = fill(color)
         val cols = ((rect.width()) / pitch).toInt()
@@ -183,6 +191,9 @@ class Scene(
         weight: Int = style.weight,
         caps: Boolean = false,
     ): Float = fitting(paint(CLOCK_SAMPLE, font = font, weight = weight), patterns, caps, width, height, max)
+
+    /** The widest string of [pattern] in capitals as [p] sets it. */
+    fun clockWidth(pattern: String, p: Paint): Float = ClockText.widest(pattern, true, p)
 
     /** [p] is set at [CLOCK_SAMPLE]. */
     private fun fitting(p: Paint, patterns: Collection<String>, caps: Boolean, width: Float, height: Float, max: Float): Float {
@@ -270,6 +281,9 @@ class Scene(
     private companion object {
         /** Clock text is measured large, where hinting cannot move an advance, and scaled down. */
         const val CLOCK_SAMPLE = 1000f
+
+        /** What keeps the two strings of [ends] apart, in dp. */
+        const val ENDS_GAP = 10f
 
         /** The least size in dp, and the least strength, of a [label]. */
         const val LABEL_SIZE = 9f

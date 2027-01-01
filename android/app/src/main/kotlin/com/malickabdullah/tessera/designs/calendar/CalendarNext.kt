@@ -15,6 +15,7 @@ import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
 import com.malickabdullah.tessera.engine.Format
+import kotlin.math.min
 import java.time.format.TextStyle
 
 object CalendarNext : WidgetDesign {
@@ -94,8 +95,13 @@ object CalendarNext : WidgetDesign {
         CalendarKit.chip(s.canvas, r.left, base - 30f * s.k, base, e.color, s)
         val tp = s.paint(13f * s.k, s.text, weight = 500)
         s.canvas.drawText(CalendarKit.fitText(e.title, r.width() - 9f, tp), r.left + 9f, base - 17f * s.k, tp)
-        val span = "${CalendarKit.time(s, e)} – ${CalendarKit.time(s, e.end)}" + if (e.location.isNotEmpty()) " · ${e.location}" else ""
+        val times = "${CalendarKit.time(s, e)} – ${CalendarKit.time(s, e.end)}"
         val mp = CalendarKit.mono(s, 8f, s.ink(0.5f), tracking = 0.04f)
+        val room = r.width() - 9f
+        mp.textSize *= min(1f, room / mp.measureText(times))
+        // The times stay whole; the place follows where at least its beginning can be read.
+        val placed = "$times · ${e.location}"
+        val span = if (e.location.isNotEmpty() && mp.measureText("$times · ${e.location.take(3)}…") <= room) placed else times
         s.canvas.drawText(CalendarKit.fitText(span, r.width() - 9f, mp), r.left + 9f, base - 2f, mp)
         if (c.started) {
             val total = (e.end.epochSecond - e.begin.epochSecond).coerceAtLeast(1)

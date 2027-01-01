@@ -90,8 +90,11 @@ object WeatherNow : WidgetDesign {
     /** Condition with feels-like on one line, the day's range on the next. */
     private fun details(s: Scene, w: WeatherState, r: RectF) {
         val today = w.daysFrom(s.now.toInstant()).first()
-        s.canvas.drawText(w.condition, r.left, r.top + 12f * s.k, s.paint(12.5f * s.k, s.text, weight = 500))
-        s.canvas.drawText("FEELS ${s.temperature(w.feelsLike)}", r.right, r.top + 12f * s.k, WeatherKit.mono(s, 8.5f, s.ink(0.58f), Paint.Align.RIGHT, 0.06f))
+        s.ends(
+            w.condition, s.paint(12.5f * s.k, s.text, weight = 500),
+            "FEELS ${s.temperature(w.feelsLike)}", WeatherKit.mono(s, 8.5f, s.ink(0.58f), Paint.Align.RIGHT, 0.06f),
+            r.left, r.right, r.top + 12f * s.k,
+        )
         s.canvas.drawText("H ${s.temperature(today.high)}  ·  L ${s.temperature(today.low)}", r.left, r.bottom - 1f, WeatherKit.mono(s, 8.5f, s.ink(0.58f), tracking = 0.06f))
     }
 
@@ -125,7 +128,8 @@ object WeatherNow : WidgetDesign {
         items.forEachIndexed { i, (label, value) ->
             val x = r.left + colW * i
             s.canvas.drawText(label, x, r.top + 10f, WeatherKit.mono(s, 7.5f, s.ink(0.45f)))
-            s.canvas.drawText(value, x, r.top + 26f * s.k, s.paint(11f * s.k, s.text, weight = 500))
+            val size = min(11f * s.k, s.fit(value, colW - 6f, r.height(), weight = 500))
+            s.canvas.drawText(value, x, r.top + 10f + 16f * s.k, s.paint(size, s.text, weight = 500))
         }
         s.canvas.drawText(WeatherKit.freshness(s, w).uppercase(), r.left, r.bottom, WeatherKit.mono(s, 7.5f, s.ink(0.35f)))
     }

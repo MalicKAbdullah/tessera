@@ -33,10 +33,12 @@ object ClockStack : DrawnClock() {
         val ruler = s.flag("ruler")
         val rulerW = if (ruler) 18f else 0f
         val metaH = 14f * s.k
+        // The weekday is whole only where the longest one clears the longest date.
+        val meta = s.paint(10.5f * s.k, font = "mono", weight = 500)
+        val whole = s.clockWidth("EEEE", meta) + s.clockWidth(s.datePattern(), meta) + 6f <= b.width() - rulerW - 4f
         s.clock(
             RectF(b.left, b.top, b.right - rulerW, b.top + metaH),
-            // A date in figures is as long as the full weekday: a narrow tile holds only one of them.
-            if (b.width() < 200f && s.figuredDates) "EEE" else "EEEE",
+            if (whole) "EEEE" else "EEE",
             10.5f * s.k,
             s.ink(0.6f),
             font = "mono",

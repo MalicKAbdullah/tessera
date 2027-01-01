@@ -70,9 +70,8 @@ object CountdownMatrix : WidgetDesign {
         if (footer > 0f) {
             val foot = s.tag(9.5f, s.ink(0.5f))
             val until = "${s.weekday(v.target)} ${s.short(v.target).uppercase()}"
-            s.canvas.drawText(until, b.left, b.bottom - 2f, foot)
             val pct = s.tag(9.5f, s.ink(0.5f), Paint.Align.RIGHT)
-            s.canvas.drawText("${(v.progress * 100).toInt()}%", b.right, b.bottom - 2f, pct)
+            s.ends(until, foot, "${(v.progress * 100).toInt()}%", pct, b.left, b.right, b.bottom - 2f)
         }
     }
 

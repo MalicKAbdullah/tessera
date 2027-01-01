@@ -52,7 +52,7 @@ object RecorderInstrument : InstrumentForecast() {
         if (oneRow) {
             // The reading stands beside its trace, or alone on a narrow tile.
             val beside = if (w < 560f) card.right else card.left + card.width() * 0.36f
-            reading("${shown(weather.temperature)}°", ranged, room = RectF(card.left, card.top, beside, card.bottom))
+            reading("${shown(weather.temperature)}°", under(weather, ranged), room = RectF(card.left, card.top, beside, card.bottom))
             if (beside < card.right) trace(hours, RectF(beside + 16f, card.top + 14f, card.right - 24f, card.bottom - 44f), card.bottom - 14f)
             return
         }
@@ -64,7 +64,7 @@ object RecorderInstrument : InstrumentForecast() {
             ranged?.let { it to TextRole.WORDS },
         )
         aside.forEachIndexed { i, (line, role) ->
-            text(line, card.right - 24f, head - 30f * (aside.size - 1 - i), 27f, card.width() - used - 72f, soft, align = Paint.Align.RIGHT, role = role)
+            text(line, card.right - 24f, head - 30f * s.k * (aside.size - 1 - i), 27f, card.width() - used - 72f, soft, align = Paint.Align.RIGHT, role = role)
         }
         trace(hours, RectF(card.left + 24f, head + 22f, card.right - 24f, card.bottom - 46f), card.bottom - 16f)
     }
@@ -169,7 +169,7 @@ object RainGaugeInstrument : InstrumentForecast() {
         var base = card.bottom - 20f
         where?.let {
             text(it, left, base, 24f, room, soft, role = TextRole.NAME)
-            base -= 40f
+            base -= 40f * s.k
         }
         if (s.flag(Extra.rainTimes.key)) {
             val (word, at) = change(hours)
@@ -177,7 +177,7 @@ object RainGaugeInstrument : InstrumentForecast() {
                 text(word, left, base, 28f, room, step = 100)
             } else {
                 text(hourLabel(at), left, base, 34f, room, step = 100)
-                text(word, left, base - 36f, 24f, room, soft)
+                text(word, left, base - 36f * s.k, 24f, room, soft)
             }
         }
     }
@@ -252,8 +252,9 @@ object CompassInstrument : InstrumentForecast() {
             if (age != null) mid(age, midX, midY + hub * 0.6f, 18f, hub * 1.4f, quiet)
             return
         }
-        val gusted = r >= 100f && gusts != null
-        mid(speed, midX, midY - if (gusted) 14f else 8f, 58f, hub * 1.5f, print, step = 200, role = TextRole.FIGURE)
+        // Three lines fit the hub only in type close to its own size.
+        val gusted = r >= 100f && s.k < 1.2f && gusts != null
+        mid(speed, midX, midY - (if (gusted) 14f else 8f) * s.k, 58f, hub * 1.5f, print, step = 200, role = TextRole.FIGURE)
         mid(checkNotNull(under(weather, unit)), midX, midY + if (gusted) 20f else 30f, 21f, hub * 1.5f, quiet)
         if (gusted) mid(checkNotNull(gusts), midX, midY + 42f, 18f, hub * 1.3f, quiet)
     }

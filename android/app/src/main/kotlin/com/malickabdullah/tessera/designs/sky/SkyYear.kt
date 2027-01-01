@@ -68,13 +68,11 @@ object SkyYear : WidgetDesign {
         val longest = lengths.indices.maxBy { lengths[it] }
         val shortest = lengths.indices.minBy { lengths[it] }
         val first = LocalDate.of(today.year, 1, 1)
-        val l = SkyKit.label(s, 8.5f)
-        s.canvas.drawText("LONGEST ${s.date(first.plusDays(longest.toLong())).uppercase()} · ${SkyKit.hm(lengths[longest])}", b.left, b.bottom, l)
-        s.canvas.drawText(
-            "SHORTEST ${s.date(first.plusDays(shortest.toLong())).uppercase()} · ${SkyKit.hm(lengths[shortest])}",
-            b.right,
-            b.bottom,
-            SkyKit.label(s, 8.5f, align = Paint.Align.RIGHT),
+        fun line(name: String, day: Int) = "$name ${s.date(first.plusDays(day.toLong())).uppercase()} · ${SkyKit.hm(lengths[day])}"
+        s.ends(
+            line("LONGEST", longest), SkyKit.label(s, 8.5f),
+            line("SHORTEST", shortest), SkyKit.label(s, 8.5f, align = Paint.Align.RIGHT),
+            b.left, b.right, b.bottom,
         )
         if (large) months(s, chart)
     }
