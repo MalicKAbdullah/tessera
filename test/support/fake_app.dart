@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -244,10 +245,14 @@ class FakeEngine extends Engine {
   /// Every bind the editor pushed, in order.
   final List<(int, String, WidgetStyle)> binds = [];
 
+  /// While set, a placed widget is redrawn only once it completes.
+  Completer<void>? drawing;
+
   @override
   Future<bool> bind(int id, String design, WidgetStyle style) async {
     if (!placedWidgets.any((p) => p.id == id)) return false;
     binds.add((id, design, style));
+    await drawing?.future;
     return true;
   }
 

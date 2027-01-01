@@ -409,7 +409,7 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
         painter.execute {
             try {
                 val content = content(call) ?: call.argument<Int>("id")?.let { ContentStore.read(activity, ContentOwner.widget(it)) }
-                val views = Renderer.build(activity, design, style, wDp, hDp, null, data = previewData(design, content))
+                val views = Renderer.build(activity, design, style, wDp, hDp, null, data = previewData(design, content), bothThemes = false)
                 main.post { flatten(views, wDp, hDp, result) }
             } catch (e: RuntimeException) {
                 Log.e("TesseraPreview", "${design.id} could not be drawn", e)

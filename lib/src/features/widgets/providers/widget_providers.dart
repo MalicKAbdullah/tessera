@@ -112,6 +112,23 @@ class AccentNotifier extends Notifier<Color> {
   }
 }
 
+/// What of a placed widget's edits has not reached it yet.
+enum Edit { style, content, tap }
+
+/// The edits still on their way to the widget, each there from the moment it
+/// is made until the engine has drawn the widget with it.
+final applyingProvider = NotifierProvider.autoDispose
+    .family<ApplyingNotifier, Set<Edit>, EditTarget>(ApplyingNotifier.new);
+
+class ApplyingNotifier
+    extends AutoDisposeFamilyNotifier<Set<Edit>, EditTarget> {
+  @override
+  Set<Edit> build(EditTarget target) => const {};
+
+  void began(Edit edit) => state = {...state, edit};
+  void arrived(Edit edit) => state = state.difference({edit});
+}
+
 /// Disposed with the screens editing it, so a placed widget's editor always
 /// opens on that widget's current binding.
 final styleProvider = NotifierProvider.autoDispose
@@ -123,6 +140,8 @@ class StyleNotifier extends AutoDisposeFamilyNotifier<WidgetStyle, EditTarget> {
   @override
   WidgetStyle build(EditTarget target) {
     final engine = ref.read(engineProvider);
+    // Kept for as long as the editor is open, whoever shows it.
+    ref.listen(applyingProvider(target), (_, _) {});
     ref.onDispose(() {
       // Leaving the editor right after an edit still applies it.
       final push = _push;
@@ -172,12 +191,17 @@ class StyleNotifier extends AutoDisposeFamilyNotifier<WidgetStyle, EditTarget> {
         // one the user settles on.
         _push?.cancel();
         _pending = state;
+        final applying = ref.read(applyingProvider(arg).notifier)
+          ..began(Edit.style);
         _push = Timer(const Duration(milliseconds: 350), () async {
           final sent = _pending!;
           final kept = await ref
               .read(engineProvider)
               .bind(widgetId, design, sent);
-          if (identical(_pending, sent)) _pending = null;
+          if (identical(_pending, sent)) {
+            _pending = null;
+            applying.arrived(Edit.style);
+          }
           ref.invalidate(placedProvider);
           // Removed while its editor was open: the editor shows that.
           if (!kept) ref.invalidate(placedWidgetProvider(widgetId));
@@ -219,6 +243,8 @@ class ContentNotifier
   @override
   Future<WidgetContent> build(EditTarget target) {
     final engine = ref.read(engineProvider);
+    // Kept for as long as the editor is open, whoever shows it.
+    ref.listen(applyingProvider(target), (_, _) {});
     ref.onDispose(() {
       // Leaving the editor right after an edit still applies it.
       if (_push?.isActive ?? false) {
@@ -249,12 +275,17 @@ class ContentNotifier
     state = AsyncData(edited);
     _unsaved = edited;
     if (arg case PlacedTarget(configuring: true)) return;
+    final applying = ref.read(applyingProvider(arg).notifier)
+      ..began(Edit.content);
     _push?.cancel();
     _push = Timer(const Duration(milliseconds: 350), () async {
       await ref
           .read(engineProvider)
           .setContent(arg.design, edited, widgetId: _widgetId(arg));
-      if (identical(_unsaved, edited)) _unsaved = null;
+      if (identical(_unsaved, edited)) {
+        _unsaved = null;
+        applying.arrived(Edit.content);
+      }
     });
   }
 }
@@ -278,7 +309,10 @@ class TapNotifier extends AutoDisposeFamilyNotifier<TapChoice?, EditTarget> {
       case DraftTarget(:final design):
         await ref.read(storeProvider).saveDraftTap(design, tap);
       case PlacedTarget(:final widgetId, configuring: false):
+        final applying = ref.read(applyingProvider(arg).notifier)
+          ..began(Edit.tap);
         final kept = await ref.read(engineProvider).setTap(widgetId, tap);
+        if (identical(state, tap)) applying.arrived(Edit.tap);
         ref.invalidate(placedProvider);
         // Removed while its editor was open: the editor shows that.
         if (!kept) ref.invalidate(placedWidgetProvider(widgetId));
