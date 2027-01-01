@@ -1,3 +1,23 @@
+## 0.10.0 (2027-01-01)
+
+### New
+
+- **Formats**: Set time, date, week start and units once in Settings. Any widget can differ.
+- **Location**: One place for all weather and sun widgets. Search an area or postcode, or tap Use my location.
+
+### Improved
+
+- Previews follow your finger as you drag.
+- Old weather readings show their age.
+
+### Fixed
+
+- Dot Matrix: even gaps between date, time and alarm.
+- Larger text no longer overlaps on eight widgets.
+- Next alarm updates at once.
+- Sky: Opacity works.
+- Weeks start on your region's first day.
+
 ## 0.9.0 (2027-01-01)
 
 ### New

@@ -2,7 +2,7 @@ Tessera puts beautiful widgets on your Android home screen. There are more than 
 
 <b>Widgets</b>
 * Clocks: flip clock, dial, digital, world clocks, word clock, next alarm
-* Weather, air quality, rain, wind and UV for a city you type
+* Weather, air quality, rain, wind and UV for a city or postcode you search, or for where you are
 * Sunrise, sunset, golden hour and the moon
 * Calendar, next event and days left to a date
 * Battery of your phone, earbuds and watch
@@ -12,9 +12,9 @@ Tessera puts beautiful widgets on your Android home screen. There are more than 
 * Music controls, checklists, notes, quotes and photos
 
 <b>Permissions</b>
-There is no location permission. A widget that needs access, such as calendar, steps or screen time, asks for it when you set it up. What it reads stays on the phone.
+Location is optional. If you tap Use my location, Tessera asks for your approximate location, rounds it to about 1 km and sends it only to the weather service. It reads it again when you open the app while that is your place, never in the background. A widget that needs other access, such as calendar, steps or screen time, asks for it when you set it up, and what it reads stays on the phone.
 
 <b>Network use</b>
-Tessera goes online to search for the city you type and fetch its weather and air quality from Open-Meteo, to check GitHub for a new version (you can switch this off), and to download an update when you tap.
+Tessera goes online to search for the place you type, to fetch weather and air quality from Open-Meteo, to check GitHub for a new version (you can switch this off), and to download an update when you tap.
 
 Free and open source under the MIT licence.

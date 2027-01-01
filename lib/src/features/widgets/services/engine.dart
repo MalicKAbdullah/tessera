@@ -51,6 +51,25 @@ enum AccessState {
   blocked,
 }
 
+/// How asking the phone where it is ended (EngineChannel.locate).
+enum LocateStatus {
+  found,
+
+  /// Refused; the system will ask again.
+  denied,
+
+  /// Only the app's settings page can allow it.
+  blocked,
+
+  /// Location is switched off on the phone.
+  off,
+
+  noFix,
+}
+
+/// The place is set exactly when the status is [LocateStatus.found].
+typedef Located = ({LocateStatus status, City? city});
+
 /// The single bridge to the Kotlin widget engine (android/.../EngineChannel.kt).
 class Engine {
   Engine({this.onDataChanged, this.onLaunchTarget}) {
@@ -263,6 +282,43 @@ class Engine {
   /// the last one.
   Future<void> setAccent(Color color) =>
       _channel.invokeMethod('setAccent', {'color': color.toARGB32()});
+
+  /// Makes [value] the app's value of format [key], which every widget without
+  /// a choice of its own follows.
+  Future<void> setFormat(String key, String value) =>
+      _channel.invokeMethod('setFormat', {'key': key, 'value': value});
+
+  /// The app's place, or null until the user sets one.
+  Future<City?> place() async {
+    final json = await _channel.invokeMethod<String>('place');
+    return json == null ? null : _city(json);
+  }
+
+  /// Makes [city] the app's place: fetches its forecast and redraws every
+  /// widget without a place of its own.
+  Future<void> setPlace(City city) =>
+      _channel.invokeMethod('setPlace', {'city': jsonEncode(city.toJson())});
+
+  /// Asks where the phone is, asking first for permission if need be; a place
+  /// found is called [name].
+  Future<Located> locate(String name) async {
+    final answer = (await _channel.invokeMapMethod<String, String>('locate', {
+      'name': name,
+    }))!;
+    final city = answer['city'];
+    return (
+      status: LocateStatus.values.byName(answer['status']!),
+      city: city == null ? null : _city(city),
+    );
+  }
+
+  static City _city(String json) =>
+      City.fromJson(jsonDecode(json) as Map<String, dynamic>);
+
+  Future<void> openLocationSettings() =>
+      _channel.invokeMethod('openLocationSettings');
+
+  Future<void> openAppSettings() => _channel.invokeMethod('openAppSettings');
 
   Future<LaunchTarget?> launchTarget() async => LaunchTarget.fromMap(
     await _channel.invokeMethod<Map<Object?, Object?>>('launchTarget'),

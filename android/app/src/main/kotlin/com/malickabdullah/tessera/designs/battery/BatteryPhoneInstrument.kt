@@ -17,10 +17,9 @@ import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.TextRole
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.engine.mix
 import java.time.Instant
-import java.time.LocalTime
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -32,7 +31,7 @@ private fun InstrumentKit.outlook(): String? {
     val battery = s.data.battery
     if (battery.full) return "Full"
     val end = BatteryKit.end(s) ?: return if (battery.charging) "Charging" else null
-    return "${if (battery.charging) "full by" else "until"} ${time(end.toLocalTime())}"
+    return "${if (battery.charging) "full by" else "until"} ${s.time(end)}"
 }
 
 /** One battery lying across the tile, filled as far as the charge reaches. */
@@ -81,7 +80,8 @@ object BatteryMeterInstrument : InstrumentDesign() {
     override val name = "Battery meter"
     override val blurb = "A panel meter, with how long the charge will last."
     override val sizes = listOf(SizeClass.WIDE)
-    override val options = listOf(Extra.label, Extra.until, hourFormatToggle)
+    override val formats = setOf(Format.TIME)
+    override val options = listOf(Extra.label, Extra.until)
     override val signals = setOf(Signal.BATTERY)
 
     override fun liveKey(scene: SceneInputs) = scene.data.battery.let { battery ->
@@ -134,7 +134,8 @@ object BatteryRecorderInstrument : InstrumentDesign() {
     override val name = "Battery recorder"
     override val blurb = "A pen draws your last day of charge."
     override val sizes = listOf(SizeClass.WIDE)
-    override val options = listOf(Extra.label, Extra.until, hourFormatToggle)
+    override val formats = setOf(Format.TIME)
+    override val options = listOf(Extra.label, Extra.until)
     override val signals = setOf(Signal.BATTERY)
 
     override fun liveKey(scene: SceneInputs) =
@@ -173,7 +174,7 @@ object BatteryRecorderInstrument : InstrumentDesign() {
             when {
                 first == null || now - first < 1 -> "Recording from now"
                 now - first >= DAY_MINUTES - 30 -> "Last 24 hours"
-                else -> "Since ${time(LocalTime.from(Instant.ofEpochSecond(first * 60).atZone(s.now.zone)))}"
+                else -> "Since ${s.time(Instant.ofEpochSecond(first * 60).atZone(s.now.zone))}"
             }
         }
         if (span == null && until == null) return figure("${battery.level}%", null, midX, base, 60f, w / 2f)

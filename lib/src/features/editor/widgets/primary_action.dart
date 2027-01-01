@@ -66,35 +66,16 @@ class PrimaryAction extends ConsumerWidget {
   };
 }
 
-/// "Applying…" while edits settle into the placed widget, then "Applied".
-class _AppliedNote extends ConsumerStatefulWidget {
+/// Says whether the home screen already shows every edit.
+class _AppliedNote extends ConsumerWidget {
   const _AppliedNote({required this.target});
   final EditTarget target;
 
   @override
-  ConsumerState<_AppliedNote> createState() => _AppliedNoteState();
-}
-
-class _AppliedNoteState extends ConsumerState<_AppliedNote> {
-  /// Slightly longer than StyleNotifier's bind debounce.
-  static const _settle = Duration(milliseconds: 450);
-
-  Timer? _timer;
-  bool _applying = false;
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    ref.listen(styleProvider(widget.target), (_, _) {
-      _timer?.cancel();
-      _timer = Timer(_settle, () => setState(() => _applying = false));
-      if (!_applying) setState(() => _applying = true);
-    });
+  Widget build(BuildContext context, WidgetRef ref) {
+    final applying = ref.watch(
+      applyingProvider(target).select((edits) => edits.isNotEmpty),
+    );
     final c = SuiteColors.of(context);
     final theme = Theme.of(context);
     return SizedBox(
@@ -103,7 +84,7 @@ class _AppliedNoteState extends ConsumerState<_AppliedNote> {
         child: AnimatedSwitcher(
           duration: Motion.of(context, Motion.base),
           child: Row(
-            key: ValueKey(_applying),
+            key: ValueKey(applying),
             mainAxisSize: MainAxisSize.min,
             children: [
               AnimatedContainer(
@@ -112,12 +93,12 @@ class _AppliedNoteState extends ConsumerState<_AppliedNote> {
                 height: 6,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: _applying ? c.accent : c.textPrimary,
+                  color: applying ? c.accent : c.textPrimary,
                 ),
               ),
               const SizedBox(width: Gap.s),
               Text(
-                _applying
+                applying
                     ? 'APPLYING TO YOUR WIDGET'
                     : 'LIVE ON YOUR HOME SCREEN',
                 style: theme.textTheme.labelSmall,

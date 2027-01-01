@@ -8,22 +8,26 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.RemoteViews
 import androidx.lifecycle.Lifecycle
+import com.malickabdullah.tessera.data.AppPlace
 import com.malickabdullah.tessera.data.City
 import com.malickabdullah.tessera.data.Content
 import com.malickabdullah.tessera.data.ContentKind
 import com.malickabdullah.tessera.data.ContentOwner
 import com.malickabdullah.tessera.data.ContentStore
 import com.malickabdullah.tessera.data.Data
+import com.malickabdullah.tessera.data.PhoneLocation
 import com.malickabdullah.tessera.data.PhotoStore
 import com.malickabdullah.tessera.data.WidgetContent
 import com.malickabdullah.tessera.engine.AccentChoice
@@ -31,6 +35,7 @@ import com.malickabdullah.tessera.engine.Access
 import com.malickabdullah.tessera.engine.Binding
 import com.malickabdullah.tessera.engine.Engine
 import com.malickabdullah.tessera.engine.Fonts
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.engine.Instances
 import com.malickabdullah.tessera.engine.PinReceiver
 import com.malickabdullah.tessera.engine.Registry
@@ -58,6 +63,7 @@ import org.json.JSONObject
 class EngineChannel(private val activity: MainActivity, messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
     companion object {
         const val ACCESS_REQUEST = 41
+        const val LOCATION_REQUEST = 42
         private const val ICON_DP = 40
         private const val PERMISSIONS = "tessera.permissions"
 
@@ -160,6 +166,24 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
                 AccentChoice.set(activity, call.argument<Number>("color")!!.toInt())
                 null
             }
+            "setFormat" -> engine(result) {
+                Format.of(call.argument<String>("key")!!).set(activity, call.argument<String>("value")!!)
+                null
+            }
+            "place" -> engine(result) { AppPlace.get(activity)?.toJson()?.toString() }
+            "setPlace" -> engine(result) {
+                AppPlace.set(activity, City.parse(JSONObject(call.argument<String>("city")!!)))
+                null
+            }
+            "locate" -> locate(call.argument<String>("name")!!, result)
+            "openLocationSettings" -> {
+                activity.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                result.success(null)
+            }
+            "openAppSettings" -> {
+                activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)))
+                result.success(null)
+            }
             "launchTarget" -> {
                 launchTargetRequested = true
                 result.success(activity.launchTarget())
@@ -250,6 +274,37 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
         if (access.granted(activity)) access.onGranted(activity)
         result.success(state(access))
     }
+
+    private var pendingLocation: Pair<String, MethodChannel.Result>? = null
+
+    /** Answers with where the phone is, called [name], or with why that cannot be told. */
+    private fun locate(name: String, result: MethodChannel.Result) {
+        if (PhoneLocation.granted(activity)) return read(name, result)
+        check(pendingLocation == null) { "The location is already being asked for" }
+        pendingLocation = name to result
+        activity.requestPermissions(arrayOf(PhoneLocation.PERMISSION), LOCATION_REQUEST)
+    }
+
+    fun onLocationAnswered() {
+        // As in onAccessAnswered, a recreated process has no caller left.
+        val (name, result) = pendingLocation ?: return
+        pendingLocation = null
+        when {
+            PhoneLocation.granted(activity) -> read(name, result)
+            // The system gives a reason to explain only while it will still ask.
+            activity.shouldShowRequestPermissionRationale(PhoneLocation.PERMISSION) -> result.success(located("denied"))
+            else -> result.success(located("blocked"))
+        }
+    }
+
+    private fun read(name: String, result: MethodChannel.Result) {
+        if (!PhoneLocation.enabled(activity)) return result.success(located("off"))
+        PhoneLocation.read(activity, searching = true) { fix ->
+            result.success(if (fix == null) located("noFix") else located("found", City.ofPhone(name, fix.latitude, fix.longitude)))
+        }
+    }
+
+    private fun located(status: String, city: City? = null) = mapOf("status" to status, "city" to city?.toJson()?.toString())
 
     /**
      * Rebinds a placed widget; false when it is no longer on the home screen
@@ -409,7 +464,7 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
         painter.execute {
             try {
                 val content = content(call) ?: call.argument<Int>("id")?.let { ContentStore.read(activity, ContentOwner.widget(it)) }
-                val views = Renderer.build(activity, design, style, wDp, hDp, null, data = previewData(design, content))
+                val views = Renderer.build(activity, design, style, wDp, hDp, null, data = previewData(design, content), bothThemes = false)
                 main.post { flatten(views, wDp, hDp, result) }
             } catch (e: RuntimeException) {
                 Log.e("TesseraPreview", "${design.id} could not be drawn", e)

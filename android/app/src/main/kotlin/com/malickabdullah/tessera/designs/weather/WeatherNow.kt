@@ -10,7 +10,7 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import kotlin.math.min
 
 object WeatherNow : WidgetDesign {
@@ -19,8 +19,9 @@ object WeatherNow : WidgetDesign {
     override val name = "Conditions"
     override val blurb = "A big temperature beside a drawn sky glyph, with feels-like, the day's range and the hours ahead."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.TIME, Format.UNITS)
     override val defaults = Style.of("grotesk", 500, text = 0xFFF2F3F5, accent = 0xFFD4FF3A, background = 0xFF121315)
-    override val toggles = listOf(WeatherKit.unitsToggle, hourFormatToggle, WeatherKit.motionToggle)
+    override val toggles = listOf(WeatherKit.motionToggle)
     override val signals = setOf(Signal.WEATHER, Signal.CONTENT)
     override val motion = WeatherKit.MOTION
 
@@ -74,7 +75,7 @@ object WeatherNow : WidgetDesign {
 
     /** Temperature numerals with a raised degree ring, filling [r] bottom-left. */
     private fun hero(s: Scene, w: WeatherState, r: RectF) {
-        val value = WeatherKit.deg(s, w.temperature).dropLast(1)
+        val value = s.temperature(w.temperature).dropLast(1)
         val size = s.fit("-88", r.width() * 0.84f, r.height()) * s.hero
         val p = s.paint(size, s.text)
         val fm = p.fontMetrics
@@ -89,9 +90,12 @@ object WeatherNow : WidgetDesign {
     /** Condition with feels-like on one line, the day's range on the next. */
     private fun details(s: Scene, w: WeatherState, r: RectF) {
         val today = w.daysFrom(s.now.toInstant()).first()
-        s.canvas.drawText(w.condition, r.left, r.top + 12f * s.k, s.paint(12.5f * s.k, s.text, weight = 500))
-        s.canvas.drawText("FEELS ${WeatherKit.deg(s, w.feelsLike)}", r.right, r.top + 12f * s.k, WeatherKit.mono(s, 8.5f, s.ink(0.58f), Paint.Align.RIGHT, 0.06f))
-        s.canvas.drawText("H ${WeatherKit.deg(s, today.high)}  ·  L ${WeatherKit.deg(s, today.low)}", r.left, r.bottom - 1f, WeatherKit.mono(s, 8.5f, s.ink(0.58f), tracking = 0.06f))
+        s.ends(
+            w.condition, s.paint(12.5f * s.k, s.text, weight = 500),
+            "FEELS ${s.temperature(w.feelsLike)}", WeatherKit.mono(s, 8.5f, s.ink(0.58f), Paint.Align.RIGHT, 0.06f),
+            r.left, r.right, r.top + 12f * s.k,
+        )
+        s.canvas.drawText("H ${s.temperature(today.high)}  ·  L ${s.temperature(today.low)}", r.left, r.bottom - 1f, WeatherKit.mono(s, 8.5f, s.ink(0.58f), tracking = 0.06f))
     }
 
     /** The next [count] hours as columns: hour, glyph, temperature, rain chance. */
@@ -105,7 +109,7 @@ object WeatherNow : WidgetDesign {
             s.canvas.drawText(label, cx, r.top + 9f * s.k, WeatherKit.mono(s, 8f, s.ink(if (i == 0) 0.9f else 0.5f), Paint.Align.CENTER, 0.04f))
             val gy = r.top + 12f * s.k + glyph * 0.6f
             WeatherKit.glyph(s.canvas, WeatherMath.sky(h.code), WeatherKit.isDayAt(w, h.time), cx, gy, glyph, s.ink(0.85f), s.accent, Layer.ALL, 0)
-            s.canvas.drawText(WeatherKit.deg(s, h.temperature), cx + 1.5f, gy + glyph * 0.62f + 12f * s.k, s.paint(12f * s.k, s.text, align = Paint.Align.CENTER))
+            s.canvas.drawText(s.temperature(h.temperature), cx + 1.5f, gy + glyph * 0.62f + 12f * s.k, s.paint(12f * s.k, s.text, align = Paint.Align.CENTER))
             if (h.precipitationChance >= 10 && r.height() > 70f) {
                 s.canvas.drawText("${h.precipitationChance}%", cx, r.bottom, WeatherKit.mono(s, 7.5f, s.ink(0.9f, WeatherKit.RAIN), Paint.Align.CENTER, 0.02f))
             }
@@ -113,19 +117,19 @@ object WeatherNow : WidgetDesign {
     }
 
     private fun stats(s: Scene, w: WeatherState, r: RectF) {
-        val f = WeatherKit.fahrenheit(s)
         val today = w.daysFrom(s.now.toInstant()).first()
         val items = listOf(
-            "WIND" to "${WeatherMath.speed(w.windKmh, f)} ${WeatherMath.compass(w.windDirection)}",
+            "WIND" to "${s.speed(w.windKmh)} ${WeatherMath.compass(w.windDirection)}",
             "HUMIDITY" to "${w.humidity}%",
             "UV" to "%.0f %s".format(w.uv, WeatherMath.uvLabel(w.uv)),
-            (if (w.isDay) "SUNSET" else "SUNRISE") to WeatherKit.clockLabel(s, if (w.isDay) today.sunset else today.sunrise),
+            (if (w.isDay) "SUNSET" else "SUNRISE") to s.time(if (w.isDay) today.sunset else today.sunrise),
         )
         val colW = r.width() / items.size
         items.forEachIndexed { i, (label, value) ->
             val x = r.left + colW * i
             s.canvas.drawText(label, x, r.top + 10f, WeatherKit.mono(s, 7.5f, s.ink(0.45f)))
-            s.canvas.drawText(value, x, r.top + 26f * s.k, s.paint(11f * s.k, s.text, weight = 500))
+            val size = min(11f * s.k, s.fit(value, colW - 6f, r.height(), weight = 500))
+            s.canvas.drawText(value, x, r.top + 10f + 16f * s.k, s.paint(size, s.text, weight = 500))
         }
         s.canvas.drawText(WeatherKit.freshness(s, w).uppercase(), r.left, r.bottom, WeatherKit.mono(s, 7.5f, s.ink(0.35f)))
     }

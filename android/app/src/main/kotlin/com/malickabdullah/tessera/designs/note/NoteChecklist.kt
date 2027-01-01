@@ -7,6 +7,7 @@ import com.malickabdullah.tessera.data.ChecklistItem
 import com.malickabdullah.tessera.data.ContentField
 import com.malickabdullah.tessera.designs.TextFit
 import com.malickabdullah.tessera.engine.Category
+import com.malickabdullah.tessera.engine.Control
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
@@ -19,6 +20,7 @@ object NoteChecklist : WidgetDesign {
     override val category = Category.NOTE
     override val name = "Checklist"
     override val blurb = "Your to-do items with checkboxes and a progress bar; tick them off in the app."
+    override val settled = setOf(Control.WEIGHT)
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
     override val asks = listOf(ContentField.CHECKLIST)
     override val defaults = Style.of("grotesk", 500, text = 0xFF1D1D1F, accent = 0xFF16171A, background = 0xFFEEF0F3)

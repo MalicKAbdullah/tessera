@@ -73,7 +73,8 @@ class TickReceiver : BroadcastReceiver() {
 /**
  * Boot and app update clear the ticker alarm and leave every bitmap as it
  * was; time, zone and locale changes make drawn dates and labels stale. All
- * of them restore the engine without the app being opened. Drawing every
+ * of them restore the engine without the app being opened. An alarm set,
+ * changed or rung redraws the widgets that show the next one. Drawing every
  * widget (photos included) can outlast a receiver's main-thread window, so it
  * runs on a worker thread while the broadcast is held open.
  */
@@ -83,7 +84,7 @@ class SystemEventsReceiver : BroadcastReceiver() {
         val app = context.applicationContext
         thread(name = "tessera-restore") {
             try {
-                Engine.restore(app)
+                if (intent.action == AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED) Engine.refresh(app, Signal.ALARM) else Engine.restore(app)
             } finally {
                 pending.finish()
             }

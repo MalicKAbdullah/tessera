@@ -1,7 +1,6 @@
 package com.malickabdullah.tessera.designs.habits
 
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import com.malickabdullah.tessera.designs.figure
 import com.malickabdullah.tessera.designs.instrument.Extra
@@ -12,6 +11,7 @@ import com.malickabdullah.tessera.designs.instrument.message
 import com.malickabdullah.tessera.designs.instrument.reading
 import com.malickabdullah.tessera.designs.shows
 import com.malickabdullah.tessera.designs.title
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.engine.Access
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.SceneInputs
@@ -20,13 +20,10 @@ import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.TextRole
 import com.malickabdullah.tessera.engine.Toggle
 import com.malickabdullah.tessera.engine.WidgetAction
-import com.malickabdullah.tessera.engine.mix
 import java.text.NumberFormat
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
-import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
@@ -177,6 +174,7 @@ object PegboardInstrument : InstrumentDesign() {
     override val name = "Habit pegboard"
     override val blurb = "Weeks of a habit at a glance; tap today's hole when it is done."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE)
+    override val formats = setOf(Format.WEEK)
     override val options = listOf(habitChoice, Extra.count, Extra.weekday)
     override val signals = setOf(Signal.MARKS)
 
@@ -189,10 +187,10 @@ object PegboardInstrument : InstrumentDesign() {
         val today = s.now.toLocalDate()
         val card = card()
         // The board starts at the habit's first week and holds the latest four, or in one row two that a finger can hit.
-        val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        val first = done.minOrNull()?.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        val weeks = if (first == null) 1 else min(if (oneRow) 2 else MOST_WEEKS, ChronoUnit.WEEKS.between(first, monday).toInt() + 1)
-        val start = monday.minusWeeks(weeks - 1L)
+        val weekStart = s.weekStart(today)
+        val first = done.minOrNull()?.let(s::weekStart)
+        val weeks = if (first == null) 1 else min(if (oneRow) 2 else MOST_WEEKS, ChronoUnit.WEEKS.between(first, weekStart).toInt() + 1)
+        val start = weekStart.minusWeeks(weeks - 1L)
         val days = (0L until weeks * 7L).map { start.plusDays(it) }
         val count = days.count { it in done && it <= today }
         val top = title(card, habitTitle())
@@ -241,6 +239,7 @@ object HabitButtonInstrument : InstrumentDesign() {
     override val name = "Habit button"
     override val blurb = "One press when it is done, and the days in a row."
     override val sizes = listOf(SizeClass.SMALL)
+    override val formats = setOf(Format.WEEK)
     override val options = listOf(habitChoice, Extra.weekTotal)
     override val signals = setOf(Signal.MARKS)
 
@@ -258,8 +257,8 @@ object HabitButtonInstrument : InstrumentDesign() {
         val top = title(card, habitTitle(), Paint.Align.CENTER)
         var base = card.bottom - 16f
         if (shows(Extra.weekTotal)) {
-            val monday: LocalDate = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-            val week = (0L..6L).count { monday.plusDays(it) in done }
+            val weekStart: LocalDate = s.weekStart(today)
+            val week = (0L..6L).count { weekStart.plusDays(it) in done }
             text("$week of 7 this week", card.centerX(), base, 25f, card.width() - 32f, soft, align = Paint.Align.CENTER)
             base -= capHeight(type(25f)) + 13f
         }

@@ -10,7 +10,7 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
-import com.malickabdullah.tessera.engine.dateFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import kotlin.math.floor
 import kotlin.math.sqrt
 
@@ -20,8 +20,9 @@ object CountdownDots : WidgetDesign {
     override val name = "Day Dots"
     override val blurb = "One dot for every day between the day you set the countdown and the target: elapsed days filled, today lit."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.DATE)
     override val defaults = Style.of("grotesk", 500, text = 0xFFF2F3F5, accent = 0xFF7CF29C, background = 0xFF111413)
-    override val toggles = listOf(countModeToggle, dateFormatToggle)
+    override val toggles = listOf(countModeToggle)
     override val signals = setOf(Signal.CONTENT)
     override val motion = "Today's dot breathes slowly."
 
@@ -63,7 +64,7 @@ object CountdownDots : WidgetDesign {
         if (stacked) {
             s.canvas.drawText(v.reading.caption.uppercase(), r.left, baseline + 18f * s.k, cap)
             val date = s.tag(9.5f, s.ink(0.45f))
-            s.canvas.drawText("${v.target.weekday()} ${s.short(v.target).uppercase()}", r.left, r.bottom - 2f, date)
+            s.canvas.drawText("${s.weekday(v.target)} ${s.short(v.target).uppercase()}", r.left, r.bottom - 2f, date)
             s.canvas.drawText("${(v.progress * 100).toInt()}% ELAPSED", r.left, r.bottom - 18f * s.k, s.tag(9.5f, s.ink(0.45f)))
         } else {
             val x = r.left + num.measureText(v.hero) + 12f

@@ -14,7 +14,8 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
+import kotlin.math.min
 import java.time.format.TextStyle
 
 object CalendarNext : WidgetDesign {
@@ -24,11 +25,11 @@ object CalendarNext : WidgetDesign {
     override val name = "Next Up"
     override val blurb = "A countdown to your next event, with its time and place; the wide size cycles through what follows."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE)
+    override val formats = setOf(Format.TIME)
     override val defaults = Style.of(
         "sans", 300, text = 0xFFF4F4F2, accent = 0xFFD4FF3A, background = 0xFF17191D,
         kind = BgKind.GRADIENT, background2 = 0xFF262A31,
     )
-    override val toggles = listOf(hourFormatToggle)
     override val signals = setOf(Signal.CALENDAR)
     override val motion = "On the wide size, the events after the next one take turns every five seconds."
 
@@ -94,8 +95,13 @@ object CalendarNext : WidgetDesign {
         CalendarKit.chip(s.canvas, r.left, base - 30f * s.k, base, e.color, s)
         val tp = s.paint(13f * s.k, s.text, weight = 500)
         s.canvas.drawText(CalendarKit.fitText(e.title, r.width() - 9f, tp), r.left + 9f, base - 17f * s.k, tp)
-        val span = "${CalendarKit.time(s, e)} – ${CalendarKit.time(s, e.end)}" + if (e.location.isNotEmpty()) " · ${e.location}" else ""
+        val times = "${CalendarKit.time(s, e)} – ${CalendarKit.time(s, e.end)}"
         val mp = CalendarKit.mono(s, 8f, s.ink(0.5f), tracking = 0.04f)
+        val room = r.width() - 9f
+        mp.textSize *= min(1f, room / mp.measureText(times))
+        // The times stay whole; the place follows where at least its beginning can be read.
+        val placed = "$times · ${e.location}"
+        val span = if (e.location.isNotEmpty() && mp.measureText("$times · ${e.location.take(3)}…") <= room) placed else times
         s.canvas.drawText(CalendarKit.fitText(span, r.width() - 9f, mp), r.left + 9f, base - 2f, mp)
         if (c.started) {
             val total = (e.end.epochSecond - e.begin.epochSecond).coerceAtLeast(1)

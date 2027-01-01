@@ -115,13 +115,19 @@ object ContentStore {
      * for cities no widget shows, and what [SharedContent] has handed out.
      * Only safe before an editor is open: photos just picked are not listed yet.
      */
-    @Synchronized
     fun sweep(context: Context) {
+        // Read before this object's lock is taken: settling the app's place writes content.
+        val place = AppPlace.get(context)
+        sweep(context, place)
+    }
+
+    @Synchronized
+    private fun sweep(context: Context, place: City?) {
         Vault.list(context, ContentOwner.DIR).filter { it.startsWith(ContentOwner.PIN) }.forEach { Vault.delete(context, it) }
         val all = all(context)
         val photos = all.flatMap { it.photos.photos }.map { PhotoStore.photoName(it.id) }.toSet()
         (Vault.list(context, PhotoStore.PHOTOS) - photos).forEach { Vault.delete(context, it) }
-        val cities = all.mapNotNull { it.content.city }
+        val cities = all.mapNotNull { it.content.city } + listOfNotNull(place)
         (Vault.list(context, WeatherSource.DIR) - cities.map(WeatherSource::doc).toSet()).forEach { Vault.delete(context, it) }
         (Vault.list(context, AirSource.DIR) - cities.map(AirSource::doc).toSet()).forEach { Vault.delete(context, it) }
         SharedContent.DOCS.forEach { Vault.delete(context, it) }

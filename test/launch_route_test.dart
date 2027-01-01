@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -159,6 +161,50 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(engine.binds.single.$3.radius, 20);
+  });
+
+  testWidgets('the editor says live only once the widget is drawn', (
+    tester,
+  ) async {
+    final drawing = Completer<void>();
+    final engine = FakeEngine()
+      ..placedWidgets.add(_placed(5, style))
+      ..drawing = drawing;
+    final container = await _open(tester, engine, const LaunchEdit(5));
+    expect(find.text('LIVE ON YOUR HOME SCREEN'), findsOneWidget);
+
+    container
+        .read(styleProvider(_target).notifier)
+        .update((s) => s.copyWith(radius: 12));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('APPLYING TO YOUR WIDGET'), findsOneWidget);
+    expect(find.text('LIVE ON YOUR HOME SCREEN'), findsNothing);
+
+    drawing.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('LIVE ON YOUR HOME SCREEN'), findsOneWidget);
+  });
+
+  testWidgets('the editor can be left while the widget is being drawn', (
+    tester,
+  ) async {
+    final drawing = Completer<void>();
+    final engine = FakeEngine()
+      ..placedWidgets.addAll([_placed(5, style), _placed(6, style)])
+      ..drawing = drawing;
+    final container = await _open(tester, engine, const LaunchEdit(5));
+    container
+        .read(styleProvider(_target).notifier)
+        .update((s) => s.copyWith(radius: 12));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(engine.binds, hasLength(1));
+
+    _router.go('/widget/6');
+    await tester.pumpAndSettle();
+    drawing.complete();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('reconfiguring a widget starts from the style it has', (

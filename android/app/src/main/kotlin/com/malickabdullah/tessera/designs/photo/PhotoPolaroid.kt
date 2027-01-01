@@ -2,6 +2,7 @@ package com.malickabdullah.tessera.designs.photo
 
 import android.graphics.Paint
 import android.graphics.RectF
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.engine.BgKind
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
@@ -22,6 +23,7 @@ object PhotoPolaroid : WidgetDesign {
     override val name = "Polaroid"
     override val blurb = "Instant-film prints with a dated caption; the wide size fans out three."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.DATE)
     override val defaults = Style.of(
         "serif", 400, text = 0xFF1E2024, accent = 0xFF2F5BD8, background = 0xFF1C1D21, kind = BgKind.GRAIN, padding = 12f,
     )

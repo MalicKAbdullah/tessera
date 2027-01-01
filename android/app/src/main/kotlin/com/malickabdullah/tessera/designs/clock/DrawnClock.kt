@@ -8,7 +8,6 @@ import com.malickabdullah.tessera.engine.Cadence
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.WidgetDesign
-import java.time.format.DateTimeFormatter
 
 /** A Classic design that shows the time, redrawn as each minute turns. */
 abstract class DrawnClock : WidgetDesign {
@@ -16,13 +15,13 @@ abstract class DrawnClock : WidgetDesign {
     final override val access = Access.EXACT_ALARM
 
     override fun liveKey(scene: SceneInputs) =
-        "${scene.dayKey}|${scene.now.hour}:${scene.now.minute}|${scene.use24h}|${scene.data.exactAlarms}${alarmKey(scene)}"
+        "${scene.dayKey}|${scene.now.hour}:${scene.now.minute}|${scene.data.exactAlarms}${alarmKey(scene)}"
 
     private val offersAlarm get() = Extra.nextAlarmOff in toggles
 
     /** What the [alarmLine] shows, for a live key. */
     protected fun alarmKey(scene: SceneInputs) =
-        if (offersAlarm && scene.flag(Extra.nextAlarmOff.key)) "|${scene.data.nextAlarm?.at}|${scene.use24h}" else ""
+        if (offersAlarm && scene.flag(Extra.nextAlarmOff.key)) "|${scene.data.nextAlarm?.at}" else ""
 
     /** The height to keep free for the [alarmLine], or zero where it is off or the box is too low for it. */
     protected fun alarmHeight(s: Scene) =
@@ -35,7 +34,7 @@ abstract class DrawnClock : WidgetDesign {
     protected fun alarmLine(s: Scene, x: Float, bottom: Float, width: Float, centred: Boolean = false) {
         val cy = bottom - ALARM_LINE / 2f * s.k
         val next = s.data.nextAlarm
-        val text = next?.at?.atZone(s.now.zone)?.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH:mm EEE" else "h:mm a EEE"))
+        val text = next?.at?.atZone(s.now.zone)?.let { s.time(it, "h:mm a EEE", "HH:mm EEE") }
             ?: "No alarm set"
         val size = 10.5f * s.k
         val bell = size * 1.35f
@@ -67,11 +66,11 @@ abstract class DrawnClock : WidgetDesign {
         s.textMid(action, b.centerX(), b.centerY() + apart, line(action, 12f, s.accent))
     }
 
-    private companion object {
-        const val ALARM_FROM = 100f
+    protected companion object {
+        private const val ALARM_FROM = 100f
 
         /** The alarm's own line, and the clear space that sets it off from the time above it. */
         const val ALARM_LINE = 14f
-        const val ALARM_GAP = 7f
+        private const val ALARM_GAP = 7f
     }
 }

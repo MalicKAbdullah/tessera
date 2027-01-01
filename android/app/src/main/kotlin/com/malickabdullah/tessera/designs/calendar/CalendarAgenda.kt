@@ -5,6 +5,7 @@ import android.graphics.RectF
 import com.malickabdullah.tessera.data.CalendarSource
 import com.malickabdullah.tessera.engine.Access
 import com.malickabdullah.tessera.engine.Category
+import com.malickabdullah.tessera.engine.Control
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
@@ -12,7 +13,7 @@ import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
 import com.malickabdullah.tessera.engine.WidgetDesign
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import java.time.format.TextStyle
 
 object CalendarAgenda : WidgetDesign {
@@ -21,9 +22,11 @@ object CalendarAgenda : WidgetDesign {
     override val access = Access.CALENDAR
     override val name = "Agenda"
     override val blurb = "Your next events by day, each with its calendar colour, and a line marking now."
+    override val settled = setOf(Control.WEIGHT)
     override val sizes = listOf(SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.TIME)
     override val defaults = Style.of("sans", 500, text = 0xFF16171A, accent = 0xFF2F6BFF, background = 0xFFEEF0F3)
-    override val toggles = listOf(hourFormatToggle, Toggle.Switch("location", "Show location", true))
+    override val toggles = listOf(Toggle.Switch("location", "Show location", true))
     override val signals = setOf(Signal.CALENDAR)
 
     /** The now line moves whenever an event starts or ends, so the key tracks which events are running or over. */

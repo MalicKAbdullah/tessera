@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -72,6 +73,28 @@ const catalog = Catalog(
     AccentInfo('Sky', Color(0xFF3AA0FF)),
   ],
   accent: Color(0xFFFFA62B),
+  formats: [
+    ChoiceToggle('hours', 'Hour format', {
+      'system': 'System',
+      '12': '12-hour',
+      '24': '24-hour',
+    }, 'system'),
+    ChoiceToggle('dateFormat', 'Date format', {
+      'design': '31 Dec',
+      'month': 'Dec 31',
+      'yyyy/MM/dd': '2026/12/31',
+    }, 'design'),
+    ChoiceToggle('week', 'Week starts on', {
+      'region': 'Phone\'s region',
+      'monday': 'Monday',
+      'sunday': 'Sunday',
+      'saturday': 'Saturday',
+    }, 'region'),
+    ChoiceToggle('units', 'Units', {
+      'c': '°C and km/h',
+      'f': '°F and mph',
+    }, 'c'),
+  ],
   categories: [CategoryInfo('clock', 'Clock'), CategoryInfo('note', 'Note')],
   designs: [
     DesignInfo(
@@ -244,10 +267,14 @@ class FakeEngine extends Engine {
   /// Every bind the editor pushed, in order.
   final List<(int, String, WidgetStyle)> binds = [];
 
+  /// While set, a placed widget is redrawn only once it completes.
+  Completer<void>? drawing;
+
   @override
   Future<bool> bind(int id, String design, WidgetStyle style) async {
     if (!placedWidgets.any((p) => p.id == id)) return false;
     binds.add((id, design, style));
+    await drawing?.future;
     return true;
   }
 
@@ -261,6 +288,54 @@ class FakeEngine extends Engine {
   @override
   Future<AccessState> requestAccess(String id) =>
       Future.value(accessState = answer);
+
+  /// Every app-wide format set, in order.
+  final List<(String, String)> formats = [];
+
+  @override
+  Future<void> setFormat(String key, String value) async =>
+      formats.add((key, value));
+
+  City? appPlace;
+
+  @override
+  Future<City?> place() async => appPlace;
+
+  @override
+  Future<void> setPlace(City city) async => appPlace = city;
+
+  /// How the next ask for the phone's place ends, and where it is.
+  LocateStatus located = LocateStatus.found;
+
+  /// The names asked for, in order.
+  final List<String> locateNames = [];
+
+  @override
+  Future<Located> locate(String name) async {
+    locateNames.add(name);
+    return (
+      status: located,
+      city: located == LocateStatus.found
+          ? City(
+              name: name,
+              region: '',
+              latitude: 31.55,
+              longitude: 74.34,
+              zone: 'Asia/Karachi',
+              fromPhone: true,
+            )
+          : null,
+    );
+  }
+
+  /// The settings pages the app was sent to.
+  final List<String> opened = [];
+
+  @override
+  Future<void> openAppSettings() async => opened.add('app');
+
+  @override
+  Future<void> openLocationSettings() async => opened.add('location');
 
   Color? accent;
 

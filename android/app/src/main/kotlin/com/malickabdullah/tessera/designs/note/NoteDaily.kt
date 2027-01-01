@@ -11,8 +11,7 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import com.malickabdullah.tessera.engine.Format
 
 object NoteDaily : WidgetDesign {
     override val id = "note.daily"
@@ -20,6 +19,7 @@ object NoteDaily : WidgetDesign {
     override val name = "Daily Quote"
     override val blurb = "A new quotation every day, from the built-in set or your own."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.DATE)
     override val asks = listOf(ContentField.QUOTES)
     override val signals = setOf(Signal.CONTENT)
     override val defaults = Style.of("serif", 400, text = 0xFFE6EEE9, accent = 0xFFA8E6C8, background = 0xFF14231D, padding = 18f)
@@ -36,7 +36,7 @@ object NoteDaily : WidgetDesign {
         val b = s.box
         val tag = { size: Float, color: Int, align: Paint.Align -> s.paint(size * s.k, color, font = "mono", weight = 500, align = align, tracking = 0.14f) }
 
-        val date = today.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())).uppercase()
+        val date = s.date(today).uppercase()
         s.canvas.drawText(if (s.w < 240f) date else "QUOTE OF THE DAY", b.left, b.top + 9f * s.k, tag(9.5f, s.accent, Paint.Align.LEFT))
         s.canvas.drawText(if (s.w < 240f) "" else date, b.right, b.top + 9f * s.k, tag(9.5f, s.ink(0.5f), Paint.Align.RIGHT))
         s.canvas.drawLine(b.left, b.top + 16f * s.k, b.right, b.top + 16f * s.k, s.stroke(s.ink(0.14f), 1f))

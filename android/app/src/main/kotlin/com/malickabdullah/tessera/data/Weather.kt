@@ -132,7 +132,7 @@ object WeatherSource {
     }
 }
 
-/** Open-Meteo: free and keyless; cities are typed by the user, so no location permission. */
+/** Open-Meteo: free and keyless. It is sent a place's coordinates and nothing about the user. */
 object WeatherFetch {
     private const val STALE_AFTER_MS = 30 * 60 * 1000L
 

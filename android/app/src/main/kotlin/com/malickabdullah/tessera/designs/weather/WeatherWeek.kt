@@ -4,6 +4,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.data.DayForecast
 import com.malickabdullah.tessera.data.WeatherState
 import com.malickabdullah.tessera.designs.Kit
@@ -24,8 +25,8 @@ object WeatherWeek : WidgetDesign {
     override val name = "Five Days"
     override val blurb = "The days ahead with glyphs, rain chance and low-to-high bars on one shared scale; a full week on 4×4."
     override val sizes = listOf(SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.UNITS)
     override val defaults = Style.of("grotesk", 500, text = 0xFFF2F3F5, accent = 0xFFD4FF3A, background = 0xFF1A1B1E)
-    override val toggles = listOf(WeatherKit.unitsToggle)
     override val signals = setOf(Signal.WEATHER, Signal.CONTENT)
 
     private const val COOL = 0xFF6FB7FF.toInt()
@@ -61,7 +62,7 @@ object WeatherWeek : WidgetDesign {
             s.canvas.drawText(dayName(s, w, d, true), cx, r.top + 9f * s.k, WeatherKit.mono(s, 8f, s.ink(if (today) 0.9f else 0.55f), Paint.Align.CENTER, 0.08f))
             val gy = r.top + 14f * s.k + glyph / 2f
             WeatherKit.glyph(s.canvas, WeatherMath.sky(d.code), true, cx, gy, glyph, s.ink(0.85f), s.accent, Layer.ALL, 0)
-            s.canvas.drawText(WeatherKit.deg(s, d.high), cx + 1.5f, barTop - 5f, s.paint(12.5f * s.k, s.text, align = Paint.Align.CENTER))
+            s.canvas.drawText(s.temperature(d.high), cx + 1.5f, barTop - 5f, s.paint(12.5f * s.k, s.text, align = Paint.Align.CENTER))
             val (f0, f1) = WeatherMath.rangeBar(d.low, d.high, lo, hi)
             val yTop = barBottom - (barBottom - barTop) * f1
             val yBot = barBottom - (barBottom - barTop) * f0
@@ -71,7 +72,7 @@ object WeatherWeek : WidgetDesign {
                 shader = LinearGradient(0f, barTop, 0f, barBottom, s.accent, COOL, Shader.TileMode.CLAMP)
             }
             Kit.roundRect(s.canvas, RectF(cx - bw / 2f, yTop, cx + bw / 2f, maxOf(yBot, yTop + bw)), bw / 2f, bar)
-            s.canvas.drawText(WeatherKit.deg(s, d.low), cx + 1.5f, barBottom + 12f * s.k, s.paint(10.5f * s.k, s.ink(0.55f), align = Paint.Align.CENTER))
+            s.canvas.drawText(s.temperature(d.low), cx + 1.5f, barBottom + 12f * s.k, s.paint(10.5f * s.k, s.ink(0.55f), align = Paint.Align.CENTER))
             val rain = if (d.precipitationChance >= 10) "${d.precipitationChance}%" else "·"
             s.canvas.drawText(rain, cx, r.bottom, WeatherKit.mono(s, 7.5f, if (d.precipitationChance >= 10) s.ink(0.95f, WeatherKit.RAIN) else s.ink(0.3f), Paint.Align.CENTER, 0.02f))
         }
@@ -80,10 +81,10 @@ object WeatherWeek : WidgetDesign {
     private fun rows(s: Scene, w: WeatherState, days: List<DayForecast>, r: RectF) {
         val head = RectF(r.left, r.top, r.right, r.top + 56f * s.k)
         val tp = s.paint(min(head.height(), 46f * s.k), s.text)
-        s.canvas.drawText(WeatherKit.deg(s, w.temperature), head.left, head.bottom - 4f, tp)
-        val tx = head.left + tp.measureText(WeatherKit.deg(s, w.temperature)) + 12f
+        s.canvas.drawText(s.temperature(w.temperature), head.left, head.bottom - 4f, tp)
+        val tx = head.left + tp.measureText(s.temperature(w.temperature)) + 12f
         s.canvas.drawText(w.condition, tx, head.bottom - 22f * s.k, s.paint(13f * s.k, s.text, weight = 500))
-        s.canvas.drawText("FEELS ${WeatherKit.deg(s, w.feelsLike)}  ·  ${WeatherKit.freshness(s, w).uppercase()}", tx, head.bottom - 6f, WeatherKit.mono(s, 8f, s.ink(0.5f)))
+        s.canvas.drawText("FEELS ${s.temperature(w.feelsLike)}  ·  ${WeatherKit.freshness(s, w).uppercase()}", tx, head.bottom - 6f, WeatherKit.mono(s, 8f, s.ink(0.5f)))
 
         val list = RectF(r.left, head.bottom + 10f, r.right, r.bottom)
         val lo = days.minOf { it.low }
@@ -103,8 +104,8 @@ object WeatherWeek : WidgetDesign {
             if (d.precipitationChance >= 10) {
                 s.textMid("${d.precipitationChance}%", list.left + nameW + glyph + 6f, cy, WeatherKit.mono(s, 8f, s.ink(0.95f, WeatherKit.RAIN), tracking = 0.02f))
             }
-            s.textMid(WeatherKit.deg(s, d.low), barL - 6f, cy, s.paint(12f * s.k, s.ink(0.55f), align = Paint.Align.RIGHT))
-            s.textMid(WeatherKit.deg(s, d.high), list.right, cy, s.paint(12f * s.k, s.text, align = Paint.Align.RIGHT))
+            s.textMid(s.temperature(d.low), barL - 6f, cy, s.paint(12f * s.k, s.ink(0.55f), align = Paint.Align.RIGHT))
+            s.textMid(s.temperature(d.high), list.right, cy, s.paint(12f * s.k, s.text, align = Paint.Align.RIGHT))
             val bh = 5f
             Kit.roundRect(s.canvas, RectF(barL, cy - bh / 2f, barR - 6f, cy + bh / 2f), bh / 2f, s.fill(s.ink(0.08f)))
             val (f0, f1) = WeatherMath.rangeBar(d.low, d.high, lo, hi)

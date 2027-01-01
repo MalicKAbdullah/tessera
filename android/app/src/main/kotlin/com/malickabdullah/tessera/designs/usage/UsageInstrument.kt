@@ -24,12 +24,9 @@ import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.TextRole
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.engine.mix
-import java.time.DayOfWeek
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -232,7 +229,8 @@ object NotificationBellInstrument : InstrumentDesign() {
     override val name = "Desk bell"
     override val blurb = "How many notifications today, and how many still wait."
     override val sizes = listOf(SizeClass.SMALL)
-    override val options = listOf(Extra.label, Extra.waiting, hourFormatToggle)
+    override val formats = setOf(Format.TIME)
+    override val options = listOf(Extra.label, Extra.waiting)
     override val signals = setOf(Signal.NOTIFICATIONS)
     override val access = Access.NOTIFICATION_ACCESS
 
@@ -243,7 +241,7 @@ object NotificationBellInstrument : InstrumentDesign() {
         // A count that began partway through the day says so, in the title's place.
         val since = day.since.atZone(s.now.zone)
         val partial = since > s.now.toLocalDate().atStartOfDay(s.now.zone)
-        val name = if (partial) "Since ${time(since.toLocalTime())}" else if (shows(Extra.label)) "Notifications" else null
+        val name = if (partial) "Since ${s.time(since)}" else if (shows(Extra.label)) "Notifications" else null
         val waiting = if (shows(Extra.waiting)) "${day.waiting} waiting" else null
         if (oneRow) return reading("${day.count}", joined(name, waiting))
         val card = card()
@@ -289,6 +287,7 @@ object ScreenBlocksInstrument : InstrumentDesign() {
     override val name = "Week blocks"
     override val blurb = "This week's screen time day by day, a block for each hour."
     override val sizes = listOf(SizeClass.WIDE)
+    override val formats = setOf(Format.WEEK)
     override val options = listOf(Extra.average, Extra.times)
     override val access = Access.USAGE
 
@@ -296,8 +295,8 @@ object ScreenBlocksInstrument : InstrumentDesign() {
 
     override fun InstrumentKit.draw() = screenUse({ blocks(it) }) { use ->
         val today = use.today.date
-        val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        val week = (0L..6L).map { monday.plusDays(it) }
+        val first = s.weekStart(today)
+        val week = (0L..6L).map { first.plusDays(it) }
         val minutes = week.map { use.on(it)?.minutes }
         val card = card()
         val barred = !oneRow || card.width() >= 520f

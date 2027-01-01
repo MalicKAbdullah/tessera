@@ -14,6 +14,7 @@ import '../../widgets/models/catalog.dart';
 import '../../widgets/models/widget_content.dart';
 import '../../widgets/models/widget_style.dart';
 import '../../widgets/providers/widget_providers.dart';
+import '../../widgets/widgets/format_pickers.dart';
 import '../../widgets/widgets/native_preview.dart';
 import '../widgets/access_controls.dart';
 import '../widgets/content_controls.dart';
@@ -204,7 +205,8 @@ class _EditorState extends ConsumerState<_Editor>
     );
     final options = [
       for (final t in design.toggles)
-        if (t.key != ToggleInfo.theme) t,
+        // The theme sits beside the accent where there is one to pick.
+        if (t.key != ToggleInfo.theme || !design.offers(StyleControl.accent)) t,
     ];
     final sections = <Widget>[
       if (design.motion != null)
@@ -240,19 +242,27 @@ class _EditorState extends ConsumerState<_Editor>
               .pages,
           tap: tap,
         ),
-      if (design.isThemed)
+      if (design.isThemed && design.offers(StyleControl.accent))
         _ThemeControls(target: widget.target, design: design),
       if (options.isNotEmpty)
         _ToggleControls(target: widget.target, toggles: options),
-      _TypeControls(target: widget.target),
+      if (design.formats.isNotEmpty)
+        _FormatControls(target: widget.target, design: design),
+      if (const {
+        StyleControl.font,
+        StyleControl.weight,
+        StyleControl.size,
+        StyleControl.spacing,
+      }.any(design.offers))
+        _TypeControls(target: widget.target, design: design),
       if (design.isThemed) ...[
         Section(
           title: 'Tile',
-          child: _TileShape(target: widget.target, padded: false),
+          child: _TileShape(target: widget.target, design: design),
         ),
       ] else ...[
-        _ColourControls(target: widget.target),
-        _SurfaceControls(target: widget.target),
+        _ColourControls(target: widget.target, design: design),
+        _SurfaceControls(target: widget.target, design: design),
       ],
       Padding(
         padding: const EdgeInsets.only(top: Gap.l),
@@ -465,9 +475,41 @@ class _Choice extends ConsumerWidget {
   );
 }
 
-class _TypeControls extends ConsumerWidget {
-  const _TypeControls({required this.target});
+/// A widget's own wording of the formats its design shows.
+class _FormatControls extends ConsumerWidget {
+  const _FormatControls({required this.target, required this.design});
   final EditTarget target;
+  final DesignInfo design;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final style = ref.watch(styleProvider(target));
+    final app = ref.watch(formatsProvider);
+    return Section(
+      title: 'Formats',
+      child: FormatPickers(
+        formats: [
+          for (final f in ref.watch(catalogProvider).formats)
+            if (design.formats.contains(f.key))
+              ChoiceToggle(f.key, f.label, {
+                ChoiceToggle.sameAsApp:
+                    'Same as app (${f.options[app[f.key]]})',
+                ...f.options,
+              }, ChoiceToggle.sameAsApp),
+        ],
+        selected: (f) => style.toggles[f.key] as String? ?? f.defaultValue,
+        onSelected: (f, v) => ref
+            .read(styleProvider(target).notifier)
+            .update((s) => s.withToggle(f.key, v)),
+      ),
+    );
+  }
+}
+
+class _TypeControls extends ConsumerWidget {
+  const _TypeControls({required this.target, required this.design});
+  final EditTarget target;
+  final DesignInfo design;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -479,54 +521,59 @@ class _TypeControls extends ConsumerWidget {
       title: 'Typography',
       child: Column(
         children: [
-          SizedBox(
-            height: 84,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              clipBehavior: Clip.none,
-              itemCount: catalog.fonts.length,
-              separatorBuilder: (_, _) => const SizedBox(width: Gap.s),
-              itemBuilder: (context, i) {
-                final f = catalog.fonts[i];
-                return _FontCard(
-                  font: f,
-                  weight: snapWeight(style.weight, f.weights),
-                  selected: f.key == style.font,
-                  onTap: () => notifier.update(
-                    (s) => s.copyWith(
-                      font: f.key,
-                      weight: snapWeight(s.weight, f.weights),
+          if (design.offers(StyleControl.font)) ...[
+            SizedBox(
+              height: 84,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                clipBehavior: Clip.none,
+                itemCount: catalog.fonts.length,
+                separatorBuilder: (_, _) => const SizedBox(width: Gap.s),
+                itemBuilder: (context, i) {
+                  final f = catalog.fonts[i];
+                  return _FontCard(
+                    font: f,
+                    weight: snapWeight(style.weight, f.weights),
+                    selected: f.key == style.font,
+                    onTap: () => notifier.update(
+                      (s) => s.copyWith(
+                        font: f.key,
+                        weight: snapWeight(s.weight, f.weights),
+                      ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
-          const SizedBox(height: Gap.m),
-          WeightSlider(
-            font: family,
-            weight: style.weight,
-            onChanged: (w) => notifier.update((s) => s.copyWith(weight: w)),
-          ),
-          LabeledSlider(
-            label: 'Size',
-            value: style.scale,
-            min: WidgetStyle.minScale,
-            max: WidgetStyle.maxScale,
-            steps: 10,
-            display: '${(style.scale * 100).round()}%',
-            onChanged: (v) => notifier.update((s) => s.copyWith(scale: v)),
-          ),
-          LabeledSlider(
-            label: 'Spacing',
-            value: style.tracking,
-            min: WidgetStyle.minTracking,
-            max: WidgetStyle.maxTracking,
-            steps: 10,
-            display: style.tracking.toStringAsFixed(2),
-            onChanged: (v) => notifier.update((s) => s.copyWith(tracking: v)),
-          ),
+            const SizedBox(height: Gap.m),
+          ],
+          if (design.offers(StyleControl.weight))
+            WeightSlider(
+              font: family,
+              weight: style.weight,
+              onChanged: (w) => notifier.update((s) => s.copyWith(weight: w)),
+            ),
+          if (design.offers(StyleControl.size))
+            LabeledSlider(
+              label: 'Size',
+              value: style.scale,
+              min: WidgetStyle.minScale,
+              max: WidgetStyle.maxScale,
+              steps: 10,
+              display: '${(style.scale * 100).round()}%',
+              onChanged: (v) => notifier.update((s) => s.copyWith(scale: v)),
+            ),
+          if (design.offers(StyleControl.spacing))
+            LabeledSlider(
+              label: 'Spacing',
+              value: style.tracking,
+              min: WidgetStyle.minTracking,
+              max: WidgetStyle.maxTracking,
+              steps: 10,
+              display: style.tracking.toStringAsFixed(2),
+              onChanged: (v) => notifier.update((s) => s.copyWith(tracking: v)),
+            ),
         ],
       ),
     );
@@ -621,8 +668,9 @@ class _Specimen extends ConsumerWidget {
 }
 
 class _ColourControls extends ConsumerWidget {
-  const _ColourControls({required this.target});
+  const _ColourControls({required this.target, required this.design});
   final EditTarget target;
+  final DesignInfo design;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -630,22 +678,24 @@ class _ColourControls extends ConsumerWidget {
     final notifier = ref.read(styleProvider(target).notifier);
     return Column(
       children: [
-        Section(
-          title: 'Text',
-          child: SwatchRow(
-            colors: swatches,
-            selected: style.text,
-            onSelected: (c) => notifier.update((s) => s.copyWith(text: c)),
+        if (design.offers(StyleControl.text))
+          Section(
+            title: 'Text',
+            child: SwatchRow(
+              colors: swatches,
+              selected: style.text,
+              onSelected: (c) => notifier.update((s) => s.copyWith(text: c)),
+            ),
           ),
-        ),
-        Section(
-          title: 'Accent',
-          child: SwatchRow(
-            colors: swatches,
-            selected: style.accent,
-            onSelected: (c) => notifier.update((s) => s.copyWith(accent: c)),
+        if (design.offers(StyleControl.accent))
+          Section(
+            title: 'Accent',
+            child: SwatchRow(
+              colors: swatches,
+              selected: style.accent,
+              onSelected: (c) => notifier.update((s) => s.copyWith(accent: c)),
+            ),
           ),
-        ),
       ],
     );
   }
@@ -681,12 +731,12 @@ class _ThemeControls extends ConsumerWidget {
   );
 }
 
-/// How solid and how round the tile is, and with [padded] how far its
-/// content keeps from the edge.
+/// How solid and how round the tile is, and how far its content keeps from
+/// the edge where the theme does not settle that.
 class _TileShape extends ConsumerWidget {
-  const _TileShape({required this.target, required this.padded});
+  const _TileShape({required this.target, required this.design});
   final EditTarget target;
-  final bool padded;
+  final DesignInfo design;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -694,25 +744,27 @@ class _TileShape extends ConsumerWidget {
     final notifier = ref.read(styleProvider(target).notifier);
     return Column(
       children: [
-        LabeledSlider(
-          label: 'Opacity',
-          value: style.opacity,
-          min: 0,
-          max: 1,
-          steps: 10,
-          display: '${(style.opacity * 100).round()}%',
-          onChanged: (v) => notifier.update((s) => s.copyWith(opacity: v)),
-        ),
-        LabeledSlider(
-          label: 'Corners',
-          value: style.radius,
-          min: WidgetStyle.minRadius,
-          max: WidgetStyle.maxRadius,
-          steps: 12,
-          display: '${style.radius.round()}',
-          onChanged: (v) => notifier.update((s) => s.copyWith(radius: v)),
-        ),
-        if (padded)
+        if (design.offers(StyleControl.opacity))
+          LabeledSlider(
+            label: 'Opacity',
+            value: style.opacity,
+            min: 0,
+            max: 1,
+            steps: 10,
+            display: '${(style.opacity * 100).round()}%',
+            onChanged: (v) => notifier.update((s) => s.copyWith(opacity: v)),
+          ),
+        if (design.offers(StyleControl.corners))
+          LabeledSlider(
+            label: 'Corners',
+            value: style.radius,
+            min: WidgetStyle.minRadius,
+            max: WidgetStyle.maxRadius,
+            steps: 12,
+            display: '${style.radius.round()}',
+            onChanged: (v) => notifier.update((s) => s.copyWith(radius: v)),
+          ),
+        if (!design.isThemed && design.offers(StyleControl.padding))
           LabeledSlider(
             label: 'Padding',
             value: style.padding,
@@ -728,8 +780,9 @@ class _TileShape extends ConsumerWidget {
 }
 
 class _SurfaceControls extends ConsumerWidget {
-  const _SurfaceControls({required this.target});
+  const _SurfaceControls({required this.target, required this.design});
   final EditTarget target;
+  final DesignInfo design;
 
   /// A photo surface starts with a pick; cancelling keeps the current one.
   Future<void> _pickPhoto(BuildContext context, WidgetRef ref) async {
@@ -764,58 +817,60 @@ class _SurfaceControls extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          OptionPicker(
-            options: {for (final k in BgKind.values) k: k.label},
-            selected: bg.kind,
-            onSelected: (k) => k == BgKind.photo && bg.photo == null
-                ? _pickPhoto(context, ref)
-                : notifier.update(
-                    (s) => s.copyWith(background: bg.copyWith(kind: k)),
-                  ),
-          ),
-          AnimatedSize(
-            duration: Motion.of(context, Motion.base),
-            curve: Motion.ease,
-            alignment: Alignment.topCenter,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (bg.kind == BgKind.photo)
-                  Padding(
-                    padding: const EdgeInsets.only(top: Gap.s),
-                    child: QuietButton(
-                      label: 'Choose another photo',
-                      onTap: () => _pickPhoto(context, ref),
+          if (design.offers(StyleControl.surface)) ...[
+            OptionPicker(
+              options: {for (final k in BgKind.values) k: k.label},
+              selected: bg.kind,
+              onSelected: (k) => k == BgKind.photo && bg.photo == null
+                  ? _pickPhoto(context, ref)
+                  : notifier.update(
+                      (s) => s.copyWith(background: bg.copyWith(kind: k)),
                     ),
-                  ),
-                if (bg.kind != BgKind.transparent &&
-                    bg.kind != BgKind.photo) ...[
-                  const SizedBox(height: Gap.l),
-                  SwatchRow(
-                    colors: swatches,
-                    selected: bg.color,
-                    onSelected: (c) => notifier.update(
-                      (s) => s.copyWith(background: bg.copyWith(color: c)),
-                    ),
-                  ),
-                ],
-                if (bg.kind == BgKind.gradient) ...[
-                  const SizedBox(height: Gap.m),
-                  Text('Blends into', style: theme.textTheme.bodySmall),
-                  const SizedBox(height: Gap.s),
-                  SwatchRow(
-                    colors: swatches,
-                    selected: bg.color2,
-                    onSelected: (c) => notifier.update(
-                      (s) => s.copyWith(background: bg.copyWith(color2: c)),
-                    ),
-                  ),
-                ],
-              ],
             ),
-          ),
-          const SizedBox(height: Gap.s),
-          _TileShape(target: target, padded: true),
+            AnimatedSize(
+              duration: Motion.of(context, Motion.base),
+              curve: Motion.ease,
+              alignment: Alignment.topCenter,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (bg.kind == BgKind.photo)
+                    Padding(
+                      padding: const EdgeInsets.only(top: Gap.s),
+                      child: QuietButton(
+                        label: 'Choose another photo',
+                        onTap: () => _pickPhoto(context, ref),
+                      ),
+                    ),
+                  if (bg.kind != BgKind.transparent &&
+                      bg.kind != BgKind.photo) ...[
+                    const SizedBox(height: Gap.l),
+                    SwatchRow(
+                      colors: swatches,
+                      selected: bg.color,
+                      onSelected: (c) => notifier.update(
+                        (s) => s.copyWith(background: bg.copyWith(color: c)),
+                      ),
+                    ),
+                  ],
+                  if (bg.kind == BgKind.gradient) ...[
+                    const SizedBox(height: Gap.m),
+                    Text('Blends into', style: theme.textTheme.bodySmall),
+                    const SizedBox(height: Gap.s),
+                    SwatchRow(
+                      colors: swatches,
+                      selected: bg.color2,
+                      onSelected: (c) => notifier.update(
+                        (s) => s.copyWith(background: bg.copyWith(color2: c)),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: Gap.s),
+          ],
+          _TileShape(target: target, design: design),
         ],
       ),
     );

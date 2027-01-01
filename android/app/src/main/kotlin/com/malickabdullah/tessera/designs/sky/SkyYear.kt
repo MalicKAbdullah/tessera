@@ -15,8 +15,7 @@ import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import com.malickabdullah.tessera.engine.Format
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -26,11 +25,9 @@ object SkyYear : WidgetDesign {
     override val name = "Day Length"
     override val blurb = "Today's daylight on the curve of the whole year, and how much it changed since yesterday."
     override val sizes = listOf(SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.DATE)
     override val defaults = Style.of("condensed", 500, text = 0xFFF2F3F5, accent = 0xFFD4FF3A, background = 0xFF15171B)
     override val signals = setOf(Signal.CONTENT)
-
-    // Built per use: the process outlives a system locale change.
-    private val month: DateTimeFormatter get() = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
 
     override fun liveKey(scene: SceneInputs): String {
         val p = scene.data.skyPlace
@@ -44,7 +41,7 @@ object SkyYear : WidgetDesign {
         val lengths = Astronomy.dayLengths(today.year, place.latitude, place.longitude)
         val index = today.dayOfYear - 1
         val now = lengths[index]
-        val yesterday = Astronomy.sunDay(today.minusDays(1), place.latitude, place.longitude).dayLengthMinutes
+        val yesterday = Astronomy.sunDay(today.minusDays(1), place.latitude, place.longitude, s.now.zone).dayLengthMinutes
         val deltaSeconds = ((now - yesterday) * 60).roundToInt()
         val large = s.h >= 300f
 
@@ -71,13 +68,11 @@ object SkyYear : WidgetDesign {
         val longest = lengths.indices.maxBy { lengths[it] }
         val shortest = lengths.indices.minBy { lengths[it] }
         val first = LocalDate.of(today.year, 1, 1)
-        val l = SkyKit.label(s, 8.5f)
-        s.canvas.drawText("LONGEST ${first.plusDays(longest.toLong()).format(month).uppercase()} · ${SkyKit.hm(lengths[longest])}", b.left, b.bottom, l)
-        s.canvas.drawText(
-            "SHORTEST ${first.plusDays(shortest.toLong()).format(month).uppercase()} · ${SkyKit.hm(lengths[shortest])}",
-            b.right,
-            b.bottom,
-            SkyKit.label(s, 8.5f, align = Paint.Align.RIGHT),
+        fun line(name: String, day: Int) = "$name ${s.date(first.plusDays(day.toLong())).uppercase()} · ${SkyKit.hm(lengths[day])}"
+        s.ends(
+            line("LONGEST", longest), SkyKit.label(s, 8.5f),
+            line("SHORTEST", shortest), SkyKit.label(s, 8.5f, align = Paint.Align.RIGHT),
+            b.left, b.right, b.bottom,
         )
         if (large) months(s, chart)
     }

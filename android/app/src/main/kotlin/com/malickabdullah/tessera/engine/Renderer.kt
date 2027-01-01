@@ -110,7 +110,7 @@ object Renderer {
         val inputs = SceneInputs(context, design, style, data, now, night)
         val themed = if (design.collection.themed) InstrumentPalette.of(inputs.night).applyTo(style) else style
         val scene = Scene(SceneInputs(context, design, themed, data, now, night), canvas, wDp, hDp, scale, budget)
-        drawSurface(scene)
+        drawSurface(scene, painted = Control.SURFACE !in design.settled)
         design.draw(scene)
         return bitmap to scene
     }
@@ -177,8 +177,12 @@ object Renderer {
             setOnClickPendingIntent(R.id.tap, tap.action)
         }
 
-    /** Paints the style's surface, then clips so designs never draw outside the rounded corners. */
-    private fun drawSurface(s: Scene) {
+    /** Paints the style's surface unless the design paints its own, then clips so designs never draw outside the rounded corners. */
+    private fun drawSurface(s: Scene, painted: Boolean) {
+        if (!painted) {
+            s.canvas.clipPath(s.card)
+            return
+        }
         val style = s.style
         val rect = RectF(0f, 0f, s.w, s.h)
         val path = s.card

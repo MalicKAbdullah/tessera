@@ -10,8 +10,7 @@ import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
-import com.malickabdullah.tessera.engine.dateFormatToggle
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.math.abs
@@ -38,11 +37,12 @@ object ClockDual : DrawnClock() {
     override val name = "Dual Time"
     override val blurb = "Home and a second city side by side, with day or night and the hour offset."
     override val sizes = listOf(SizeClass.WIDE, SizeClass.SMALL)
+    override val formats = setOf(Format.TIME, Format.DATE)
     override val defaults = Style.of(
         "sans", 300, text = 0xFFF4F4F2, accent = 0xFF9AD0C2, background = 0xFF17191D,
         kind = BgKind.GRADIENT, background2 = 0xFF252A30,
     )
-    override val toggles = listOf(hourFormatToggle, dateFormatToggle, Toggle.Choice("zone", "Second city", zones, "Europe/London"))
+    override val toggles = listOf(Toggle.Choice("zone", "Second city", zones, "Europe/London"))
 
     override fun clock(s: Scene) {
         val b = s.box
@@ -73,7 +73,7 @@ object ClockDual : DrawnClock() {
         s.clock(timeArea, s.timePattern("h:mm", "HH:mm"), size, gravity = Gravity.START or Gravity.CENTER_VERTICAL, at = t)
         s.clock(
             RectF(r.left, r.bottom - 28f, r.right, r.bottom - 14f),
-            s.datePattern("EEE d MMM", "EEE "),
+            s.datePattern("EEE ", figured = "EEE "),
             10f * s.k,
             s.ink(0.55f),
             font = "mono",

@@ -5,13 +5,14 @@ import android.graphics.RectF
 import com.malickabdullah.tessera.data.CalendarEvent
 import com.malickabdullah.tessera.engine.Access
 import com.malickabdullah.tessera.engine.Category
+import com.malickabdullah.tessera.engine.Control
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import java.time.format.TextStyle
 import java.time.temporal.IsoFields
 import kotlin.math.min
@@ -22,9 +23,10 @@ object CalendarMatrix : WidgetDesign {
     override val access = Access.CALENDAR
     override val name = "Dot Date"
     override val blurb = "Today's date lit on a 5×7 LED matrix, with the next events beside it."
+    override val settled = setOf(Control.FONT, Control.WEIGHT)
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE)
+    override val formats = setOf(Format.TIME)
     override val defaults = Style.of("dot", 700, text = 0xFFF2F3F5, accent = 0xFFD4FF3A, background = 0xFF0C0C0D)
-    override val toggles = listOf(hourFormatToggle)
     override val signals = setOf(Signal.CALENDAR)
 
     override fun liveKey(scene: SceneInputs): String {

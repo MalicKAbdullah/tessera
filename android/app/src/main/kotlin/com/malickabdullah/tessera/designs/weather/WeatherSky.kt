@@ -8,13 +8,14 @@ import android.graphics.Shader
 import com.malickabdullah.tessera.data.WeatherState
 import com.malickabdullah.tessera.designs.Kit
 import com.malickabdullah.tessera.engine.Category
+import com.malickabdullah.tessera.engine.Control
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.engine.luminance
 import com.malickabdullah.tessera.engine.withAlpha
 import kotlin.math.min
@@ -26,9 +27,11 @@ object WeatherSky : WidgetDesign {
     override val name = "Sky"
     override val blurb = "A card painted in the colours of the sky outside: blue noon, amber dusk, slate rain, starry night."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.TIME, Format.UNITS)
     override val defaults = Style.of("sans", 300, text = 0xFFFFFFFF, accent = 0xFFBFE3FF, background = 0xFF2E7BE6)
-    override val toggles = listOf(WeatherKit.unitsToggle, hourFormatToggle, WeatherKit.motionToggle)
+    override val toggles = listOf(WeatherKit.motionToggle)
     override val signals = setOf(Signal.WEATHER, Signal.CONTENT)
+    override val settled = setOf(Control.SURFACE)
     override val motion = WeatherKit.MOTION
 
     override fun liveKey(scene: SceneInputs): String {
@@ -75,9 +78,10 @@ object WeatherSky : WidgetDesign {
         }
     }
 
-    /** Full-bleed sky over the style's surface: a two-stop gradient, a sun or moon glow, stars at night, streaks in rain. */
+    /** Full-bleed sky as solid as the style's opacity, which is this design's surface: a two-stop gradient, a sun or moon glow, stars at night, streaks in rain. */
     private fun paintSky(s: Scene, sky: Sky, phase: Phase) {
         val (top, bottom) = WeatherMath.palette(sky, phase)
+        val layer = s.canvas.saveLayerAlpha(0f, 0f, s.w, s.h, (s.style.opacity * 255).toInt())
         s.canvas.drawRect(0f, 0f, s.w, s.h, Paint().apply {
             shader = LinearGradient(0f, 0f, 0f, s.h, top.toInt(), bottom.toInt(), Shader.TileMode.CLAMP)
         })
@@ -113,18 +117,19 @@ object WeatherSky : WidgetDesign {
         if (sky == Sky.FOG) {
             for (i in 1..4) s.canvas.drawRect(0f, s.h * (0.4f + i * 0.12f), s.w, s.h, s.fill(withAlpha(0xFFFFFFFF.toInt(), 0.05f)))
         }
+        s.canvas.restoreToCount(layer)
     }
 
     private fun temperature(s: Scene, w: WeatherState, r: RectF) {
         val detailH = 30f * s.k
         val area = RectF(r.left, r.top, r.right, r.bottom - detailH)
-        val value = WeatherKit.deg(s, w.temperature)
+        val value = s.temperature(w.temperature)
         val size = s.fit("-88°", area.width(), area.height()) * s.hero
         s.canvas.drawText(value, r.left - size * 0.03f, area.bottom - size * 0.08f, s.paint(size, s.text))
         val today = w.daysFrom(s.now.toInstant()).first()
         s.canvas.drawText(w.condition, r.left, r.bottom - 15f * s.k, s.paint(13f * s.k, s.text, weight = 500))
-        val range = "H ${WeatherKit.deg(s, today.high)} · L ${WeatherKit.deg(s, today.low)} · "
-        s.canvas.drawText("${range}Feels ${WeatherKit.deg(s, w.feelsLike)}", r.left, r.bottom, s.paint(10f * s.k, s.ink(0.78f), weight = 400))
+        val range = "H ${s.temperature(today.high)} · L ${s.temperature(today.low)} · "
+        s.canvas.drawText("${range}Feels ${s.temperature(w.feelsLike)}", r.left, r.bottom, s.paint(10f * s.k, s.ink(0.78f), weight = 400))
     }
 
     /** Frosted panel with the next hours and the next days. */
@@ -140,7 +145,7 @@ object WeatherSky : WidgetDesign {
             val cx = top.left + colW * i + colW / 2f
             s.canvas.drawText(if (i == 0) "Now" else WeatherKit.hourLabel(s, h.time), cx, top.top + 10f * s.k, s.paint(9f * s.k, s.ink(0.8f), weight = 400, align = Paint.Align.CENTER))
             WeatherKit.glyph(s.canvas, WeatherMath.sky(h.code), WeatherKit.isDayAt(w, h.time), cx, top.centerY() + 2f, glyph, s.ink(0.9f), s.accent, Layer.ALL, 0)
-            s.canvas.drawText(WeatherKit.deg(s, h.temperature), cx + 1.5f, top.bottom, s.paint(12f * s.k, s.text, weight = 500, align = Paint.Align.CENTER))
+            s.canvas.drawText(s.temperature(h.temperature), cx + 1.5f, top.bottom, s.paint(12f * s.k, s.text, weight = 500, align = Paint.Align.CENTER))
         }
         val line = inner.top + inner.height() * 0.6f
         s.canvas.drawLine(inner.left, line, inner.right, line, s.stroke(withAlpha(0xFFFFFFFF.toInt(), 0.18f), 1f))
@@ -153,7 +158,7 @@ object WeatherSky : WidgetDesign {
             val g = min(dayRow.height() * 0.6f, 18f)
             WeatherKit.glyph(s.canvas, WeatherMath.sky(d.code), true, x + g / 2f, dayRow.centerY(), g, s.ink(0.9f), s.accent, Layer.ALL, 0)
             s.canvas.drawText(name, x + g + 6f, dayRow.centerY() - 1f, s.paint(9.5f * s.k, s.ink(0.8f), weight = 400))
-            s.canvas.drawText("${WeatherKit.deg(s, d.high)} / ${WeatherKit.deg(s, d.low)}", x + g + 6f, dayRow.centerY() + 11f * s.k, s.paint(10.5f * s.k, s.text, weight = 500))
+            s.canvas.drawText("${s.temperature(d.high)} / ${s.temperature(d.low)}", x + g + 6f, dayRow.centerY() + 11f * s.k, s.paint(10.5f * s.k, s.text, weight = 500))
         }
     }
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -16,6 +17,10 @@ import '../providers/widget_providers.dart';
 /// as one continuous morph; frames underneath are dropped as soon as a newer
 /// frame is fully opaque, because stacked translucent frames would render
 /// the widget denser than it is.
+///
+/// One render is under way at a time, and the next is always of the newest
+/// edit: a slider asks for values faster than a widget can be drawn, and
+/// every one drawn for nothing would hold up the one being waited for.
 class NativePreview extends ConsumerStatefulWidget {
   const NativePreview({
     super.key,
@@ -25,6 +30,7 @@ class NativePreview extends ConsumerStatefulWidget {
     required this.width,
     this.content,
     this.widgetId,
+    this.kept = false,
   });
 
   final String design;
@@ -37,6 +43,9 @@ class NativePreview extends ConsumerStatefulWidget {
   final WidgetContent? content;
   final int? widgetId;
 
+  /// Whether its picture is kept while it is scrolled out of sight.
+  final bool kept;
+
   @override
   ConsumerState<NativePreview> createState() => _NativePreviewState();
 }
@@ -47,6 +56,55 @@ class _NativePreviewState extends ConsumerState<NativePreview> {
   /// Oldest first; the last is the newest render.
   final List<Uint8List> _frames = [];
 
+  /// What is being drawn or shown, which may be behind what the widget asks for.
+  late PreviewRequest _drawn = _wanted;
+
+  PreviewRequest get _wanted => PreviewRequest(
+    widget.design,
+    widget.style,
+    widget.size,
+    content: widget.content,
+    widgetId: widget.widgetId,
+    kept: widget.kept,
+  );
+
+  /// Runs while a preview under another screen waits for the editing there to
+  /// rest, so it is up to date on the way back without drawing every step.
+  Timer? _rest;
+  static const _resting = Duration(milliseconds: 400);
+
+  @override
+  void didUpdateWidget(NativePreview old) {
+    super.didUpdateWidget(old);
+    _rest?.cancel();
+    _rest = null;
+    if (_drawn != _wanted && !TickerMode.valuesOf(context).enabled) {
+      _rest = Timer(_resting, () => setState(() => _rest = null));
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (TickerMode.valuesOf(context).enabled) {
+      _rest?.cancel();
+      _rest = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _rest?.cancel();
+    super.dispose();
+  }
+
+  void _show(Uint8List? latest) {
+    if (latest == null) return;
+    if (_frames.isNotEmpty && _frames.last == latest) return;
+    _frames.add(latest);
+    if (_frames.length > _maxFrames) _frames.removeAt(0);
+  }
+
   void _settled(Uint8List frame) {
     final i = _frames.indexOf(frame);
     if (i > 0) setState(() => _frames.removeRange(0, i));
@@ -55,21 +113,11 @@ class _NativePreviewState extends ConsumerState<NativePreview> {
   @override
   Widget build(BuildContext context) {
     final height = widget.width * widget.size.heightDp / widget.size.widthDp;
-    final png = ref.watch(
-      previewProvider(
-        PreviewRequest(
-          widget.design,
-          widget.style,
-          widget.size,
-          content: widget.content,
-          widgetId: widget.widgetId,
-        ),
-      ),
-    );
-    final latest = png.valueOrNull;
-    if (latest != null && (_frames.isEmpty || _frames.last != latest)) {
-      _frames.add(latest);
-      if (_frames.length > _maxFrames) _frames.removeAt(0);
+    final png = ref.watch(previewProvider(_drawn));
+    _show(png.valueOrNull);
+    if (!png.isLoading && _rest == null && _drawn != _wanted) {
+      _drawn = _wanted;
+      _show(ref.watch(previewProvider(_drawn)).valueOrNull);
     }
     final fade = Motion.of(context, Motion.quick);
     return RepaintBoundary(

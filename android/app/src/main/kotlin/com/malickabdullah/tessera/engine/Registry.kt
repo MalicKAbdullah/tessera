@@ -1,6 +1,7 @@
 package com.malickabdullah.tessera.engine
 
 import android.content.Context
+import com.malickabdullah.tessera.data.AppPlace
 import com.malickabdullah.tessera.designs.battery.batteryDesigns
 import com.malickabdullah.tessera.designs.calendar.calendarDesigns
 import com.malickabdullah.tessera.designs.clock.clockDesigns
@@ -52,6 +53,11 @@ object Registry {
     fun catalog(context: Context): JSONObject = JSONObject()
         .put("fonts", Fonts.catalog())
         .put("accent", AccentChoice.get(context).toLong() and 0xFFFFFFFFL)
+        .put("place", AppPlace.get(context)?.toJson() ?: JSONObject.NULL)
+        .put(
+            "formats",
+            JSONArray(Format.entries.map { Toggle.Choice(it.key, it.label, it.options, it.get(context)).toJson() }),
+        )
         .put(
             "accents",
             JSONArray(AccentColour.entries.map { JSONObject().put("label", it.label).put("color", it.argb.toLong() and 0xFFFFFFFFL) }),
@@ -80,6 +86,7 @@ object Registry {
                         .put("blurb", d.blurb)
                         .put("motion", d.motion ?: JSONObject.NULL)
                         .put("takesEveryTap", d.takesEveryTap)
+                        .put("settled", JSONArray(d.settled.sorted().map { it.name.lowercase() }))
                         .put(
                             "sizes",
                             JSONArray(
@@ -91,6 +98,7 @@ object Registry {
                         )
                         .put("defaults", d.defaults.toJson())
                         .put("toggles", JSONArray(d.toggles.map { it.toJson() }))
+                        .put("formats", JSONArray(d.formats.sorted().map { it.key }))
                 },
             ),
         )

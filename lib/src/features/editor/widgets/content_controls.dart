@@ -10,6 +10,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/motion/motion.dart';
 import '../../widgets/models/widget_content.dart';
 import '../../widgets/providers/widget_providers.dart';
+import '../../widgets/widgets/location_control.dart';
 import 'controls.dart';
 import 'photo_controls.dart';
 
@@ -233,6 +234,7 @@ class CountdownControls extends ConsumerWidget {
   }
 }
 
+/// A widget's place: the app's, or one of its own.
 class WeatherControls extends ConsumerStatefulWidget {
   const WeatherControls({super.key, required this.target});
   final EditTarget target;
@@ -242,116 +244,57 @@ class WeatherControls extends ConsumerStatefulWidget {
 }
 
 class _WeatherControlsState extends ConsumerState<WeatherControls> {
-  Timer? _debounce;
+  /// The user wants another place than the app's and has yet to pick it.
+  bool _another = false;
 
-  /// Counts what was asked, as answers arrive in any order.
-  int _asked = 0;
-  List<City> _results = const [];
-  String? _error;
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    super.dispose();
-  }
-
-  void _search(String query) {
-    _debounce?.cancel();
-    final asked = ++_asked;
-    if (query.trim().length < 2) {
-      setState(() => _results = const []);
-      return;
-    }
-    _debounce = Timer(const Duration(milliseconds: 400), () async {
-      try {
-        final found = await ref
-            .read(weatherServiceProvider)
-            .searchCities(query.trim());
-        if (!mounted || asked != _asked) return;
-        setState(() {
-          _results = found;
-          _error = null;
-        });
-      } on Exception catch (e) {
-        if (mounted && asked == _asked) setState(() => _error = '$e');
-      }
-    });
-  }
+  void _keep(City? city) => ref
+      .read(contentProvider(widget.target).notifier)
+      .edit((content) => content.withCity(city));
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = SuiteColors.of(context);
-    final city = ref.watch(contentProvider(widget.target)).requireValue.city;
+    final own = ref.watch(contentProvider(widget.target)).requireValue.city;
+    final app = ref.watch(appPlaceProvider);
+    final another = own != null || _another;
     return Section(
       title: 'Location',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TextField(
-            decoration: InputDecoration(
-              labelText: city == null ? 'Search a city' : 'Change city',
-              helperText: city == null ? null : '${city.name}, ${city.region}',
-              suffixIcon: city == null
+          if (app != null) ...[
+            PillSelector(
+              options: {
+                false: 'Same as app (${app.name})',
+                true: 'Another place',
+              },
+              selected: another,
+              onSelected: (v) {
+                setState(() => _another = v);
+                if (!v) _keep(null);
+              },
+            ),
+            const SizedBox(height: Gap.s),
+          ],
+          if (app == null || another)
+            LocationControl(
+              place: own,
+              onRenamed: _keep,
+              note: app == null
                   ? null
-                  : Pressable(
-                      semanticLabel: 'Refresh weather',
-                      onTap: () =>
-                          ref.read(engineProvider).refreshWeather(city),
-                      child: Icon(
-                        Icons.refresh,
-                        size: 20,
-                        color: c.textSecondary,
-                      ),
-                    ),
+                  : 'Read once for this widget. Only the app\'s place moves '
+                        'with you.',
+              onPicked: (city) {
+                // The first place picked anywhere is the app's, so the next
+                // widget has it without asking.
+                if (app == null) {
+                  ref.read(appPlaceProvider.notifier).choose(city);
+                  _keep(null);
+                } else {
+                  _keep(city);
+                  ref.read(engineProvider).refreshWeather(city);
+                }
+              },
             ),
-            onChanged: _search,
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: Gap.s),
-              child: Text(
-                _error!,
-                style: theme.textTheme.bodySmall?.copyWith(color: c.accent),
-              ),
-            ),
-          AnimatedSize(
-            duration: Motion.of(context, Motion.base),
-            curve: Motion.ease,
-            alignment: Alignment.topCenter,
-            child: Column(
-              children: [
-                for (final city in _results)
-                  Pressable(
-                    scale: 0.985,
-                    onTap: () {
-                      FocusScope.of(context).unfocus();
-                      _debounce?.cancel();
-                      _asked++;
-                      setState(() => _results = const []);
-                      ref
-                          .read(contentProvider(widget.target).notifier)
-                          .edit((content) => content.copyWith(city: city));
-                      ref.read(engineProvider).refreshWeather(city);
-                    },
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: Gap.m),
-                      decoration: BoxDecoration(
-                        border: Border(bottom: BorderSide(color: c.hairline)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(city.name, style: theme.textTheme.titleSmall),
-                          Text(city.region, style: theme.textTheme.bodySmall),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
         ],
       ),
     );

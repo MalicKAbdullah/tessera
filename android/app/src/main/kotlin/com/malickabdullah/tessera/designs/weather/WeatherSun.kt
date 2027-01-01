@@ -15,7 +15,7 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import java.time.Duration
 import java.time.LocalDateTime
 import kotlin.math.min
@@ -26,8 +26,8 @@ object WeatherSun : WidgetDesign {
     override val name = "Sun Arc"
     override val blurb = "The sun's path from sunrise to sunset with where it is now, daylight length and the time to the next turn."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE)
+    override val formats = setOf(Format.TIME)
     override val defaults = Style.of("grotesk", 500, text = 0xFF15161A, accent = 0xFF6C4DFF, background = 0xFFEEF0F3)
-    override val toggles = listOf(hourFormatToggle, WeatherKit.unitsToggle)
     override val signals = setOf(Signal.WEATHER, Signal.CONTENT)
 
     /** The sun moves about a pixel in ten minutes on a 4×2 arc, so redraw at that pace. */
@@ -60,7 +60,7 @@ object WeatherSun : WidgetDesign {
         val footH = 30f * s.k
         val arcBox = if (wide) RectF(b.left + b.width() * 0.4f, b.top + 22f, b.right, b.bottom - 16f) else RectF(b.left, b.top + 22f, b.right, b.bottom - footH - 6f)
         if (arcBox.height() < Kit.MIN_CHART) {
-            return Kit.strip(s, w.city, "Rise ${WeatherKit.clockLabel(s, sun.rise)}", "Set ${WeatherKit.clockLabel(s, sun.set)}")
+            return Kit.strip(s, w.city, "Rise ${s.time(sun.rise)}", "Set ${s.time(sun.set)}")
         }
         WeatherKit.header(s, RectF(b.left, b.top, b.right, b.top + 12f), w.city, w)
         val baseline = arcBox.bottom - arcBox.height() * 0.22f
@@ -109,15 +109,15 @@ object WeatherSun : WidgetDesign {
             val big = s.paint(min(30f * s.k, s.fit(if (s.use24h) "88:88" else "88:88 PM", col.width(), 40f)), s.text)
             val focus = if (sun.up != null) sun.set else if (now.isBefore(sun.rise)) sun.rise else sun.nextRise
             s.canvas.drawText(if (sun.up != null) "SUNSET" else "SUNRISE", col.left, col.top + 10f, lbl)
-            s.canvas.drawText(WeatherKit.clockLabel(s, focus), col.left, col.top + 12f + big.textSize, big)
+            s.canvas.drawText(s.time(focus), col.left, col.top + 12f + big.textSize, big)
             s.canvas.drawText(next, col.left, col.top + 26f + big.textSize, WeatherKit.mono(s, 8f, s.accent))
-            s.canvas.drawText("RISE ${WeatherKit.clockLabel(s, sun.rise)}", col.left, col.bottom - 28f * s.k, lbl)
-            s.canvas.drawText("SET ${WeatherKit.clockLabel(s, sun.set)}  UV ${"%.0f".format(days[0].uvMax)}", col.left, col.bottom - 16f * s.k, lbl)
+            s.canvas.drawText("RISE ${s.time(sun.rise)}", col.left, col.bottom - 28f * s.k, lbl)
+            s.canvas.drawText("SET ${s.time(sun.set)}  UV ${"%.0f".format(days[0].uvMax)}", col.left, col.bottom - 16f * s.k, lbl)
             s.canvas.drawText(daylight, col.left, col.bottom - 4f, WeatherKit.mono(s, 7.5f, s.ink(0.5f), tracking = 0.02f))
         } else {
             val foot = RectF(b.left, b.bottom - footH, b.right, b.bottom)
-            s.canvas.drawText(WeatherKit.clockLabel(s, sun.rise), foot.left, foot.top + 12f * s.k, time)
-            s.canvas.drawText(WeatherKit.clockLabel(s, sun.set), foot.right, foot.top + 12f * s.k, Paint(time).apply { textAlign = Paint.Align.RIGHT })
+            s.canvas.drawText(s.time(sun.rise), foot.left, foot.top + 12f * s.k, time)
+            s.canvas.drawText(s.time(sun.set), foot.right, foot.top + 12f * s.k, Paint(time).apply { textAlign = Paint.Align.RIGHT })
             s.canvas.drawText(next, foot.left, foot.bottom, WeatherKit.mono(s, 7.5f, s.accent, tracking = 0.06f))
         }
     }

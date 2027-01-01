@@ -9,7 +9,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -96,10 +95,7 @@ class CalendarMathTest {
     }
 
     @Test
-    fun clockAndMatrixText() {
-        assertEquals("09:05" to "", CalendarMath.clock(LocalTime.of(9, 5), true))
-        assertEquals("12:30" to "AM", CalendarMath.clock(LocalTime.of(0, 30), false))
-        assertEquals("8p", CalendarMath.hourLabel(20, false))
+    fun matrixText() {
         CalendarMath.digits.forEach { glyph -> assertTrue(glyph.size == 7 && glyph.all { it.length == 5 }) }
         val (cols, lit) = CalendarMath.matrix("11")
         assertEquals(11, cols)

@@ -3,6 +3,7 @@ package com.malickabdullah.tessera.designs.photo
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
@@ -21,6 +22,7 @@ object PhotoShape : WidgetDesign {
     override val name = "Cutout"
     override val blurb = "A photo cut into a circle, squircle, arch or pebble, with an accent echo behind it."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.DATE)
     override val defaults = Style.of("serif", 400, text = 0xFF1B1B1B, accent = 0xFF6C4DFF, background = 0xFFEEF0F3, padding = 14f)
     override val toggles = listOf(
         Toggle.Choice(
@@ -84,7 +86,7 @@ object PhotoShape : WidgetDesign {
                     y += lineH
                 }
                 if (s.choice("caption") == "text" && s.data.photos.caption.isNotBlank()) {
-                    s.canvas.drawText(PhotoKit.date(photo), text.left, b.bottom - 2f, s.label(8.5f, s.ink(0.55f), tracking = 0.1f))
+                    s.canvas.drawText(PhotoKit.date(s, photo), text.left, b.bottom - 2f, s.label(8.5f, s.ink(0.55f), tracking = 0.1f))
                 }
             }
         } else if (caption != null && b.height() >= 120f) {

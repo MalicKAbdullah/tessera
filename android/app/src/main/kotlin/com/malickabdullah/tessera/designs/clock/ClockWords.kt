@@ -2,6 +2,8 @@ package com.malickabdullah.tessera.designs.clock
 
 import android.graphics.Paint
 import android.graphics.RectF
+import com.malickabdullah.tessera.engine.Control
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
@@ -90,7 +92,9 @@ object ClockWords : DrawnClock() {
     override val category = Category.CLOCK
     override val name = "Word Clock"
     override val blurb = "The time spelled out in a lit letter grid, with a dot per minute in the corners."
+    override val settled = setOf(Control.WEIGHT)
     override val sizes = listOf(SizeClass.SMALL, SizeClass.LARGE)
+    override val formats = setOf(Format.TIME)
     override val defaults = Style.of("mono", 500, text = 0xFFEAF0FF, accent = 0xFF8FB3FF, background = 0xFF0F1A2B)
 
     override val toggles = listOf(Extra.nextAlarmOff)

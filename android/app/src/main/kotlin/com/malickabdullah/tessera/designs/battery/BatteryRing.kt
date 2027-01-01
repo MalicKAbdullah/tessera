@@ -2,6 +2,7 @@ package com.malickabdullah.tessera.designs.battery
 
 import android.graphics.Paint
 import android.graphics.RectF
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.designs.Kit
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
@@ -22,6 +23,7 @@ object BatteryRing : WidgetDesign {
     override val name = "Ring Gauge"
     override val blurb = "A 270° gauge with a tick scale, charging bolt and time to full or time left."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.LARGE)
+    override val formats = setOf(Format.UNITS)
     override val defaults = Style.of("grotesk", 500, text = 0xFF16171A, accent = 0xFF2F6BFF, background = 0xFFEEF0F3, padding = 12f)
     override val signals = setOf(Signal.BATTERY)
     override val motion = "While charging, the tip of the gauge glows in a slow pulse."
@@ -104,7 +106,7 @@ object BatteryRing : WidgetDesign {
     private fun drawStats(s: Scene, r: RectF) {
         val bat = s.data.battery
         val items = listOf(
-            "TEMP" to "%.1f°".format(bat.temperatureC),
+            "TEMP" to "%.1f°".format(s.degrees(bat.temperatureC)),
             "HEALTH" to bat.health,
             "VOLTAGE" to "%.2f V".format(bat.voltageMv / 1000f),
         )

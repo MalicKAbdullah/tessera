@@ -84,29 +84,6 @@ sealed class Toggle(val key: String, val label: String) {
     }
 }
 
-/** Shared toggle: follow the system's 12/24-hour setting or force one. */
-val hourFormatToggle = Toggle.Choice(
-    "hours",
-    "Hour format",
-    listOf("system" to "System", "12" to "12-hour", "24" to "24-hour"),
-    "system",
-)
-
-/** Shared toggle: dates as the design words them, or in figures in the user's order. The values are clock patterns. */
-val dateFormatToggle = Toggle.Choice(
-    "dateFormat",
-    "Date format",
-    listOf(
-        "design" to "In words",
-        "yyyy/MM/dd" to "2026/12/31",
-        "MM/dd/yyyy" to "12/31/2026",
-        "dd/MM/yyyy" to "31/12/2026",
-        "dd.MM.yyyy" to "31.12.2026",
-        "yyyy-MM-dd" to "2026-12-31",
-    ),
-    "design",
-)
-
 /** Shared toggle: the tile follows the phone's dark theme or keeps one. */
 val themeToggle = Toggle.Choice(
     "theme",
@@ -128,6 +105,9 @@ val liveToggle = Toggle.Switch(
     access = Access.NOTIFICATIONS,
 )
 
+/** A part of [Style] the editor lets the user choose. */
+enum class Control { FONT, WEIGHT, SIZE, SPACING, TEXT, ACCENT, SURFACE, OPACITY, CORNERS, PADDING }
+
 /**
  * One widget design. Register it in [Registry] and it appears in the gallery,
  * the pin flow and the configure screen with no other wiring.
@@ -140,6 +120,12 @@ interface WidgetDesign {
     val sizes: List<SizeClass>
     val defaults: Style
     val toggles: List<Toggle> get() = emptyList()
+
+    /** The formats the design words something in; the editor offers these and no other. */
+    val formats: Set<Format> get() = emptySet()
+
+    /** What would change nothing here because the design settles it itself; the editor leaves these out. */
+    val settled: Set<Control> get() = emptySet()
     val signals: Set<Signal> get() = emptySet()
     val collection: WidgetCollection get() = WidgetCollection.CLASSIC
     val cadence: Cadence get() = Cadence.RELAXED

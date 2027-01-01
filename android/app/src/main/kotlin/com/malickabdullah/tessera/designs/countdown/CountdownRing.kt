@@ -11,7 +11,7 @@ import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
 import com.malickabdullah.tessera.engine.WidgetDesign
-import com.malickabdullah.tessera.engine.dateFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -22,8 +22,9 @@ object CountdownRing : WidgetDesign {
     override val name = "Progress Ring"
     override val blurb = "A big day count inside a ring that fills from the day you set the countdown to the target date."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.DATE)
     override val defaults = Style.of("grotesk", 500, text = 0xFFF2F3F5, accent = 0xFF8F7BFF, background = 0xFF141416)
-    override val toggles = listOf(countModeToggle, dateFormatToggle, Toggle.Switch("pulse", "Pulsing ring tip", true))
+    override val toggles = listOf(countModeToggle, Toggle.Switch("pulse", "Pulsing ring tip", true))
     override val signals = setOf(Signal.CONTENT)
     override val motion = "The tip of the ring glows in a slow pulse."
 
@@ -116,7 +117,7 @@ object CountdownRing : WidgetDesign {
         val phrase = s.paint(22f * s.k, s.text, weight = 500)
         s.canvas.drawText(TextFit.ellipsize(v.reading.phrase, box.width(), phrase.measurer()), box.left, box.centerY() + 4f, phrase)
         val date = s.tag(10.5f, s.ink(0.6f))
-        s.canvas.drawText("${v.target.weekday()} ${s.short(v.target).uppercase()}", box.left, box.centerY() + 24f * s.k, date)
+        s.canvas.drawText("${s.weekday(v.target)} ${s.short(v.target).uppercase()}", box.left, box.centerY() + 24f * s.k, date)
         val bar = RectF(box.left, box.bottom - 6f, box.right, box.bottom)
         s.canvas.drawRoundRect(bar, 3f, 3f, s.fill(s.ink(0.1f)))
         if (v.progress > 0f) {

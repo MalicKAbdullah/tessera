@@ -149,6 +149,8 @@ void main() {
           'name': 'Dot Matrix',
           'blurb': 'b',
           'takesEveryTap': false,
+          'settled': <String>[],
+          'formats': <String>[],
           'motion': null,
           'sizes': [
             {
@@ -182,6 +184,8 @@ void main() {
           ],
         },
       ],
+      'formats': <Object>[],
+      'place': null,
     });
     final design = catalog.design('clock.matrix');
     expect(design.size('small').label, '2×2');
@@ -195,19 +199,22 @@ void main() {
 
   group('WidgetContent', () {
     test('round-trips with city and date', () {
-      final content = empty.copyWith(
-        note: 'Hi',
-        noteAuthor: '',
-        countdownTitle: 'Trip',
-        countdownDate: DateTime(2027, 3, 14),
-        city: const City(
-          name: 'Lahore',
-          region: 'Punjab, Pakistan',
-          latitude: 31.5,
-          longitude: 74.3,
-          zone: 'Asia/Karachi',
-        ),
-      );
+      final content = empty
+          .copyWith(
+            note: 'Hi',
+            noteAuthor: '',
+            countdownTitle: 'Trip',
+            countdownDate: DateTime(2027, 3, 14),
+          )
+          .withCity(
+            const City(
+              name: 'Lahore',
+              region: 'Punjab, Pakistan',
+              latitude: 31.5,
+              longitude: 74.3,
+              zone: 'Asia/Karachi',
+            ),
+          );
       final decoded = WidgetContent.fromJson(
         jsonDecode(jsonEncode(content.toJson())) as Map<String, dynamic>,
       );

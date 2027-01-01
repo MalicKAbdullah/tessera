@@ -1,6 +1,7 @@
 package com.malickabdullah.tessera
 
 import android.app.AlarmManager
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.appwidget.AppWidgetProviderInfo
@@ -8,6 +9,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.BitmapDrawable
+import android.os.Looper
 import android.util.SizeF
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -43,6 +45,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.annotation.GraphicsMode
+import java.time.Instant
 import java.time.ZonedDateTime
 import kotlin.math.abs
 
@@ -128,6 +131,28 @@ class EngineReliabilityTest {
             val receivers = context.packageManager.queryBroadcastReceivers(Intent(action).setPackage(context.packageName), 0)
             assertTrue(action, receivers.any { it.activityInfo.name == SystemEventsReceiver::class.java.name })
         }
+    }
+
+    @Test
+    fun aNewAlarmRedrawsTheWidgetsThatShowOneAndNoOther() {
+        fun placed(alarm: Boolean) = place(ClockSmallWidget::class.java).also {
+            Instances.put(context, it, Binding("clock.matrix", Registry.design("clock.matrix").defaults.with("alarm", alarm)))
+            Instances.setLastKey(context, it, "stale")
+        }
+        val showing = placed(true)
+        val without = placed(false)
+        val changed = Intent(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED).setPackage(context.packageName)
+        val receiver = context.packageManager.queryBroadcastReceivers(changed, 0).single().activityInfo.name
+        val at = System.currentTimeMillis() + 3_600_000
+        context.getSystemService(AlarmManager::class.java)
+            .setAlarmClock(AlarmManager.AlarmClockInfo(at, null), PendingIntent.getBroadcast(context, 7, Intent("ring"), PendingIntent.FLAG_IMMUTABLE))
+
+        context.sendBroadcast(changed.setClassName(context, receiver))
+        shadowOf(Looper.getMainLooper()).idle()
+        Thread.getAllStackTraces().keys.filter { it.name == "tessera-restore" }.forEach { it.join() }
+
+        assertTrue(Instances.lastKey(context, showing).orEmpty(), Instant.ofEpochMilli(at).toString() in Instances.lastKey(context, showing).orEmpty())
+        assertEquals("stale", Instances.lastKey(context, without))
     }
 
     @Test

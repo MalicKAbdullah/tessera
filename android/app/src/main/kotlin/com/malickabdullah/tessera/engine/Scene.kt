@@ -10,7 +10,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
-import android.text.format.DateFormat
 import android.view.Gravity
 import com.malickabdullah.tessera.data.Data
 import com.malickabdullah.tessera.designs.DotText
@@ -20,14 +19,14 @@ import kotlin.math.min
 
 /** Everything a design reads, without a canvas, so [WidgetDesign.liveKey] can run cheaply. */
 open class SceneInputs(
-    val context: Context,
+    override val context: Context,
     val design: WidgetDesign,
     val style: Style,
     val data: Data,
     val now: ZonedDateTime,
     /** The phone's theme this tile is drawn for. */
     val phoneNight: Boolean = context.night,
-) {
+) : Formatting {
     /** Whether the tile is dark: the user's [themeToggle] choice, or the phone's theme. */
     val night: Boolean get() = if (themeToggle !in design.toggles || followsTheme) phoneNight else choice(themeToggle.key) == "dark"
 
@@ -47,20 +46,15 @@ open class SceneInputs(
     /** Whether the tile follows the phone's theme. */
     val followsTheme: Boolean get() = themeToggle in design.toggles && choice(themeToggle.key) == "system"
 
-    /** Whether time reads as 24-hour: the design's [hourFormatToggle], or the phone's setting where it offers none. */
-    val use24h: Boolean
-        get() = when (if (hourFormatToggle in design.toggles) choice(hourFormatToggle.key) else null) {
-            "24" -> true
-            "12" -> false
-            else -> DateFormat.is24HourFormat(context)
-        }
+    override fun chosen(format: Format): String {
+        check(format in design.formats) { "${design.id} does not declare $format" }
+        val own = if (style.toggles.has(format.key)) style.toggles.getString(format.key) else Format.SAME_AS_APP
+        return if (own == Format.SAME_AS_APP) data.formats.getValue(format) else own
+    }
 
-    /** The clock pattern for the hour format in use. */
-    fun timePattern(h12: String, h24: String): String = if (use24h) h24 else h12
-
-    /** The pattern for a date the design words as [own]: that, or the user's [dateFormatToggle] order after [weekday]. */
-    fun datePattern(own: String, weekday: String = ""): String =
-        choice(dateFormatToggle.key).let { if (it == dateFormatToggle.default) own else weekday + it }
+    /** [WidgetDesign.liveKey] and the formats the tile is worded in; null while the bitmap never goes stale. */
+    val redrawKey: String?
+        get() = design.liveKey(this)?.let { key -> design.formats.fold(key) { all, format -> "$all|${inEffect(format)}" } }
 
     /** What a date in the bitmap depends on. */
     val dayKey: String get() = "${now.toLocalDate()}|${now.zone.id}"
@@ -166,6 +160,14 @@ class Scene(
     /** Draws [s] with its cap height centred on [cy]. */
     fun textMid(s: String, x: Float, cy: Float, p: Paint) = canvas.drawText(s, x, cy + capHeight(p) / 2f, p)
 
+    /** Draws [left] and [right] at the two ends of one line; where both do not fit, they shrink together. */
+    fun ends(left: String, leftPaint: Paint, right: String, rightPaint: Paint, x0: Float, x1: Float, y: Float) {
+        val share = (x1 - x0 - ENDS_GAP) / (leftPaint.measureText(left) + rightPaint.measureText(right))
+        if (share < 1f) listOf(leftPaint, rightPaint).forEach { it.textSize *= share }
+        canvas.drawText(left, x0, y, leftPaint)
+        canvas.drawText(right, x1, y, rightPaint)
+    }
+
     fun dotGrid(rect: RectF, pitch: Float, radius: Float, color: Int) {
         val p = fill(color)
         val cols = ((rect.width()) / pitch).toInt()
@@ -189,6 +191,9 @@ class Scene(
         weight: Int = style.weight,
         caps: Boolean = false,
     ): Float = fitting(paint(CLOCK_SAMPLE, font = font, weight = weight), patterns, caps, width, height, max)
+
+    /** The widest string of [pattern] in capitals as [p] sets it. */
+    fun clockWidth(pattern: String, p: Paint): Float = ClockText.widest(pattern, true, p)
 
     /** [p] is set at [CLOCK_SAMPLE]. */
     private fun fitting(p: Paint, patterns: Collection<String>, caps: Boolean, width: Float, height: Float, max: Float): Float {
@@ -276,6 +281,9 @@ class Scene(
     private companion object {
         /** Clock text is measured large, where hinting cannot move an advance, and scaled down. */
         const val CLOCK_SAMPLE = 1000f
+
+        /** What keeps the two strings of [ends] apart, in dp. */
+        const val ENDS_GAP = 10f
 
         /** The least size in dp, and the least strength, of a [label]. */
         const val LABEL_SIZE = 9f

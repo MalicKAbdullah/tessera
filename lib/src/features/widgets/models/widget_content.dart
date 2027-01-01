@@ -92,7 +92,6 @@ class WidgetContent {
     DateTime? countdownStart,
     List<CountdownEvent>? events,
     List<ChecklistItem>? checklist,
-    City? city,
     bool? ownQuotes,
     List<OwnQuote>? quotes,
   }) => WidgetContent(
@@ -104,9 +103,24 @@ class WidgetContent {
     countdownStart: countdownStart ?? this.countdownStart,
     events: events ?? this.events,
     checklist: checklist ?? this.checklist,
-    city: city ?? this.city,
+    city: city,
     ownQuotes: ownQuotes ?? this.ownQuotes,
     quotes: quotes ?? this.quotes,
+  );
+
+  /// Shows [value], or with none follows the app's place.
+  WidgetContent withCity(City? value) => WidgetContent(
+    album: album,
+    note: note,
+    noteAuthor: noteAuthor,
+    countdownTitle: countdownTitle,
+    countdownDate: countdownDate,
+    countdownStart: countdownStart,
+    events: events,
+    checklist: checklist,
+    city: value,
+    ownQuotes: ownQuotes,
+    quotes: quotes,
   );
 
   /// Picks the target and restarts the progress ring from [today].
@@ -260,6 +274,7 @@ class City {
     required this.latitude,
     required this.longitude,
     required this.zone,
+    this.fromPhone = false,
   });
 
   final String name;
@@ -271,12 +286,26 @@ class City {
   /// cities carried one, and where the city search knows none.
   final String? zone;
 
+  /// Whether the phone said this is where it is, rather than the user picking
+  /// it in the search. Places saved before that could happen were all picked.
+  final bool fromPhone;
+
+  City renamed(String name) => City(
+    name: name,
+    region: region,
+    latitude: latitude,
+    longitude: longitude,
+    zone: zone,
+    fromPhone: fromPhone,
+  );
+
   Map<String, Object?> toJson() => {
     'name': name,
     'region': region,
     'latitude': latitude,
     'longitude': longitude,
     'zone': zone,
+    'fromPhone': fromPhone,
   };
 
   factory City.fromJson(Map<String, dynamic> json) => City(
@@ -285,6 +314,7 @@ class City {
     latitude: (json['latitude'] as num).toDouble(),
     longitude: (json['longitude'] as num).toDouble(),
     zone: json['zone'] as String?,
+    fromPhone: json['fromPhone'] as bool? ?? false,
   );
 }
 

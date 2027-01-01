@@ -6,6 +6,7 @@ import android.text.TextPaint
 import com.malickabdullah.tessera.designs.classic.caption
 import com.malickabdullah.tessera.designs.classic.classicStyle
 import com.malickabdullah.tessera.engine.Category
+import com.malickabdullah.tessera.engine.Control
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
@@ -16,6 +17,7 @@ object NoteClassic : WidgetDesign {
     override val category = Category.NOTE
     override val name = "Classic Note"
     override val blurb = "A line worth keeping in view, with optional attribution."
+    override val settled = setOf(Control.ACCENT)
     override val sizes = listOf(SizeClass.WIDE)
     override val defaults = classicStyle
     override val signals = setOf(Signal.CONTENT)

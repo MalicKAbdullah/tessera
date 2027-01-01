@@ -18,8 +18,6 @@ import com.malickabdullah.tessera.engine.TextMark
 import com.malickabdullah.tessera.engine.TextRole
 import com.malickabdullah.tessera.engine.contrastLuminance
 import com.malickabdullah.tessera.engine.mix
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -286,9 +284,6 @@ class InstrumentKit(val s: Scene, shrink: Float = 1f) {
 
     /** A number printed on a scale. */
     fun numeral(text: String, x: Float, y: Float, color: Int = ink) = mid(text, x, y, NUMERAL, 64f, color)
-
-    /** [t] on the user's clock. */
-    fun time(t: LocalTime): String = t.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH:mm" else "h:mm a"))
 
     /**
      * [text] wrapped and set as large as [room] allows, up to [size], centred

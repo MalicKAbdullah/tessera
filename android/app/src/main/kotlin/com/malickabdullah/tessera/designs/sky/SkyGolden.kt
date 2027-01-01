@@ -11,7 +11,7 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import java.time.Instant
 
 object SkyGolden : WidgetDesign {
@@ -20,8 +20,8 @@ object SkyGolden : WidgetDesign {
     override val name = "Golden Hour"
     override val blurb = "Today's night, blue hour, golden hour and daylight on one timeline, with the next golden hour."
     override val sizes = listOf(SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.TIME)
     override val defaults = Style.of("serif", 400, text = 0xFFF2F3F5, accent = 0xFFB8C4FF, background = 0xFF14161B)
-    override val toggles = listOf(hourFormatToggle)
     override val signals = setOf(Signal.CONTENT)
 
     override fun liveKey(scene: SceneInputs) = SkyKit.key(scene, 5)
@@ -31,9 +31,9 @@ object SkyGolden : WidgetDesign {
     override fun draw(s: Scene) {
         val place = s.data.skyPlace ?: return SkyKit.noPlace(s)
         val b = s.box
-        val date = s.now.toLocalDate()
-        val day = Astronomy.sunDay(date, place.latitude, place.longitude)
-        val tomorrow = Astronomy.sunDay(date.plusDays(1), place.latitude, place.longitude)
+        val date = SkyKit.local(s).toLocalDate()
+        val day = Astronomy.sunDay(date, place.latitude, place.longitude, SkyKit.zone(s))
+        val tomorrow = Astronomy.sunDay(date.plusDays(1), place.latitude, place.longitude, SkyKit.zone(s))
         val large = s.h >= 300f
         val now = s.now.toInstant()
 
@@ -81,7 +81,7 @@ object SkyGolden : WidgetDesign {
     }
 
     private fun timeline(s: Scene, r: RectF, place: com.malickabdullah.tessera.data.SkyPlace) {
-        val alts = SkyKit.altitudes(s, place, 5)
+        val alts = SkyKit.altitudes(SkyKit.local(s), place, 5)
         val segW = r.width() / (alts.size - 1)
         val rad = r.height() / 2f
         s.canvas.save()
@@ -96,7 +96,7 @@ object SkyGolden : WidgetDesign {
             val x = r.left + r.width() * h / 24f
             s.canvas.drawLine(x, r.bottom + 3f, x, r.bottom + if (h % 6 == 0) 7f else 5f, tickP)
         }
-        val nx = r.left + r.width() * SkyKit.nowFraction(s)
+        val nx = r.left + r.width() * SkyKit.nowFraction(SkyKit.local(s))
         s.canvas.drawLine(nx, r.top - 4f, nx, r.bottom + 4f, s.stroke(s.text, 2f))
         s.canvas.drawCircle(nx, r.top - 5f, 2.6f, s.fill(s.text))
     }

@@ -112,6 +112,83 @@ class AccentNotifier extends Notifier<Color> {
   }
 }
 
+/// What of a placed widget's edits has not reached it yet.
+enum Edit { style, content, tap }
+
+/// The edits still on their way to the widget, each there from the moment it
+/// is made until the engine has drawn the widget with it.
+final applyingProvider = NotifierProvider.autoDispose
+    .family<ApplyingNotifier, Set<Edit>, EditTarget>(ApplyingNotifier.new);
+
+class ApplyingNotifier
+    extends AutoDisposeFamilyNotifier<Set<Edit>, EditTarget> {
+  @override
+  Set<Edit> build(EditTarget target) => const {};
+
+  void began(Edit edit) => state = {...state, edit};
+  void arrived(Edit edit) => state = state.difference({edit});
+}
+
+/// The app's value of each format, by key. The engine redraws the widgets that
+/// follow it, which bumps [dataRevisionProvider] for the previews.
+final formatsProvider = NotifierProvider<FormatsNotifier, Map<String, String>>(
+  FormatsNotifier.new,
+);
+
+class FormatsNotifier extends Notifier<Map<String, String>> {
+  @override
+  Map<String, String> build() => {
+    for (final f in ref.read(catalogProvider).formats) f.key: f.defaultValue,
+  };
+
+  Future<void> choose(String key, String value) async {
+    state = {...state, key: value};
+    await ref.read(engineProvider).setFormat(key, value);
+  }
+}
+
+/// The app's place. Read again with the live data, as the engine moves it with
+/// a phone it follows, and a widget's editor can set the first one.
+final appPlaceProvider = NotifierProvider<AppPlaceNotifier, City?>(
+  AppPlaceNotifier.new,
+);
+
+class AppPlaceNotifier extends Notifier<City?> {
+  /// A name being typed, not yet sent: the engine redraws for each place it
+  /// is given. Held here so that leaving the screen does not lose it.
+  Timer? _naming;
+
+  @override
+  City? build() {
+    ref.listen(dataRevisionProvider, (_, _) => _follow());
+    // It may have moved since the catalog was read.
+    scheduleMicrotask(_follow);
+    return ref.read(catalogProvider).place;
+  }
+
+  Future<void> _follow() async {
+    final before = state;
+    final stored = await ref.read(engineProvider).place();
+    final typing = _naming?.isActive ?? false;
+    if (identical(state, before) && !typing) state = stored;
+  }
+
+  void rename(City city) {
+    state = city;
+    _naming?.cancel();
+    _naming = Timer(
+      const Duration(milliseconds: 600),
+      () => ref.read(engineProvider).setPlace(city),
+    );
+  }
+
+  Future<void> choose(City city) async {
+    _naming?.cancel();
+    state = city;
+    await ref.read(engineProvider).setPlace(city);
+  }
+}
+
 /// Disposed with the screens editing it, so a placed widget's editor always
 /// opens on that widget's current binding.
 final styleProvider = NotifierProvider.autoDispose
@@ -123,6 +200,8 @@ class StyleNotifier extends AutoDisposeFamilyNotifier<WidgetStyle, EditTarget> {
   @override
   WidgetStyle build(EditTarget target) {
     final engine = ref.read(engineProvider);
+    // Kept for as long as the editor is open, whoever shows it.
+    ref.listen(applyingProvider(target), (_, _) {});
     ref.onDispose(() {
       // Leaving the editor right after an edit still applies it.
       final push = _push;
@@ -172,12 +251,17 @@ class StyleNotifier extends AutoDisposeFamilyNotifier<WidgetStyle, EditTarget> {
         // one the user settles on.
         _push?.cancel();
         _pending = state;
+        final applying = ref.read(applyingProvider(arg).notifier)
+          ..began(Edit.style);
         _push = Timer(const Duration(milliseconds: 350), () async {
           final sent = _pending!;
           final kept = await ref
               .read(engineProvider)
               .bind(widgetId, design, sent);
-          if (identical(_pending, sent)) _pending = null;
+          if (identical(_pending, sent)) {
+            _pending = null;
+            applying.arrived(Edit.style);
+          }
           ref.invalidate(placedProvider);
           // Removed while its editor was open: the editor shows that.
           if (!kept) ref.invalidate(placedWidgetProvider(widgetId));
@@ -219,6 +303,8 @@ class ContentNotifier
   @override
   Future<WidgetContent> build(EditTarget target) {
     final engine = ref.read(engineProvider);
+    // Kept for as long as the editor is open, whoever shows it.
+    ref.listen(applyingProvider(target), (_, _) {});
     ref.onDispose(() {
       // Leaving the editor right after an edit still applies it.
       if (_push?.isActive ?? false) {
@@ -249,12 +335,17 @@ class ContentNotifier
     state = AsyncData(edited);
     _unsaved = edited;
     if (arg case PlacedTarget(configuring: true)) return;
+    final applying = ref.read(applyingProvider(arg).notifier)
+      ..began(Edit.content);
     _push?.cancel();
     _push = Timer(const Duration(milliseconds: 350), () async {
       await ref
           .read(engineProvider)
           .setContent(arg.design, edited, widgetId: _widgetId(arg));
-      if (identical(_unsaved, edited)) _unsaved = null;
+      if (identical(_unsaved, edited)) {
+        _unsaved = null;
+        applying.arrived(Edit.content);
+      }
     });
   }
 }
@@ -278,7 +369,10 @@ class TapNotifier extends AutoDisposeFamilyNotifier<TapChoice?, EditTarget> {
       case DraftTarget(:final design):
         await ref.read(storeProvider).saveDraftTap(design, tap);
       case PlacedTarget(:final widgetId, configuring: false):
+        final applying = ref.read(applyingProvider(arg).notifier)
+          ..began(Edit.tap);
         final kept = await ref.read(engineProvider).setTap(widgetId, tap);
+        if (identical(state, tap)) applying.arrived(Edit.tap);
         ref.invalidate(placedProvider);
         // Removed while its editor was open: the editor shows that.
         if (!kept) ref.invalidate(placedWidgetProvider(widgetId));
@@ -330,6 +424,7 @@ class PreviewRequest {
     this.size, {
     this.content,
     this.widgetId,
+    this.kept = false,
   });
   final String design;
   final WidgetStyle style;
@@ -338,6 +433,10 @@ class PreviewRequest {
   /// What an open editor holds; an edit always makes a new object.
   final WidgetContent? content;
   final int? widgetId;
+
+  /// Whether the picture outlives being on screen, for lists that scroll it
+  /// away and back. Not part of which picture it is.
+  final bool kept;
 
   @override
   bool operator ==(Object other) =>
@@ -355,6 +454,7 @@ class PreviewRequest {
 /// A PNG of the exact RemoteViews the launcher would draw.
 final previewProvider = FutureProvider.autoDispose
     .family<Uint8List, PreviewRequest>((ref, request) {
+      if (request.kept) ref.keepAlive();
       ref.watch(minuteProvider);
       ref.watch(dataRevisionProvider);
       return ref

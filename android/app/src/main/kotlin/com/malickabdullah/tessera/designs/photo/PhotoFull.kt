@@ -4,6 +4,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
@@ -20,6 +21,7 @@ object PhotoFull : WidgetDesign {
     override val name = "Full Bleed"
     override val blurb = "Your photo edge to edge, with a caption resting on a soft scrim."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.DATE)
     override val defaults = Style.of("grotesk", 500, text = 0xFFFFFFFF, accent = 0xFFD4FF3A, background = 0xFF141414, padding = 14f)
     override val toggles = listOf(PhotoKit.showToggle, PhotoKit.captionToggle("text"), Toggle.Switch("inset", "Inset frame", false))
     override val signals = setOf(Signal.CONTENT)
@@ -37,7 +39,7 @@ object PhotoFull : WidgetDesign {
         }
         PhotoKit.cover(s, photo, area, clip)
         val caption = PhotoKit.caption(s, photo) ?: return
-        val secondary = if (s.choice("caption") == "text" && s.data.photos.caption.isNotBlank()) PhotoKit.date(photo) else null
+        val secondary = if (s.choice("caption") == "text" && s.data.photos.caption.isNotBlank()) PhotoKit.date(s, photo) else null
 
         val scrimTop = area.bottom - area.height() * 0.5f
         s.canvas.save()

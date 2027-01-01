@@ -10,18 +10,17 @@ import com.malickabdullah.tessera.designs.instrument.InstrumentKit
 import com.malickabdullah.tessera.designs.instrument.joined
 import com.malickabdullah.tessera.designs.instrument.reading
 import com.malickabdullah.tessera.designs.span
+import com.malickabdullah.tessera.engine.Control
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.TextRole
 import com.malickabdullah.tessera.engine.Toggle
-import com.malickabdullah.tessera.engine.dateFormatToggle
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.engine.mix
 import java.time.Duration
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
@@ -40,11 +39,12 @@ object ClockLcdInstrument : InstrumentClock() {
     override val name = "Digital"
     override val blurb = "A segment display, hours over minutes."
     override val sizes = listOf(SizeClass.SMALL)
-    override val options = listOf(Extra.date, dateFormatToggle, Extra.nextAlarmOff, hourFormatToggle)
+    override val formats = setOf(Format.TIME, Format.DATE)
+    override val options = listOf(Extra.date, Extra.nextAlarmOff)
 
     override fun liveKey(scene: SceneInputs): String {
         val alarm = if (scene.flag(Extra.nextAlarmOff.key)) "|${scene.data.nextAlarm?.at}" else ""
-        return "${super.liveKey(scene)}|${scene.use24h}$alarm"
+        return "${super.liveKey(scene)}$alarm"
     }
 
     /** Which of the segments (top, upper right, lower right, bottom, lower left, upper left, middle) each figure lights. */
@@ -59,15 +59,15 @@ object ClockLcdInstrument : InstrumentClock() {
         val rings = s.data.nextAlarm?.takeIf { s.flag(Extra.nextAlarmOff.key) && h >= 220f }
         // The line under the figures: the date, and the half of the day on a 12-hour clock.
         val under = listOfNotNull(
-            if (dated) s.now.format(DateTimeFormatter.ofPattern(s.datePattern("EEE d MMM"))) else null,
+            if (dated) s.date(s.now, "EEE ") else null,
             if (s.use24h) null else half(),
         ).joinToString("  ")
-        val lines = listOfNotNull(under.ifEmpty { null }, rings?.let { "Alarm ${time(it.at.atZone(s.now.zone).toLocalTime())}" })
+        val lines = listOfNotNull(under.ifEmpty { null }, rings?.let { "Alarm ${s.time(it.at.atZone(s.now.zone).toLocalTime())}" })
         val step = capHeight(type(28f)) + 16f
         val bottom = if (lines.isEmpty()) screen.bottom - 14f else screen.bottom - max(46f, capHeight(type(28f)) + 28f) - step * (lines.size - 1)
         val top = screen.top + 14f
-        val hours = s.now.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH" else "h")).padStart(2, ' ')
-        val minutes = s.now.format(DateTimeFormatter.ofPattern("mm"))
+        val hours = s.time(s.now, "h", "HH").padStart(2, ' ')
+        val minutes = s.name(s.now, "mm")
         if (oneRow && w >= h * 1.4f) return line(hours, minutes, screen, glass)
         val gap = 14f
         val height = (bottom - top - gap) / 2f
@@ -86,7 +86,7 @@ object ClockLcdInstrument : InstrumentClock() {
         }
     }
 
-    private fun InstrumentKit.half() = s.now.format(DateTimeFormatter.ofPattern("a"))
+    private fun InstrumentKit.half() = s.name(s.now, "a")
 
     /** One row: hours and minutes side by side round a colon. */
     private fun InstrumentKit.line(hours: String, minutes: String, screen: RectF, glass: Int) {
@@ -156,9 +156,7 @@ object ClockRulerInstrument : InstrumentClock() {
     override val name = "Slide rule"
     override val blurb = "The hour and the minute, read under one cursor."
     override val sizes = listOf(SizeClass.WIDE)
-    override val options = listOf(hourFormatToggle)
-
-    override fun liveKey(scene: SceneInputs) = "${super.liveKey(scene)}|${scene.use24h}"
+    override val formats = setOf(Format.TIME)
 
     override fun InstrumentKit.clock() {
         val edge = InstrumentKit.EDGE
@@ -172,7 +170,7 @@ object ClockRulerInstrument : InstrumentClock() {
         // The cursor: one frame over both strips, its figures the time.
         val cursor = RectF(midX - window / 2f, top.top - 6f, midX + window / 2f, bottom.bottom + 6f)
         face(cursor, accent)
-        val shown = listOf(s.now.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH" else "h")), s.now.format(DateTimeFormatter.ofPattern("mm")))
+        val shown = listOf(s.time(s.now, "h", "HH"), s.name(s.now, "mm"))
         val size = fit("00", 120f, window - 24f, step = 100, maxCap = height * 0.62f)
         listOf(top, bottom).zip(shown).forEach { (strip, figures) ->
             mid(figures, midX, strip.centerY(), size / s.k, window - 16f, onAccent, step = 100, role = TextRole.FIGURE)
@@ -209,11 +207,12 @@ object ClockDayInstrument : InstrumentClock() {
     override val name = "Day dial"
     override val blurb = "The whole day in one turn, with your city's daylight."
     override val sizes = listOf(SizeClass.SMALL)
-    override val options = listOf(Extra.daylight, hourFormatToggle)
+    override val formats = setOf(Format.TIME)
+    override val options = listOf(Extra.daylight)
 
     override fun liveKey(scene: SceneInputs): String {
         val place = if (scene.flag(Extra.daylight.key)) scene.data.skyPlace else null
-        return "${super.liveKey(scene)}|${scene.use24h}|${place?.latitude}|${place?.longitude}"
+        return "${super.liveKey(scene)}|${place?.latitude}|${place?.longitude}"
     }
 
     override fun InstrumentKit.clock() {
@@ -223,7 +222,7 @@ object ClockDayInstrument : InstrumentClock() {
         fun at(hour: Float) = angle(hour / 24f + 0.5f)
         scale(midX, midY, r - 8f, at(0f), InstrumentKit.TAU, 96, 4)
         s.data.skyPlace?.takeIf { s.flag(Extra.daylight.key) }?.let { place ->
-            val day = Astronomy.sunDay(s.now.toLocalDate(), place.latitude, place.longitude)
+            val day = Astronomy.sunDay(s.now.toLocalDate(), place.latitude, place.longitude, s.now.zone)
             val rise = day.sunrise?.atZone(s.now.zone)
             val set = day.sunset?.atZone(s.now.zone)
             if (rise != null && set != null) {
@@ -249,7 +248,7 @@ object ClockDayInstrument : InstrumentClock() {
         }
         disc(midX, midY, hub, palette.solid)
         line(midX + (hub + 4f) * cos(now), midY + (hub + 4f) * sin(now), midX + (r - 12f) * cos(now), midY + (r - 12f) * sin(now), 9f, ink)
-        mid(s.now.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH:mm" else "h:mm")), midX, midY, 50f, hub * 1.74f, palette.onSolid, step = 100, role = TextRole.FIGURE)
+        mid(s.time(s.now, "h:mm"), midX, midY, 50f, hub * 1.74f, palette.onSolid, step = 100, role = TextRole.FIGURE)
     }
 }
 
@@ -259,20 +258,18 @@ object ClockWorldInstrument : InstrumentClock() {
     override val name = "World clocks"
     override val blurb = "Three cities on three dials, dark where it is night."
     override val sizes = listOf(SizeClass.WIDE)
+    override val formats = setOf(Format.TIME)
 
     private val choices = worldPlaces.map { it.zone to it.name }
     override val options = listOf(
         Extra.figures,
         Extra.difference,
-        hourFormatToggle,
         Toggle.Choice("first", "First city", choices, "Europe/Istanbul"),
         Toggle.Choice("second", "Second city", choices, "Europe/London"),
         Toggle.Choice("third", "Third city", choices, "Asia/Tokyo"),
     )
 
     private fun chosen(s: SceneInputs) = listOf("first", "second", "third").map { key -> worldPlaces.first { it.zone == s.choice(key) } }
-
-    override fun liveKey(scene: SceneInputs) = "${super.liveKey(scene)}|${scene.use24h}"
 
     override fun InstrumentKit.clock() {
         val card = card()
@@ -281,9 +278,9 @@ object ClockWorldInstrument : InstrumentClock() {
             val line = (card.height() - 16f) / 3f
             chosen(s).forEachIndexed { i, city ->
                 val y = card.top + 8f + line * (i + 0.5f)
-                val used = width(time(s.now.withZoneSameInstant(ZoneId.of(city.zone)).toLocalTime()), fit("00:00", type(38f), card.width() * 0.5f, step = 100), 100)
+                val used = width(s.time(s.now.withZoneSameInstant(ZoneId.of(city.zone)).toLocalTime()), fit("00:00", type(38f), card.width() * 0.5f, step = 100), 100)
                 mid(city.name, card.left + 14f, y, 27f, card.width() - used - 40f, soft, align = Paint.Align.LEFT)
-                mid(time(s.now.withZoneSameInstant(ZoneId.of(city.zone)).toLocalTime()), card.right - 14f, y, 38f, card.width() * 0.5f, step = 100, align = Paint.Align.RIGHT)
+                mid(s.time(s.now.withZoneSameInstant(ZoneId.of(city.zone)).toLocalTime()), card.right - 14f, y, 38f, card.width() * 0.5f, step = 100, align = Paint.Align.RIGHT)
             }
             return
         }
@@ -293,7 +290,7 @@ object ClockWorldInstrument : InstrumentClock() {
             chosen(s).forEachIndexed { i, city ->
                 val left = card.left + i * width
                 reading(
-                    time(s.now.withZoneSameInstant(ZoneId.of(city.zone)).toLocalTime()), city.name,
+                    s.time(s.now.withZoneSameInstant(ZoneId.of(city.zone)).toLocalTime()), city.name,
                     room = RectF(left, card.top, left + width, card.bottom), size = 80f,
                 )
             }
@@ -307,7 +304,8 @@ object ClockWorldInstrument : InstrumentClock() {
         val offsetBase = base
         if (apart) base -= 30f
         val nameBase = base
-        base -= 34f
+        // A 12-hour time's "pm" hangs below its line, so enlarged names push the times further up.
+        base -= if (s.use24h) 34f else 34f * max(1f, s.style.scale)
         val timeBase = base
         if (figured) base -= capHeight(type(40f), 100) + 14f
         val r = min(column / 2f - 16f, (base - card.top - 14f) / 2f)
@@ -316,7 +314,7 @@ object ClockWorldInstrument : InstrumentClock() {
             val x = card.left + column * (i + 0.5f)
             val local = s.now.withZoneSameInstant(ZoneId.of(city.zone))
             if (r >= 24f) dial(city, local, x, y, r)
-            if (figured) text(time(local.toLocalTime()), x, timeBase, 40f, room, step = 100, align = Paint.Align.CENTER)
+            if (figured) text(s.time(local.toLocalTime()), x, timeBase, 40f, room, step = 100, align = Paint.Align.CENTER)
             text(city.name, x, nameBase, 27f, room, align = Paint.Align.CENTER)
             if (apart) text(difference(local), x, offsetBase, 22f, room, soft, align = Paint.Align.CENTER)
         }
@@ -354,7 +352,8 @@ object ClockAlarmInstrument : InstrumentClock() {
     override val name = "Alarm"
     override val blurb = "When your next alarm rings, and how long is left."
     override val sizes = listOf(SizeClass.SMALL)
-    override val options = listOf(Extra.weekday, Extra.timeLeft, hourFormatToggle)
+    override val formats = setOf(Format.TIME)
+    override val options = listOf(Extra.weekday, Extra.timeLeft)
     override val signals = setOf(Signal.ALARM)
 
     private fun minutesLeft(s: SceneInputs): Long? =
@@ -362,7 +361,7 @@ object ClockAlarmInstrument : InstrumentClock() {
 
     override fun liveKey(scene: SceneInputs): String {
         val counting = if (scene.flag(Extra.timeLeft.key)) minutesLeft(scene) else null
-        return "${scene.now.toLocalDate()}|${scene.data.nextAlarm?.at}|$counting|${scene.use24h}|${scene.data.exactAlarms}"
+        return "${scene.now.toLocalDate()}|${scene.data.nextAlarm?.at}|$counting|${scene.data.exactAlarms}"
     }
 
     override fun InstrumentKit.clock() {
@@ -373,9 +372,9 @@ object ClockAlarmInstrument : InstrumentClock() {
         val y = midY + size * 0.035f
         val r = size * 0.355f
         val bell = if (at == null) palette.well else accent
-        val weekday = if (at != null && s.flag(Extra.weekday.key)) at.format(DateTimeFormatter.ofPattern("EEEE")) else null
+        val weekday = if (at != null && s.flag(Extra.weekday.key)) s.name(at, "EEEE") else null
         val left = if (at != null && s.flag(Extra.timeLeft.key)) "in ${span(checkNotNull(minutes))}" else null
-        if (oneRow) return if (at == null) reading("No alarm", color = soft) else reading(time(at.toLocalTime()), joined(weekday, left))
+        if (oneRow) return if (at == null) reading("No alarm", color = soft) else reading(s.time(at.toLocalTime()), joined(weekday, left))
         // Legs, then the bells and the hammer between them, then the case over their roots.
         for (side in listOf(-1, 1)) line(x + side * r * 0.62f, y + r * 0.75f, x + side * r * 0.86f, y + r * 1.14f, 16f, palette.mute)
         for (side in listOf(-1, 1)) {
@@ -398,7 +397,7 @@ object ClockAlarmInstrument : InstrumentClock() {
             mid("No alarm", x, y, 34f, room, soft)
             return
         }
-        mid(time(at.toLocalTime()), x, y, 62f, room, step = 100, role = TextRole.FIGURE)
+        mid(s.time(at.toLocalTime()), x, y, 62f, room, step = 100, role = TextRole.FIGURE)
         if (weekday != null) mid(weekday, x, y - r * 0.42f, 24f, room * 0.8f, soft)
         if (left != null) mid(left, x, y + r * 0.42f, 24f, room * 0.8f, soft)
     }
@@ -444,6 +443,7 @@ object ClockWordsInstrument : InstrumentClock() {
     override val id = "clock.words_instrument"
     override val name = "Word clock"
     override val blurb = "The time in words, with a dot for each minute past them."
+    override val settled = setOf(Control.SIZE, Control.SPACING)
     override val sizes = listOf(SizeClass.SMALL)
 
     override fun InstrumentKit.clock() {

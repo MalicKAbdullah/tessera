@@ -11,9 +11,10 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
-import com.malickabdullah.tessera.engine.dateFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import java.time.LocalDate
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.math.max
 
 object CountdownList : WidgetDesign {
@@ -22,9 +23,9 @@ object CountdownList : WidgetDesign {
     override val name = "Up Next"
     override val blurb = "Your next few events in one list, soonest first, each with days to go; a 90-day timeline on the large size."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.DATE)
     override val asks = listOf(ContentField.DATE, ContentField.EVENTS)
     override val defaults = Style.of("grotesk", 500, text = 0xFFF2F3F5, accent = 0xFF6FB1FF, background = 0xFF121417)
-    override val toggles = listOf(dateFormatToggle)
     override val signals = setOf(Signal.CONTENT)
 
     private const val TIMELINE_DAYS = 90
@@ -70,8 +71,10 @@ object CountdownList : WidgetDesign {
         s.canvas.drawText(TextFit.ellipsize(item.title, w, title.measurer()), x, cy - 1f, title)
         val date = s.tag(9f, s.ink(0.5f))
         val dated = s.short(item.date).uppercase()
-        val full = "${item.date.weekday()} $dated"
-        s.canvas.drawText(if (date.measureText(full) <= w) full else dated, x, cy + 15f * s.k, date)
+        val full = "${s.weekday(item.date)} $dated"
+        val shown = if (date.measureText(full) <= w) full else dated
+        date.textSize *= min(1f, w / date.measureText(shown))
+        s.canvas.drawText(shown, x, cy + 15f * s.k, date)
     }
 
     private fun figure(item: CountdownMath.Item, today: LocalDate) = abs(CountdownMath.days(today, item.date)).toString()

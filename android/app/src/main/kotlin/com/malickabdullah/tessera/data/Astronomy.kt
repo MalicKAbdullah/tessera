@@ -3,6 +3,7 @@ package com.malickabdullah.tessera.data
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.LocalTime
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
@@ -153,9 +154,13 @@ object Astronomy {
         return at
     }
 
-    fun sunDay(date: LocalDate, latitude: Double, longitude: Double): SunDay {
-        fun at(altitude: Double, rising: Boolean) = crossing(date, latitude, longitude, altitude, rising)
-        val noon = noon(date, longitude)
+    /** The sun over the place on [date] as read on the clock of [zone]. */
+    fun sunDay(date: LocalDate, latitude: Double, longitude: Double, zone: ZoneId): SunDay {
+        // The solar noon that falls on [date] by that clock: across the date line it belongs to the day next to it in UTC.
+        val clockNoon = 720 - 4 * longitude + zone.rules.getOffset(date.atTime(LocalTime.NOON)).totalSeconds / 60.0
+        val solar = date.minusDays(floor(clockNoon / 1440).toLong())
+        fun at(altitude: Double, rising: Boolean) = crossing(solar, latitude, longitude, altitude, rising)
+        val noon = noon(solar, longitude)
         val rise = at(SunAltitude.HORIZON, true)
         val set = at(SunAltitude.HORIZON, false)
         val noonAltitude = sunPosition(noon, latitude, longitude).altitude
