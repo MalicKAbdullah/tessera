@@ -44,7 +44,7 @@ object DeviceStorage : WidgetDesign {
             val baseline = heroArea.centerY() + s.capHeight(hero) / 2f
             DotText.draw(s.canvas, num, b.left - 1f, baseline, hero, s.style.font)
             val unitX = b.left + DotText.measure(num, hero, s.style.font) + 8f
-            s.canvas.drawText("FREE", unitX, baseline - s.capHeight(hero) + 8f, DeviceKit.label(s, 9f))
+            s.canvas.drawText("FREE", unitX, baseline - 17f * s.k, DeviceKit.label(s, 9f))
             s.canvas.drawText(unit, unitX, baseline, s.paint(15f * s.k, s.ink(0.7f), font = "mono", weight = 500))
             s.canvas.drawText(
                 "of ${DeviceKit.bytes(st.totalBytes)}",

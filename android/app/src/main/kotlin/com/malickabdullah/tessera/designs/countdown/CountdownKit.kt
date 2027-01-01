@@ -6,6 +6,7 @@ import com.malickabdullah.tessera.designs.TextFit
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Toggle
+import com.malickabdullah.tessera.engine.dateFormatToggle
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -66,19 +67,20 @@ internal fun SceneInputs.countdownItems(): List<CountdownMath.Item> =
     listOf(primary()) + data.content.events.map { CountdownMath.Item(it.title, it.date) }
 
 // Built per use: the process outlives a system locale change.
-private val shortDate: DateTimeFormatter get() = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
-private val dayMonth: DateTimeFormatter get() = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
 private val weekday: DateTimeFormatter get() = DateTimeFormatter.ofPattern("EEE", Locale.getDefault())
 
-internal fun LocalDate.short(): String = format(shortDate)
-internal fun LocalDate.dayMonth(): String = format(dayMonth)
+/** [date] with its year, and without it, in the widget's date format; only designs declaring [dateFormatToggle] call them. */
+internal fun Scene.short(date: LocalDate): String = dated(date, "d MMM yyyy")
+internal fun Scene.dayMonth(date: LocalDate): String = dated(date, "d MMM")
+private fun Scene.dated(date: LocalDate, own: String) = date.format(DateTimeFormatter.ofPattern(datePattern(own), Locale.getDefault()))
+
 internal fun LocalDate.weekday(): String = format(weekday).uppercase()
 
 internal fun Paint.measurer(): (String) -> Float = { measureText(it) }
 
 /** Small monospaced caps used for labels. */
 internal fun Scene.tag(size: Float, color: Int = ink(0.55f), align: Paint.Align = Paint.Align.LEFT): Paint =
-    paint(size * k, color, font = "mono", weight = 500, align = align, tracking = 0.14f)
+    label(size, color, align)
 
 /** A row of label/value columns under a hairline. */
 internal fun Scene.statRow(r: RectF, items: List<Pair<String, String>>) {

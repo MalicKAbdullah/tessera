@@ -37,13 +37,12 @@ object DeviceUptime : WidgetDesign {
         val baseline = b.top + 20f + size * 0.8f
         s.canvas.drawText(text, b.left - 1f, baseline, s.paint(size, s.text))
         if (wide) {
-            // Boot moment and running totals beside the hero, so the 4×2 has no empty middle.
+            // The boot moment beside the hero, so the 4×2 has no empty middle.
             val x = b.left + b.width() * 0.62f
             val value = s.paint(15f * s.k, s.text, font = "mono", weight = 500)
             val rows = listOf(
                 "BOOTED" to boot.format(bootDay).uppercase(),
                 "AT" to boot.format(bootTime),
-                "HOURS" to "%,d".format(up / 3_600_000L),
             )
             val rowH = (b.bottom - 30f - (b.top + 18f)) / rows.size
             rows.forEachIndexed { i, (label, v) ->

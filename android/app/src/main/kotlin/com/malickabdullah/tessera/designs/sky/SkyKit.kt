@@ -76,7 +76,7 @@ internal object SkyKit {
     }
 
     fun label(s: Scene, size: Float = 9.5f, color: Int = s.ink(0.55f), align: Paint.Align = Paint.Align.LEFT) =
-        s.paint(size * s.k, color, font = "mono", weight = 500, align = align, tracking = 0.14f)
+        s.label(size, color, align)
 
     fun placeName(place: SkyPlace): String = place.name.uppercase()
 

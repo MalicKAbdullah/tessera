@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
@@ -56,6 +57,10 @@ open class SceneInputs(
 
     /** The clock pattern for the hour format in use. */
     fun timePattern(h12: String, h24: String): String = if (use24h) h24 else h12
+
+    /** The pattern for a date the design words as [own]: that, or the user's [dateFormatToggle] order after [weekday]. */
+    fun datePattern(own: String, weekday: String = ""): String =
+        choice(dateFormatToggle.key).let { if (it == dateFormatToggle.default) own else weekday + it }
 
     /** What a date in the bitmap depends on. */
     val dayKey: String get() = "${now.toLocalDate()}|${now.zone.id}"
@@ -122,6 +127,12 @@ class Scene(
         this.color = color
         textAlign = align
         letterSpacing = tracking
+    }
+
+    /** Small monospaced lettering: never so small or so faint that it stops being readable on a home screen. */
+    fun label(size: Float, color: Int, align: Paint.Align = Paint.Align.LEFT, weight: Int = 500, tracking: Float = 0.14f): Paint {
+        val seen = maxOf(Color.alpha(color), (LABEL_INK * 255).toInt())
+        return paint(maxOf(size, LABEL_SIZE) * k, color, font = "mono", weight = weight, align = align, tracking = tracking).apply { alpha = seen }
     }
 
     fun fill(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
@@ -265,6 +276,10 @@ class Scene(
     private companion object {
         /** Clock text is measured large, where hinting cannot move an advance, and scaled down. */
         const val CLOCK_SAMPLE = 1000f
+
+        /** The least size in dp, and the least strength, of a [label]. */
+        const val LABEL_SIZE = 9f
+        const val LABEL_INK = 0.55f
     }
 }
 

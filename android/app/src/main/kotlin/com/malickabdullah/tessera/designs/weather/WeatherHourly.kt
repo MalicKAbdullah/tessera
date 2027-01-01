@@ -14,6 +14,7 @@ import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
 import com.malickabdullah.tessera.engine.hourFormatToggle
+import kotlin.math.abs
 import kotlin.math.min
 
 object WeatherHourly : WidgetDesign {
@@ -49,8 +50,12 @@ object WeatherHourly : WidgetDesign {
         val hours = w.hoursFrom(s.now.toInstant()).take(if (large) 24 else 12)
         val labelsH = 12f * s.k
         val barsH = if (large) 34f else 16f
-        val chart = RectF(b.left + 4f, head.bottom + (if (large) 44f else 16f) * s.k, b.right - 4f, b.bottom - labelsH - barsH - 6f)
-        val bars = RectF(chart.left, chart.bottom + 6f, chart.right, chart.bottom + 6f + barsH)
+        val rainPeak = hours.maxBy { it.precipitationChance }
+        val rainy = rainPeak.precipitationChance >= 20
+        // Between the curve and the bars, room for the likeliest hour's figure.
+        val barsGap = if (rainy) 6f + 9f * s.k else 6f
+        val chart = RectF(b.left + 4f, head.bottom + (if (large) 44f else 16f) * s.k, b.right - 4f, b.bottom - labelsH - barsH - barsGap)
+        val bars = RectF(chart.left, chart.bottom + barsGap, chart.right, chart.bottom + barsGap + barsH)
         val step = chart.width() / (hours.size - 1)
         val range = WeatherMath.niceRange(hours.map { it.temperature })
         fun x(i: Int) = chart.left + i * step
@@ -71,18 +76,21 @@ object WeatherHourly : WidgetDesign {
             s.canvas.drawRect(x(i) - bw / 2f, bars.bottom - bars.height(), x(i) + bw / 2f, bars.bottom, s.fill(s.ink(0.05f)))
             if (bh > 0f) s.canvas.drawRect(x(i) - bw / 2f, bars.bottom - bh, x(i) + bw / 2f, bars.bottom, s.fill(s.ink(0.85f, WeatherKit.RAIN)))
         }
-        val rainPeak = hours.maxBy { it.precipitationChance }
-        if (rainPeak.precipitationChance >= 20) {
+        if (rainy) {
             val i = hours.indexOf(rainPeak)
-            s.canvas.drawText("${rainPeak.precipitationChance}%", x(i), bars.top - 2f, WeatherKit.mono(s, 7.5f, s.ink(0.95f, WeatherKit.RAIN), Paint.Align.CENTER, 0.02f))
+            s.canvas.drawText("${rainPeak.precipitationChance}%", x(i).coerceIn(chart.left + 8f, chart.right - 8f), bars.top - 2f, WeatherKit.mono(s, 7.5f, s.ink(0.95f, WeatherKit.RAIN), Paint.Align.CENTER, 0.02f))
         }
 
+        val readings = hours.map { it.temperature }
+        val slopes = monotoneSlopes(readings)
         val line = Path().apply {
             moveTo(x(0), y(hours[0].temperature))
             for (i in 1 until hours.size) {
-                val (x0, y0) = x(i - 1) to y(hours[i - 1].temperature)
-                val (x1, y1) = x(i) to y(hours[i].temperature)
-                cubicTo(x0 + step / 2f, y0, x1 - step / 2f, y1, x1, y1)
+                cubicTo(
+                    x(i - 1) + step / 3f, y(readings[i - 1] + slopes[i - 1] / 3f),
+                    x(i) - step / 3f, y(readings[i] - slopes[i] / 3f),
+                    x(i), y(readings[i]),
+                )
             }
         }
         val area = Path(line).apply {
@@ -98,11 +106,15 @@ object WeatherHourly : WidgetDesign {
         val hi = hours.indices.maxBy { hours[it].temperature }
         val lo = hours.indices.minBy { hours[it].temperature }
         val tag = s.paint(10.5f * s.k, s.text, weight = 500, align = Paint.Align.CENTER)
+        fun tagX(i: Int) = x(i).coerceIn(chart.left + 8f, chart.right - 8f)
         for (i in setOf(0, hi, lo)) {
+            val near = i != 0 && x(i) - x(0) < 28f * s.k
             s.canvas.drawCircle(x(i), y(hours[i].temperature), if (i == 0) 3.6f else 2.6f, s.fill(if (i == 0) s.text else s.accent))
             if (i == 0) s.canvas.drawCircle(x(i), y(hours[i].temperature), 6f, s.stroke(s.ink(0.25f), 1f))
-            val ty = y(hours[i].temperature) - 7f
-            s.canvas.drawText(WeatherKit.deg(s, hours[i].temperature), x(i).coerceIn(chart.left + 8f, chart.right - 8f), ty, tag)
+            if (near) continue
+            // Above the curve over the figure's whole width, and above the ring on the current hour.
+            val crest = hours.indices.filter { abs(x(it) - tagX(i)) <= 14f * s.k }.minOf { y(hours[it].temperature) }
+            s.canvas.drawText(WeatherKit.deg(s, hours[i].temperature), tagX(i), min(crest, y(hours[i].temperature)) - if (i == 0) 10f else 7f, tag)
         }
 
         val every = if (large) 4 else 3

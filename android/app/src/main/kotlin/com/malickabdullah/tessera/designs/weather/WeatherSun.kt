@@ -112,8 +112,8 @@ object WeatherSun : WidgetDesign {
             s.canvas.drawText(WeatherKit.clockLabel(s, focus), col.left, col.top + 12f + big.textSize, big)
             s.canvas.drawText(next, col.left, col.top + 26f + big.textSize, WeatherKit.mono(s, 8f, s.accent))
             s.canvas.drawText("RISE ${WeatherKit.clockLabel(s, sun.rise)}", col.left, col.bottom - 28f * s.k, lbl)
-            s.canvas.drawText("SET ${WeatherKit.clockLabel(s, sun.set)}", col.left, col.bottom - 16f * s.k, lbl)
-            s.canvas.drawText("$daylight · UV ${"%.0f".format(days[0].uvMax)}", col.left, col.bottom - 4f, lbl)
+            s.canvas.drawText("SET ${WeatherKit.clockLabel(s, sun.set)}  UV ${"%.0f".format(days[0].uvMax)}", col.left, col.bottom - 16f * s.k, lbl)
+            s.canvas.drawText(daylight, col.left, col.bottom - 4f, WeatherKit.mono(s, 7.5f, s.ink(0.5f), tracking = 0.02f))
         } else {
             val foot = RectF(b.left, b.bottom - footH, b.right, b.bottom)
             s.canvas.drawText(WeatherKit.clockLabel(s, sun.rise), foot.left, foot.top + 12f * s.k, time)

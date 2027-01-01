@@ -24,7 +24,7 @@ internal object CalendarKit {
     fun month(d: LocalDate, style: TextStyle = TextStyle.FULL): String = d.month.getDisplayName(style, Locale.getDefault())
 
     fun mono(s: Scene, size: Float, color: Int, align: Paint.Align = Paint.Align.LEFT, weight: Int = 500, tracking: Float = 0.12f) =
-        s.paint(size * s.k, color, font = "mono", weight = weight, align = align, tracking = tracking)
+        s.label(size, color, align, weight, tracking)
 
     /** "09:30" or "9:30 AM" for an event's start in the widget's zone. */
     fun time(s: Scene, e: CalendarEvent): String = time(s, e.begin)

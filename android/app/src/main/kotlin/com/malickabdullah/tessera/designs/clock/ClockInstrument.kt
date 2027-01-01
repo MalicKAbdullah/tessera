@@ -11,6 +11,7 @@ import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.TextRole
+import com.malickabdullah.tessera.engine.dateFormatToggle
 import com.malickabdullah.tessera.engine.hourFormatToggle
 import java.time.format.DateTimeFormatter
 import kotlin.math.cos
@@ -40,7 +41,7 @@ object ClockFlipInstrument : InstrumentClock() {
     override val name = "Flip clock"
     override val blurb = "Split-flap cards, the date and your next alarm."
     override val sizes = listOf(SizeClass.WIDE)
-    override val options = listOf(Extra.date, Extra.nextAlarm, hourFormatToggle)
+    override val options = listOf(Extra.date, dateFormatToggle, Extra.nextAlarm, hourFormatToggle)
 
     private const val MAX_STRETCH = 1.45f
 
@@ -95,7 +96,7 @@ object ClockFlipInstrument : InstrumentClock() {
             room -= used + 24f
         }
         if (dated) {
-            val date = s.now.format(DateTimeFormatter.ofPattern(if (narrow) "EEE d" else "EEEE d MMMM"))
+            val date = s.now.format(DateTimeFormatter.ofPattern(if (narrow) s.datePattern("EEE d") else s.datePattern("EEEE d MMMM", "EEE ")))
             val alone = aside.isEmpty()
             text(date, if (alone) midX else edge + 8f, base, 34f, room, step = 100, align = if (alone) Paint.Align.CENTER else Paint.Align.LEFT)
         }

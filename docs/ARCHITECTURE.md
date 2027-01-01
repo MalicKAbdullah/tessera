@@ -232,9 +232,14 @@ screen therefore show the same pixels.
   (`showHome`): a launcher places pinned widgets only once it is in front, and
   one that finds several waiting can crash and lose them all.
 - **From the launcher picker:** providers declare `ConfigureActivity` with
-  `reconfigurable`, so the configure screen opens as the widget is added and
-  again from the launcher's long-press menu. It is the Flutter gallery
-  filtered to the slot.
+  `reconfigurable`, so it opens as the widget is added and again from the
+  launcher's long-press menu. A widget without a chosen design gets the Flutter
+  gallery filtered to the slot; one that has a design goes to its own editor,
+  as a tap does (`ConfigureActivity.editorOf`).
+- **Edits stay off the main thread:** Flutter draws on it, so the editor's
+  calls and the redraws the app starts run in order on `Engine.inBackground`.
+  Workers and receivers draw at the same time; `Engine.push` takes them one by
+  one and reads the binding in its turn, so the last picture sent is current.
 - **Changing the design** of a placed widget: its editor's "Change design"
   opens the same filtered gallery (`/widget/<id>/designs`) and binds the
   design tapped.

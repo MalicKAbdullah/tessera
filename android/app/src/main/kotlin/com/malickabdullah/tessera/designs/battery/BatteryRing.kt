@@ -112,7 +112,7 @@ object BatteryRing : WidgetDesign {
         s.canvas.drawLine(r.left, r.top, r.right, r.top, s.stroke(s.ink(0.1f), 1f))
         items.forEachIndexed { i, (label, value) ->
             val x = r.left + colW * i + colW / 2f
-            s.canvas.drawText(label, x, r.top + 16f, s.paint(8.5f * s.k, s.ink(0.5f), font = "mono", weight = 500, align = Paint.Align.CENTER, tracking = 0.14f))
+            s.canvas.drawText(label, x, r.top + 16f, s.label(8.5f, s.ink(0.5f), align = Paint.Align.CENTER))
             s.canvas.drawText(value, x, r.top + 38f, s.paint(16f * s.k, s.text, align = Paint.Align.CENTER))
         }
     }

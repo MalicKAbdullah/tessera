@@ -1,6 +1,7 @@
 package com.malickabdullah.tessera.designs.weather
 
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -10,6 +11,8 @@ import com.malickabdullah.tessera.designs.Kit
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Toggle
+import com.malickabdullah.tessera.engine.luminance
+import com.malickabdullah.tessera.engine.mix
 import com.malickabdullah.tessera.engine.withAlpha
 import java.time.Duration
 import java.time.LocalDateTime
@@ -76,7 +79,7 @@ internal object WeatherKit {
         time.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH:mm" else "h:mm a"))
 
     fun mono(s: Scene, size: Float, color: Int, align: Paint.Align = Paint.Align.LEFT, tracking: Float = 0.12f) =
-        s.paint(size * s.k, color, font = "mono", weight = 500, align = align, tracking = tracking)
+        s.label(size, color, align, tracking = tracking)
 
     /**
      * City and freshness line across the top of [r]; a red LED marks an
@@ -180,10 +183,12 @@ internal object WeatherKit {
 
     /**
      * Hand-drawn condition glyph centred on (cx, cy), about [size] across.
-     * Clouds take [ink], the sun and lightning [accent]. [frame] (0 until
+     * Clouds take [text], the sun and lightning [accent]. [frame] (0 until
      * [FRAMES]) moves rain, snow, rays and lightning for the flipper loop.
      */
-    fun glyph(c: Canvas, sky: Sky, day: Boolean, cx: Float, cy: Float, size: Float, ink: Int, accent: Int, layer: Layer, frame: Int) {
+    fun glyph(c: Canvas, sky: Sky, day: Boolean, cx: Float, cy: Float, size: Float, text: Int, accent: Int, layer: Layer, frame: Int) {
+        // A cloud in dark text colour reads as a black blob, so dark ink is thinned to grey.
+        val ink = if (luminance(text) < 0.5f) mix(text, Color.WHITE, 0.5f) else text
         val u = size / 10f
         val still = layer != Layer.MOVING
         val moving = layer != Layer.STILL

@@ -92,6 +92,21 @@ val hourFormatToggle = Toggle.Choice(
     "system",
 )
 
+/** Shared toggle: dates as the design words them, or in figures in the user's order. The values are clock patterns. */
+val dateFormatToggle = Toggle.Choice(
+    "dateFormat",
+    "Date format",
+    listOf(
+        "design" to "In words",
+        "yyyy/MM/dd" to "2026/12/31",
+        "MM/dd/yyyy" to "12/31/2026",
+        "dd/MM/yyyy" to "31/12/2026",
+        "dd.MM.yyyy" to "31.12.2026",
+        "yyyy-MM-dd" to "2026-12-31",
+    ),
+    "design",
+)
+
 /** Shared toggle: the tile follows the phone's dark theme or keeps one. */
 val themeToggle = Toggle.Choice(
     "theme",

@@ -10,6 +10,7 @@ import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
+import com.malickabdullah.tessera.engine.dateFormatToggle
 import com.malickabdullah.tessera.engine.hourFormatToggle
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -41,7 +42,7 @@ object ClockDual : DrawnClock() {
         "sans", 300, text = 0xFFF4F4F2, accent = 0xFF9AD0C2, background = 0xFF17191D,
         kind = BgKind.GRADIENT, background2 = 0xFF252A30,
     )
-    override val toggles = listOf(hourFormatToggle, Toggle.Choice("zone", "Second city", zones, "Europe/London"))
+    override val toggles = listOf(hourFormatToggle, dateFormatToggle, Toggle.Choice("zone", "Second city", zones, "Europe/London"))
 
     override fun clock(s: Scene) {
         val b = s.box
@@ -72,7 +73,7 @@ object ClockDual : DrawnClock() {
         s.clock(timeArea, s.timePattern("h:mm", "HH:mm"), size, gravity = Gravity.START or Gravity.CENTER_VERTICAL, at = t)
         s.clock(
             RectF(r.left, r.bottom - 28f, r.right, r.bottom - 14f),
-            "EEE d MMM",
+            s.datePattern("EEE d MMM", "EEE "),
             10f * s.k,
             s.ink(0.55f),
             font = "mono",
@@ -82,14 +83,14 @@ object ClockDual : DrawnClock() {
             at = t,
         )
         dayBar(s, RectF(r.left, r.bottom - 6f, r.right - 34f, r.bottom), t)
-        val tagPaint = s.paint(9f * s.k, s.accent, font = "mono", weight = 700, align = Paint.Align.RIGHT, tracking = 0.1f)
+        val tagPaint = s.label(9f, s.accent, align = Paint.Align.RIGHT, weight = 700, tracking = 0.1f)
         s.canvas.drawText(tag, r.right, r.bottom - 0.5f, tagPaint)
     }
 
     private fun row(s: Scene, r: RectF, city: String, t: ZonedDateTime, tag: String) {
-        val label = s.paint(9f * s.k, s.ink(0.7f), font = "mono", weight = 500, tracking = 0.1f)
+        val label = s.label(9f, s.ink(0.7f), tracking = 0.1f)
         s.canvas.drawText(city.uppercase(), r.left, r.top + 9f, label)
-        val tagPaint = s.paint(8.5f * s.k, s.accent, font = "mono", weight = 700, align = Paint.Align.RIGHT, tracking = 0.1f)
+        val tagPaint = s.label(8.5f, s.accent, align = Paint.Align.RIGHT, weight = 700, tracking = 0.1f)
         s.canvas.drawText(tag, r.right - 14f, r.top + 9f, tagPaint)
         daylight(s, r.right - 5f, r.top + 6f, t)
         val timeArea = RectF(r.left, r.top + 13f, r.right, r.bottom)

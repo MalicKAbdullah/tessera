@@ -10,6 +10,7 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
+import com.malickabdullah.tessera.engine.dateFormatToggle
 import kotlin.math.floor
 import kotlin.math.sqrt
 
@@ -20,7 +21,7 @@ object CountdownDots : WidgetDesign {
     override val blurb = "One dot for every day between the day you set the countdown and the target: elapsed days filled, today lit."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
     override val defaults = Style.of("grotesk", 500, text = 0xFFF2F3F5, accent = 0xFF7CF29C, background = 0xFF111413)
-    override val toggles = listOf(countModeToggle)
+    override val toggles = listOf(countModeToggle, dateFormatToggle)
     override val signals = setOf(Signal.CONTENT)
     override val motion = "Today's dot breathes slowly."
 
@@ -43,7 +44,7 @@ object CountdownDots : WidgetDesign {
             header(s, v, RectF(b.left, b.top, b.right, b.top + headH), stacked = false)
             if (s.h >= 300f) {
                 val foot = s.tag(9.5f, s.ink(0.5f))
-                s.canvas.drawText("${v.start.dayMonth().uppercase()}  →  ${v.target.dayMonth().uppercase()}", b.left, b.bottom - 4f, foot)
+                s.canvas.drawText("${s.dayMonth(v.start).uppercase()}  →  ${s.dayMonth(v.target).uppercase()}", b.left, b.bottom - 4f, foot)
                 s.canvas.drawText("${(v.progress * 100).toInt()}%", b.right, b.bottom - 4f, s.tag(9.5f, s.ink(0.5f), Paint.Align.RIGHT))
             }
         }
@@ -56,16 +57,16 @@ object CountdownDots : WidgetDesign {
         val numberH = if (stacked) r.height() * 0.4f else r.height() - 22f * s.k
         val size = s.fit(v.hero, if (stacked) r.width() else r.width() * 0.5f, numberH) * s.hero
         val num = s.paint(size, s.text)
-        val baseline = r.top + 18f * s.k + s.capHeight(num)
+        val baseline = r.top + 21f * s.k + s.capHeight(num)
         s.canvas.drawText(v.hero, r.left, baseline, num)
         val cap = s.tag(10f, s.ink(0.6f))
         if (stacked) {
             s.canvas.drawText(v.reading.caption.uppercase(), r.left, baseline + 18f * s.k, cap)
             val date = s.tag(9.5f, s.ink(0.45f))
-            s.canvas.drawText("${v.target.weekday()} ${v.target.short().uppercase()}", r.left, r.bottom - 2f, date)
+            s.canvas.drawText("${v.target.weekday()} ${s.short(v.target).uppercase()}", r.left, r.bottom - 2f, date)
             s.canvas.drawText("${(v.progress * 100).toInt()}% ELAPSED", r.left, r.bottom - 18f * s.k, s.tag(9.5f, s.ink(0.45f)))
         } else {
-            val x = r.left + num.measureText(v.hero) + 8f
+            val x = r.left + num.measureText(v.hero) + 12f
             s.canvas.drawText(TextFit.ellipsize(v.reading.caption.uppercase(), r.right - x, cap.measurer()), x, baseline, cap)
         }
     }
