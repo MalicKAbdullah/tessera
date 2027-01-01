@@ -10,7 +10,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
-import android.text.format.DateFormat
 import android.view.Gravity
 import com.malickabdullah.tessera.data.Data
 import com.malickabdullah.tessera.designs.DotText
@@ -20,14 +19,14 @@ import kotlin.math.min
 
 /** Everything a design reads, without a canvas, so [WidgetDesign.liveKey] can run cheaply. */
 open class SceneInputs(
-    val context: Context,
+    override val context: Context,
     val design: WidgetDesign,
     val style: Style,
     val data: Data,
     val now: ZonedDateTime,
     /** The phone's theme this tile is drawn for. */
     val phoneNight: Boolean = context.night,
-) {
+) : Formatting {
     /** Whether the tile is dark: the user's [themeToggle] choice, or the phone's theme. */
     val night: Boolean get() = if (themeToggle !in design.toggles || followsTheme) phoneNight else choice(themeToggle.key) == "dark"
 
@@ -47,20 +46,15 @@ open class SceneInputs(
     /** Whether the tile follows the phone's theme. */
     val followsTheme: Boolean get() = themeToggle in design.toggles && choice(themeToggle.key) == "system"
 
-    /** Whether time reads as 24-hour: the design's [hourFormatToggle], or the phone's setting where it offers none. */
-    val use24h: Boolean
-        get() = when (if (hourFormatToggle in design.toggles) choice(hourFormatToggle.key) else null) {
-            "24" -> true
-            "12" -> false
-            else -> DateFormat.is24HourFormat(context)
-        }
+    override fun chosen(format: Format): String {
+        check(format in design.formats) { "${design.id} does not declare $format" }
+        val own = if (style.toggles.has(format.key)) style.toggles.getString(format.key) else Format.SAME_AS_APP
+        return if (own == Format.SAME_AS_APP) data.formats.getValue(format) else own
+    }
 
-    /** The clock pattern for the hour format in use. */
-    fun timePattern(h12: String, h24: String): String = if (use24h) h24 else h12
-
-    /** The pattern for a date the design words as [own]: that, or the user's [dateFormatToggle] order after [weekday]. */
-    fun datePattern(own: String, weekday: String = ""): String =
-        choice(dateFormatToggle.key).let { if (it == dateFormatToggle.default) own else weekday + it }
+    /** [WidgetDesign.liveKey] and the formats the tile is worded in; null while the bitmap never goes stale. */
+    val redrawKey: String?
+        get() = design.liveKey(this)?.let { key -> design.formats.fold(key) { all, format -> "$all|${inEffect(format)}" } }
 
     /** What a date in the bitmap depends on. */
     val dayKey: String get() = "${now.toLocalDate()}|${now.zone.id}"

@@ -2,6 +2,7 @@ package com.malickabdullah.tessera.designs.battery
 
 import android.graphics.Paint
 import android.graphics.RectF
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.data.BatteryHistory
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
@@ -17,6 +18,7 @@ object BatteryHistoryChart : WidgetDesign {
     override val name = "24h History"
     override val blurb = "Your last day of charge as an area chart, with charging stretches and drain rate."
     override val sizes = listOf(SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.UNITS)
     override val defaults = Style.of("sans", 500, text = 0xFFE6EAF2, accent = 0xFF7FB2FF, background = 0xFF10131A)
     override val signals = setOf(Signal.BATTERY)
 

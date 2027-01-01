@@ -6,6 +6,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.zone.ZoneRulesException
+import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -16,6 +17,8 @@ data class City(
     val longitude: Double,
     /** The name of the city's time zone. Null in content saved before cities carried one, and where the city search knows none. */
     val zoneName: String?,
+    /** Whether the coordinates are the phone's own, so that the app's place can move with it. */
+    val fromPhone: Boolean = false,
 ) {
     /**
      * The city's clock, or null where this phone's list of time zones is older
@@ -34,14 +37,26 @@ data class City(
     val key: String get() = "$latitude,$longitude"
 
     fun toJson(): JSONObject = JSONObject().put("name", name).put("region", region).put("latitude", latitude).put("longitude", longitude)
-        .put("zone", zoneName ?: JSONObject.NULL)
+        .put("zone", zoneName ?: JSONObject.NULL).put("fromPhone", fromPhone)
 
     companion object {
         fun parse(json: JSONObject) =
             City(
                 json.getString("name"), json.getString("region"), json.getDouble("latitude"), json.getDouble("longitude"),
                 if (json.isNull("zone")) null else json.getString("zone"),
+                // Content saved before the phone's location could be used has no such field.
+                json.optBoolean("fromPhone"),
             )
+
+        /** The phone's own place, on the phone's clock. */
+        fun ofPhone(name: String, latitude: Double, longitude: Double) =
+            City(name, "", rounded(latitude), rounded(longitude), ZoneId.systemDefault().id, fromPhone = true)
+
+        /**
+         * Two decimals, about a kilometre: a forecast does not tell closer places
+         * apart, and a home cannot be picked out of it. Nothing finer is stored or sent.
+         */
+        private fun rounded(degrees: Double) = (degrees * 100).roundToInt() / 100.0
     }
 }
 

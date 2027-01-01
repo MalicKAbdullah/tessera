@@ -14,7 +14,7 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.TextRole
 import com.malickabdullah.tessera.engine.Toggle
-import java.time.format.DateTimeFormatter
+import com.malickabdullah.tessera.engine.Format
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -23,10 +23,11 @@ abstract class InstrumentForecast : InstrumentDesign() {
     /** The lines this design can do without. */
     open val extras: List<Toggle> get() = emptyList()
 
-    final override val options by lazy { extras + WeatherKit.unitsToggle }
+    final override val options: List<Toggle> get() = extras
+    override val formats = setOf(Format.UNITS)
     final override val signals = setOf(Signal.WEATHER, Signal.CONTENT)
 
-    override fun liveKey(scene: SceneInputs) = WeatherKit.key(scene, scene.choice("units"))
+    override fun liveKey(scene: SceneInputs) = WeatherKit.key(scene)
 
     final override fun InstrumentKit.draw() {
         if (s.data.content.city == null) return notice(name, "No city yet", "Tap to choose one")
@@ -44,7 +45,7 @@ abstract class InstrumentForecast : InstrumentDesign() {
     }
 
     /** A temperature in the unit shown. */
-    protected fun InstrumentKit.shown(celsius: Float) = WeatherMath.degrees(celsius, WeatherKit.fahrenheit(s))
+    protected fun InstrumentKit.shown(celsius: Float) = s.degrees(celsius).roundToInt()
 }
 
 /** The temperature as a thermometer, marked at today's high and low. */
@@ -167,7 +168,7 @@ object SlidersInstrument : InstrumentForecast() {
                 text(low, x, lowBase, 30f, room, soft, align = Paint.Align.CENTER)
             }
             val today = day.date == weather.localTime(s.now.toInstant()).toLocalDate()
-            val label = if (today) "Today" else day.date.format(DateTimeFormatter.ofPattern("EEE"))
+            val label = if (today) "Today" else s.name(day.date, "EEE")
             text(label, x, dayBase, 24f, room, if (today) ink else soft, step = if (today) 200 else 0, align = Paint.Align.CENTER)
         }
     }

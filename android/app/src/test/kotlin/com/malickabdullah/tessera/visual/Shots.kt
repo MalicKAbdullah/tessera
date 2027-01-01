@@ -10,6 +10,7 @@ import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.engine.BgKind
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Fonts
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.engine.Overlay
 import com.malickabdullah.tessera.engine.Registry
 import com.malickabdullah.tessera.engine.Renderer
@@ -17,7 +18,6 @@ import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
 import com.malickabdullah.tessera.engine.WidgetDesign
-import com.malickabdullah.tessera.engine.dateFormatToggle
 import com.malickabdullah.tessera.engine.liveToggle
 import com.malickabdullah.tessera.engine.luminance
 import com.malickabdullah.tessera.engine.themeToggle
@@ -61,9 +61,15 @@ object Shots {
             Theme.entries.flatMap { theme -> states(category).map { Shot(d, size, theme, it) } } +
                 listOf(DataState.LONG, DataState.LONG12).map { Shot(d, size, Theme.DARK, it) } +
                 (if (extras(d).isEmpty()) emptyList() else Theme.entries.map { Shot(d, size, it, DataState.FULL, bare = true) }) +
-                if (optional(d).isEmpty() && dateFormatToggle !in d.toggles) emptyList() else listOf(Shot(d, size, Theme.DARK, DataState.FULL, all = true))
+                if (optional(d).isEmpty() && d.id !in figured) emptyList() else listOf(Shot(d, size, Theme.DARK, DataState.FULL, all = true))
         }
     }
+
+    /** The designs whose [Shot.all] picture is taken with dates in figures. */
+    private val figured = setOf(
+        "clock.flip_instrument", "clock.lcd_instrument", "clock.matrix", "clock.minimal", "clock.stack", "clock.dual",
+        "countdown.list", "countdown.dots", "countdown.matrix", "countdown.ticket", "countdown.ring",
+    )
 
     /** The secondary lines [design] offers to switch off. */
     fun extras(design: WidgetDesign) = design.toggles.filter { it in Extra.all && (it as Toggle.Switch).default }
@@ -107,7 +113,7 @@ object Shots {
         if (shot.bare) extras(shot.design).forEach { style = style.with(it.key, false) }
         if (shot.all) {
             optional(shot.design).forEach { style = style.with(it.key, true) }
-            if (dateFormatToggle in shot.design.toggles) style = style.with(dateFormatToggle.key, "yyyy/MM/dd")
+            if (shot.design.id in figured) style = style.with(Format.DATE.key, "yyyy/MM/dd")
         }
         // The longest second-city label Dual Time offers.
         if (shot.state.long) style = style.with("zone", "America/Los_Angeles")

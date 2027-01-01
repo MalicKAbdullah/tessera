@@ -25,6 +25,16 @@ const _clock = PlacedWidget(
   style: style,
 );
 
+/// Scrolls the settings' own list to [finder]; its text fields scroll too.
+Future<void> _reveal(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('appearance comes first and applies at once', (tester) async {
     final container = await fakeContainer(FakeEngine());
@@ -32,8 +42,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final appearance = tester.getTopLeft(find.text('Appearance'));
-    final updates = tester.getTopLeft(find.text('Updates and about'));
-    expect(appearance.dy, lessThan(updates.dy));
+    final location = tester.getTopLeft(find.text('Location'));
+    expect(appearance.dy, lessThan(location.dy));
     expect(container.read(appearanceProvider).mode, ThemeMode.system);
 
     await tester.tap(find.text('Dark'));
@@ -45,7 +55,7 @@ void main() {
     final container = await fakeContainer(FakeEngine());
     await tester.pumpWidget(themed(container, const SettingsScreen()));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Licences'), 200);
+    await _reveal(tester, find.text('Licences'));
     expect(find.byType(SuiteEndorsement), findsOneWidget);
     expect(find.text('v0.2.1'), findsOneWidget);
   });
@@ -59,6 +69,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(await container.read(updateCheckProvider.future), isNotNull);
 
+    await _reveal(tester, find.byType(Switch));
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     expect(container.read(updateAutoCheckProvider), isFalse);
@@ -163,7 +174,7 @@ void main() {
       );
       await tester.pumpWidget(themed(container, const SettingsScreen()));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Star on GitHub'), 200);
+      await _reveal(tester, find.text('Star on GitHub'));
       await tester.tap(find.text('Star on GitHub'));
       await tester.pumpAndSettle();
       expect(opened, [Uri.parse('https://github.com/MalicKAbdullah/tessera')]);

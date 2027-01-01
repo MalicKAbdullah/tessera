@@ -2,14 +2,15 @@ package com.malickabdullah.tessera.designs.device
 
 import android.graphics.Paint
 import android.graphics.RectF
+import kotlin.math.min
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import java.time.ZonedDateTime
+import com.malickabdullah.tessera.engine.Format
 
 object DeviceUptime : WidgetDesign {
     override val id = "device.uptime"
@@ -17,11 +18,8 @@ object DeviceUptime : WidgetDesign {
     override val name = "Uptime"
     override val blurb = "How long since the phone last restarted, with the boot time and a 30-day strip."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE)
+    override val formats = setOf(Format.TIME, Format.DATE)
     override val defaults = Style.of("condensed", 500, text = 0xFFF2F3F5, accent = 0xFF9BE15D, background = 0xFF161816)
-
-    // Built per use: the process outlives a system locale change.
-    private val bootDay: DateTimeFormatter get() = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
-    private val bootTime: DateTimeFormatter get() = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
 
     override fun liveKey(scene: SceneInputs) = DeviceKit.uptime(scene.data.uptimeMs)
 
@@ -41,8 +39,8 @@ object DeviceUptime : WidgetDesign {
             val x = b.left + b.width() * 0.62f
             val value = s.paint(15f * s.k, s.text, font = "mono", weight = 500)
             val rows = listOf(
-                "BOOTED" to boot.format(bootDay).uppercase(),
-                "AT" to boot.format(bootTime),
+                "BOOTED" to s.date(boot, "EEE ").uppercase(),
+                "AT" to bootTime(s, boot),
             )
             val rowH = (b.bottom - 30f - (b.top + 18f)) / rows.size
             rows.forEachIndexed { i, (label, v) ->
@@ -54,11 +52,15 @@ object DeviceUptime : WidgetDesign {
             // Boot day and time as two labelled columns between the hero and the day strip.
             val top = baseline + (b.bottom - 14f - baseline) / 2f - 13f * s.k
             val value = s.paint(12.5f * s.k, s.text, font = "mono", weight = 500)
+            val day = s.date(boot, "EEE ").uppercase()
+            val time = bootTime(s, boot)
+            value.textSize *= min(1f, (b.width() - 8f) / (value.measureText(day) + value.measureText(time)))
             s.canvas.drawText("BOOTED", b.left, top + 8f, DeviceKit.label(s, 8f))
-            s.canvas.drawText(boot.format(bootDay).uppercase(), b.left, top + 8f + 16f * s.k, value)
-            val x = b.left + b.width() * 0.68f
+            s.canvas.drawText(day, b.left, top + 8f + 16f * s.k, value)
+            // The time takes its column, or as much further left as it needs to stay on the tile.
+            val x = min(b.left + b.width() * 0.68f, b.right - value.measureText(time))
             s.canvas.drawText("AT", x, top + 8f, DeviceKit.label(s, 8f))
-            s.canvas.drawText(boot.format(bootTime), x, top + 8f + 16f * s.k, value)
+            s.canvas.drawText(time, x, top + 8f + 16f * s.k, value)
         }
         // One cell per day for 30 days: days elapsed since boot lit, today's cell half-lit.
         val days = (up / 86_400_000L).toInt()
@@ -79,4 +81,7 @@ object DeviceUptime : WidgetDesign {
             s.canvas.drawText("$days DAYS", b.right, strip.top - 6f, DeviceKit.label(s, 8.5f, s.ink(0.7f), Paint.Align.RIGHT))
         }
     }
+
+    /** A boot time reads 24-hour until the user asks for 12-hour, whatever the phone's clock does. */
+    private fun bootTime(s: Scene, at: ZonedDateTime): String = s.name(at, if (s.chosen(Format.TIME) == "12") "h:mm a" else "HH:mm")
 }

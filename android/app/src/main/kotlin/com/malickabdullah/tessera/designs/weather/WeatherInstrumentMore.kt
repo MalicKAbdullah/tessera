@@ -16,10 +16,8 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.TextRole
 import com.malickabdullah.tessera.engine.Toggle
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -35,8 +33,7 @@ private const val LOW_TILE = 250f
 private const val NARROW_TILE = 280f
 
 /** An hour of the city's day as a short label. */
-private fun InstrumentKit.hourLabel(at: LocalDateTime): String =
-    at.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH:mm" else "h a"))
+private fun InstrumentKit.hourLabel(at: LocalDateTime): String = s.time(at, "h a", "HH:mm")
 
 /** The next day of temperatures, drawn by a recorder's pen on squared paper. */
 object RecorderInstrument : InstrumentForecast() {
@@ -44,9 +41,8 @@ object RecorderInstrument : InstrumentForecast() {
     override val name = "Temperature recorder"
     override val blurb = "The next 24 hours traced on chart paper."
     override val sizes = listOf(SizeClass.WIDE)
-    override val extras = listOf(Extra.highLow, Extra.city, hourFormatToggle)
-
-    override fun liveKey(scene: SceneInputs) = "${super.liveKey(scene)}|${scene.use24h}"
+    override val formats = setOf(Format.TIME, Format.UNITS)
+    override val extras = listOf(Extra.highLow, Extra.city)
 
     override fun InstrumentKit.forecast(weather: WeatherState) {
         val card = card()
@@ -120,9 +116,8 @@ object RainGaugeInstrument : InstrumentForecast() {
     override val name = "Rain gauge"
     override val blurb = "How much rain the next 12 hours bring, and when."
     override val sizes = listOf(SizeClass.SMALL)
-    override val extras = listOf(Extra.rainTimes, Extra.city, hourFormatToggle)
-
-    override fun liveKey(scene: SceneInputs) = "${super.liveKey(scene)}|${scene.use24h}"
+    override val formats = setOf(Format.TIME, Format.UNITS)
+    override val extras = listOf(Extra.rainTimes, Extra.city)
 
     private const val HOURS = 12
 
@@ -130,9 +125,8 @@ object RainGaugeInstrument : InstrumentForecast() {
         val card = card()
         val hours = weather.hoursFrom(s.now.toInstant()).take(HOURS)
         val total = hours.sumOf { it.precipitationMm.toDouble() }.toFloat()
-        val imperial = WeatherKit.fahrenheit(s)
-        val amount = if (imperial) String.format(Locale.getDefault(), "%.2f", total / 25.4f) else "${total.roundToInt()}"
-        val unit = if (imperial) "in of rain" else "mm of rain"
+        val (amount, depth) = s.rain(total)
+        val unit = "$depth of rain"
 
         if (w < NARROW_TILE) {
             mid(amount, midX, midY - 16f, 100f, card.width() - 24f, step = 100, role = TextRole.FIGURE)
@@ -209,8 +203,7 @@ object CompassInstrument : InstrumentForecast() {
     override val extras = listOf(Extra.gusts)
 
     override fun InstrumentKit.forecast(weather: WeatherState) {
-        val imperial = WeatherKit.fahrenheit(s)
-        val (speed, unit) = WeatherMath.speed(weather.windKmh, imperial).split(" ")
+        val (speed, unit) = s.speed(weather.windKmh).split(" ")
         val r = min(w, h) / 2f - InstrumentKit.EDGE
         // One row is too low for a figure inside the dial: the dial stands left and the figure beside it.
         val beside = oneRow && w >= h * 1.4f
@@ -245,7 +238,7 @@ object CompassInstrument : InstrumentForecast() {
             accent,
         )
         line(px(-hub - 2f, 0f), py(-hub - 2f, 0f), px(-tip + 8f, 0f), py(-tip + 8f, 0f), 12f, accent)
-        val gusts = if (s.flag(Extra.gusts.key)) "gusts ${WeatherMath.speed(weather.gustsKmh, imperial).substringBefore(' ')}" else null
+        val gusts = if (s.flag(Extra.gusts.key)) "gusts ${s.speed(weather.gustsKmh).substringBefore(' ')}" else null
         if (beside) {
             reading(speed, gusts?.replaceFirstChar(Char::uppercase) ?: "Wind", unit, room = RectF(midX + r, InstrumentKit.EDGE, w - InstrumentKit.EDGE, h - InstrumentKit.EDGE))
             return
@@ -270,9 +263,8 @@ object UvMeterInstrument : InstrumentForecast() {
     override val name = "UV meter"
     override val blurb = "How strong the sun is now and until when."
     override val sizes = listOf(SizeClass.SMALL)
-    override val extras = listOf(Extra.label, Extra.until, hourFormatToggle)
-
-    override fun liveKey(scene: SceneInputs) = "${super.liveKey(scene)}|${scene.use24h}"
+    override val formats = setOf(Format.TIME)
+    override val extras = listOf(Extra.label, Extra.until)
 
     /** The World Health Organization calls everything from 11 up extreme. */
     private const val BARS = 11
@@ -350,7 +342,7 @@ object HygrometerInstrument : InstrumentForecast() {
         pivot(midX, pivotY)
         text("${weather.humidity}%", midX, figureBase, 70f, card.width() - 40f, step = 200, align = Paint.Align.CENTER, maxCap = figureBase - pivotY - 18f, role = TextRole.FIGURE)
         if (titled) text("Humidity", midX, labelBase, 23f, card.width() - 30f, soft, align = Paint.Align.CENTER)
-        if (felt) text("Feels ${WeatherKit.deg(s, weather.feelsLike)}", midX, feltBase, 25f, card.width() - 30f, step = 100, align = Paint.Align.CENTER)
+        if (felt) text("Feels ${s.temperature(weather.feelsLike)}", midX, feltBase, 25f, card.width() - 30f, step = 100, align = Paint.Align.CENTER)
     }
 }
 
@@ -367,9 +359,7 @@ object BarometerInstrument : InstrumentForecast() {
     private const val HIGH = 1060f
 
     override fun InstrumentKit.forecast(weather: WeatherState) {
-        val imperial = WeatherKit.fahrenheit(s)
-        val figure = if (imperial) String.format(Locale.getDefault(), "%.2f", weather.pressureHpa * 0.02953f) else "${weather.pressureHpa.roundToInt()}"
-        val unit = if (imperial) "inHg" else "hPa"
+        val (figure, unit) = s.pressure(weather.pressureHpa)
         if (oneRow) return reading(figure, "Air pressure", unit)
         val r = min(w, h) / 2f - InstrumentKit.EDGE
         disc(midX, midY, r)

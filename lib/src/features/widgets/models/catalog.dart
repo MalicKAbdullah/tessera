@@ -14,6 +14,8 @@ class Catalog {
     required this.accent,
     required this.categories,
     required this.designs,
+    this.formats = const [],
+    this.place,
   });
 
   final List<FontInfo> fonts;
@@ -28,6 +30,13 @@ class Catalog {
   final Color accent;
   final List<CategoryInfo> categories;
   final List<DesignInfo> designs;
+
+  /// The formats set once for the whole app, each with the app's value when the
+  /// catalog was read as its default (see formatsProvider).
+  final List<ChoiceToggle> formats;
+
+  /// The app's place when the catalog was read (see appPlaceProvider).
+  final City? place;
 
   DesignInfo design(String id) => designs.firstWhere((d) => d.id == id);
   FontInfo font(String key) => fonts.firstWhere((f) => f.key == key);
@@ -72,6 +81,14 @@ class Catalog {
       for (final d in json['designs'] as List<dynamic>)
         DesignInfo.fromJson(d as Map<String, dynamic>),
     ],
+    formats: [
+      for (final f in json['formats'] as List<dynamic>)
+        ToggleInfo.fromJson(f as Map<String, dynamic>) as ChoiceToggle,
+    ],
+    place: switch (json['place']) {
+      final Map<String, dynamic> place => City.fromJson(place),
+      _ => null,
+    },
   );
 }
 
@@ -215,6 +232,9 @@ class SwitchToggle extends ToggleInfo {
 class ChoiceToggle extends ToggleInfo {
   const ChoiceToggle(super.key, super.label, this.options, this.defaultValue);
 
+  /// A widget's value of a format while it words it as the rest of the app.
+  static const sameAsApp = 'app';
+
   /// value -> label, in display order.
   final Map<String, String> options;
   final String defaultValue;
@@ -234,6 +254,7 @@ class DesignInfo {
     this.asks = const [],
     this.access,
     this.takesEveryTap = false,
+    this.formats = const {},
   });
 
   /// The collection whose surface and text colour belong to the theme, with
@@ -258,6 +279,9 @@ class DesignInfo {
   /// for the user to choose.
   final bool takesEveryTap;
 
+  /// The keys of the formats the design shows (see [Catalog.formats]).
+  final Set<String> formats;
+
   bool get isThemed => collection == instrumentCollection;
 
   SizeInfo size(String id) => sizes.firstWhere((s) => s.id == id);
@@ -275,6 +299,7 @@ class DesignInfo {
     blurb: json['blurb'] as String,
     motion: json['motion'] as String?,
     takesEveryTap: json['takesEveryTap'] as bool,
+    formats: {...(json['formats'] as List<dynamic>).cast<String>()},
     sizes: [
       for (final s in json['sizes'] as List<dynamic>)
         SizeInfo.fromJson(s as Map<String, dynamic>),

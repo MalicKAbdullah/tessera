@@ -13,7 +13,6 @@ import com.malickabdullah.tessera.data.PhotoMath
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Toggle
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -59,15 +58,14 @@ internal object PhotoKit {
         return photos[PhotoMath.rotation(period(s, choice) + offset, photos.size)]
     }
 
-    fun date(photo: Photo): String =
-        DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()).format(photo.date).uppercase(Locale.getDefault())
+    fun date(s: SceneInputs, photo: Photo): String = s.date(photo.date, year = true).uppercase(Locale.getDefault())
 
     /** The caption the toggle asks for; "Caption" falls back to the date until the user writes one. */
     fun caption(s: SceneInputs, photo: Photo?): String? {
         if (photo == null) return null
         return when (s.choice("caption")) {
-            "text" -> s.data.photos.caption.ifBlank { date(photo) }
-            "date" -> date(photo)
+            "text" -> s.data.photos.caption.ifBlank { date(s, photo) }
+            "date" -> date(s, photo)
             else -> null
         }
     }

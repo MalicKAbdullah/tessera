@@ -12,8 +12,12 @@ New widgets start in **Instrument**: clocks, gauges, dials and paper drawn as re
 - A widget is redrawn only when what it shows has changed, checked about once a minute while the screen is on.
 - Battery widgets redraw when power connects and when the phone wakes.
 - Network speed updates every two seconds, only after you switch Live on, and stops with the screen.
-- Weather comes from [Open-Meteo](https://open-meteo.com) about once an hour. Sun times use the city's own clock.
+- Weather comes from [Open-Meteo](https://open-meteo.com) about once an hour. Sun times use the place's own clock.
 - After a restart, an update, or a time zone or language change, every widget is redrawn without opening the app.
+
+## Set once
+
+The app holds one place and one choice of hour format, date format, week start and units. A widget follows them unless its own settings say otherwise.
 
 ## Style
 

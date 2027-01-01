@@ -5,16 +5,13 @@ import android.graphics.RectF
 import com.malickabdullah.tessera.designs.instrument.Extra
 import com.malickabdullah.tessera.designs.instrument.InstrumentDesign
 import com.malickabdullah.tessera.designs.instrument.InstrumentKit
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
-import com.malickabdullah.tessera.engine.Toggle
 import com.malickabdullah.tessera.engine.WidgetAction
 import com.malickabdullah.tessera.engine.mix
-import java.time.DayOfWeek
-import java.time.format.DateTimeFormatter
-import java.time.temporal.TemporalAdjusters
 import kotlin.math.min
 
 /**
@@ -27,6 +24,7 @@ object HabitSwitchesInstrument : InstrumentDesign() {
     override val name = "Habit switches"
     override val blurb = "A switch a day; tap today's when it is done."
     override val sizes = listOf(SizeClass.WIDE)
+    override val formats = setOf(Format.WEEK)
     override val options = listOf(habitChoice, Extra.label, Extra.weekTotal)
     override val signals = setOf(Signal.MARKS)
 
@@ -37,7 +35,7 @@ object HabitSwitchesInstrument : InstrumentDesign() {
         val title = habitChoice.options.first { it.first == habit }.second
         val done = s.habitDays()
         val today = s.now.toLocalDate()
-        val week = (0L..6L).map { today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).plusDays(it) }
+        val week = (0L..6L).map { s.weekStart(today).plusDays(it) }
         val card = card()
         val titled = s.flag(Extra.label.key)
         val totalled = s.flag(Extra.weekTotal.key)
@@ -67,7 +65,7 @@ object HabitSwitchesInstrument : InstrumentDesign() {
             } else {
                 dot(x, slot.centerY(), min(half, slot.height() / 2f), if (on) accent else palette.well)
             }
-            val label = day.format(DateTimeFormatter.ofPattern(if (step < 56f) "EEEEE" else "EEE"))
+            val label = s.name(day, if (step < 56f) "EEEEE" else "EEE")
             text(label, x, dayBase, 24f, step - 4f, if (day == today) ink else soft, step = if (day == today) 200 else 0, align = Paint.Align.CENTER)
             if (day == today) {
                 tap(RectF(x - step / 2f, top, x + step / 2f, h), WidgetAction.intent(s.context, WidgetAction.Kind.HABIT, habit), "Flip today's $title")

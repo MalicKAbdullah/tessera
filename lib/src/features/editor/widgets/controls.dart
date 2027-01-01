@@ -337,17 +337,22 @@ class OptionPicker<T> extends StatelessWidget {
     required this.options,
     required this.selected,
     required this.onSelected,
+    this.wraps = false,
   });
 
   final Map<T, String> options;
   final T selected;
   final ValueChanged<T> onSelected;
 
+  /// Set where the labels must be read whole, which a track's segments cannot
+  /// promise.
+  final bool wraps;
+
   static const _maxOnTrack = 5;
 
   @override
   Widget build(BuildContext context) {
-    if (options.length <= _maxOnTrack) {
+    if (!wraps && options.length <= _maxOnTrack) {
       return PillSelector(
         options: options,
         selected: selected,

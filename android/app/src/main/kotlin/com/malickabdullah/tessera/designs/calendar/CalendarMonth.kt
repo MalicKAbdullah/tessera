@@ -11,7 +11,7 @@ import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
 import com.malickabdullah.tessera.engine.WidgetDesign
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import java.time.DayOfWeek
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -24,8 +24,9 @@ object CalendarMonth : WidgetDesign {
     override val name = "Month Grid"
     override val blurb = "The whole month with today ringed and a dot under every day that has events."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.TIME, Format.WEEK)
     override val defaults = Style.of("grotesk", 500, text = 0xFFF2F3F5, accent = 0xFFD4FF3A, background = 0xFF111214, padding = 14f)
-    override val toggles = listOf(hourFormatToggle, Toggle.Switch("weekends", "Dim weekends", true))
+    override val toggles = listOf(Toggle.Switch("weekends", "Dim weekends", true))
     override val signals = setOf(Signal.CALENDAR)
 
     override fun liveKey(scene: SceneInputs) = CalendarKit.key(scene)
@@ -52,7 +53,7 @@ object CalendarMonth : WidgetDesign {
     private fun grid(s: Scene, r: RectF, header: Boolean) {
         val today = s.now.toLocalDate()
         val month = YearMonth.from(today)
-        val weeks = CalendarMath.monthGrid(month, CalendarKit.firstDay)
+        val weeks = CalendarMath.monthGrid(month, s.firstDayOfWeek)
         val days = CalendarMath.eventDays(s.data.calendar.events, s.now.zone)
         var top = r.top
         if (header) {
@@ -63,7 +64,7 @@ object CalendarMonth : WidgetDesign {
         }
         val cw = r.width() / 7f
         val labelH = 13f * s.k
-        val labels = CalendarMath.weekdays(CalendarKit.firstDay)
+        val labels = CalendarMath.weekdays(s.firstDayOfWeek)
         labels.forEachIndexed { i, d ->
             val p = CalendarKit.mono(s, 7.5f, s.ink(if (weekend(d)) 0.3f else 0.45f), Paint.Align.CENTER, tracking = 0.05f)
             s.canvas.drawText(CalendarKit.weekday(d, TextStyle.NARROW).uppercase(), r.left + cw * (i + 0.5f), top + 8f * s.k, p)

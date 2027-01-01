@@ -3,6 +3,7 @@ package com.malickabdullah.tessera.designs.photo
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.RectF
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
@@ -20,6 +21,7 @@ object PhotoDuotone : WidgetDesign {
     override val name = "Duotone"
     override val blurb = "A two-ink poster: shadows in the surface colour, highlights in your accent."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.DATE)
     override val defaults = Style.of("condensed", 700, text = 0xFFF3F0FF, accent = 0xFF5CE1E6, background = 0xFF1B1035, padding = 14f)
     override val toggles = listOf(PhotoKit.showToggle, PhotoKit.captionToggle("date"), Toggle.Switch("grain", "Film grain", true))
     override val signals = setOf(Signal.CONTENT)
@@ -63,7 +65,7 @@ object PhotoDuotone : WidgetDesign {
         }
         if (photo != null && s.choice("caption") == "text" && s.data.photos.caption.isNotBlank()) {
             val meta = s.paint(max(7f, 9f * s.k), s.ink(0.8f), font = "mono", weight = 500, tracking = 0.12f)
-            s.canvas.drawText(PhotoKit.date(photo), b.left, b.bottom - meta.fontMetrics.descent, meta)
+            s.canvas.drawText(PhotoKit.date(s, photo), b.left, b.bottom - meta.fontMetrics.descent, meta)
         }
     }
 }

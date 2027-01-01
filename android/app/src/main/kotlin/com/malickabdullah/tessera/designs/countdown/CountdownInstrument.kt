@@ -13,14 +13,13 @@ import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.TextRole
 import com.malickabdullah.tessera.engine.mix
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import com.malickabdullah.tessera.engine.Format
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
 /** A date with its year only where that is not this one. */
-private fun short(date: LocalDate, today: LocalDate): String =
-    date.format(DateTimeFormatter.ofPattern(if (date.year == today.year) "d MMM" else "d MMM yyyy"))
+private fun InstrumentKit.short(date: LocalDate, today: LocalDate): String = s.date(date, year = date.year != today.year)
 
 private fun unit(days: Long) = when {
     days == 1L -> "day to go"
@@ -37,6 +36,7 @@ object CountdownCounterInstrument : InstrumentDesign() {
     override val name = "Day counter"
     override val blurb = "The days to your date on a mechanical counter."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE)
+    override val formats = setOf(Format.DATE)
     override val options = listOf(Extra.label, Extra.date)
     override val signals = setOf(Signal.CONTENT)
 
@@ -117,6 +117,7 @@ object CountdownBoardInstrument : InstrumentDesign() {
     override val name = "Departure board"
     override val blurb = "All your dates in order, with the days to each."
     override val sizes = listOf(SizeClass.WIDE)
+    override val formats = setOf(Format.DATE)
     override val asks = listOf(ContentField.DATE, ContentField.EVENTS)
     override val options = listOf(Extra.date)
     override val signals = setOf(Signal.CONTENT)

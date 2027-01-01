@@ -1,5 +1,6 @@
 package com.malickabdullah.tessera.designs.weather
 
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.designs.classic.caption
 import com.malickabdullah.tessera.designs.classic.classicStyle
 import com.malickabdullah.tessera.designs.classic.heroText
@@ -18,6 +19,7 @@ object WeatherClassic : WidgetDesign {
     override val name = "Classic Conditions"
     override val blurb = "Temperature and conditions for your city, with how fresh the reading is."
     override val sizes = listOf(SizeClass.WIDE)
+    override val formats = setOf(Format.UNITS)
     override val defaults = classicStyle
     override val signals = setOf(Signal.WEATHER, Signal.CONTENT)
 
@@ -42,8 +44,8 @@ object WeatherClassic : WidgetDesign {
             }
             else -> {
                 s.label(city.name)
-                s.heroText("${w.temperature.toInt()}°")
-                s.caption("${w.condition} · feels ${w.feelsLike.toInt()}° · ${ago(Duration.between(w.fetchedAt, s.now.toInstant()))}")
+                s.heroText("${s.degrees(w.temperature).toInt()}°")
+                s.caption("${w.condition} · feels ${s.degrees(w.feelsLike).toInt()}° · ${ago(Duration.between(w.fetchedAt, s.now.toInstant()))}")
             }
         }
     }

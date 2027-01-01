@@ -16,7 +16,6 @@ import com.malickabdullah.tessera.engine.mix
 import com.malickabdullah.tessera.engine.withAlpha
 import java.time.Duration
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
@@ -25,7 +24,6 @@ import kotlin.math.sin
 internal enum class Layer { ALL, STILL, MOVING }
 
 internal object WeatherKit {
-    val unitsToggle = Toggle.Choice("units", "Units", listOf("c" to "°C and km/h", "f" to "°F and mph"), "c")
     val motionToggle = Toggle.Switch("motion", "Animated sky", true)
 
     const val MOTION = "Rain falls, snow drifts, sun rays turn and lightning flickers in the condition glyph."
@@ -34,9 +32,7 @@ internal object WeatherKit {
     const val FRAMES = 4
     const val FRAME_MS = 450
 
-    fun fahrenheit(s: SceneInputs) = s.choice(unitsToggle.key) == "f"
 
-    fun deg(s: SceneInputs, celsius: Float) = "${WeatherMath.degrees(celsius, fahrenheit(s))}°"
 
     fun ageMinutes(s: SceneInputs, w: WeatherState) = max(0L, Duration.between(w.fetchedAt, s.now.toInstant()).toMinutes())
 
@@ -72,11 +68,7 @@ internal object WeatherKit {
         return !time.isBefore(day.sunrise) && time.isBefore(day.sunset)
     }
 
-    fun hourLabel(s: SceneInputs, time: LocalDateTime): String =
-        if (s.use24h) time.format(DateTimeFormatter.ofPattern("HH")) else time.format(DateTimeFormatter.ofPattern("ha")).lowercase()
-
-    fun clockLabel(s: SceneInputs, time: LocalDateTime): String =
-        time.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH:mm" else "h:mm a"))
+    fun hourLabel(s: SceneInputs, time: LocalDateTime): String = s.time(time, "ha", "HH").lowercase()
 
     fun mono(s: Scene, size: Float, color: Int, align: Paint.Align = Paint.Align.LEFT, tracking: Float = 0.12f) =
         s.label(size, color, align, tracking = tracking)

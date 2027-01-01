@@ -4,6 +4,7 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.designs.Kit
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
@@ -20,6 +21,7 @@ object BatteryCell : WidgetDesign {
     override val name = "Dot Cell"
     override val blurb = "A battery drawn in dots that light column by column, with a dot-matrix percentage."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE)
+    override val formats = setOf(Format.UNITS)
     override val defaults = Style.of("dot", 700, text = 0xFFF0F0F0, accent = 0xFFC6F432, background = 0xFF0D0D0D)
     override val signals = setOf(Signal.BATTERY)
     override val motion = "While charging, the next columns of cells fill in a loop."

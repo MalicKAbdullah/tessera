@@ -5,6 +5,9 @@ import 'package:core_update/core_update.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/providers/widget_providers.dart';
+import '../widgets/widgets/format_pickers.dart';
+import '../widgets/widgets/location_control.dart';
 import 'settings_providers.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -29,6 +32,19 @@ class SettingsScreen extends ConsumerWidget {
               AppearanceSetting(controller: ref.watch(appearanceProvider)),
             ],
           ),
+          const _Gap(),
+          const SectionHeader(title: 'Location'),
+          const _Card(child: _AppPlace()),
+          const _Gap(),
+          const SectionHeader(title: 'Formats'),
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: Text(
+              'Used by every widget, unless you change one in its own settings',
+              style: AppTextStyles.bodySmall.copyWith(color: c.textSecondary),
+            ),
+          ),
+          const _Card(child: _AppFormats()),
           const _Gap(),
           const SectionHeader(title: 'Updates and about'),
           RowGroup(
@@ -69,8 +85,11 @@ class SettingsScreen extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.md),
                 Text(
                   'Your widgets, photos and notes stay on this device. The '
-                  'app goes online only for weather widgets\' forecasts and '
-                  'the optional update check.',
+                  'app goes online only for weather forecasts, place '
+                  'searches and the optional update check. Your location is '
+                  'used only when you tap Use my location, and again when you '
+                  'open Tessera while it is your app\'s place. It is rounded '
+                  'to about 1 km and sent only to the weather service.',
                   style: AppTextStyles.bodySmall.copyWith(
                     color: c.textSecondary,
                   ),
@@ -102,6 +121,44 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Controls in the card the settings' rows sit in.
+class _Card extends StatelessWidget {
+  const _Card({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => RowGroup(
+    children: [
+      Padding(padding: const EdgeInsets.all(AppSpacing.md), child: child),
+    ],
+  );
+}
+
+class _AppPlace extends ConsumerWidget {
+  const _AppPlace();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => LocationControl(
+    place: ref.watch(appPlaceProvider),
+    onPicked: ref.read(appPlaceProvider.notifier).choose,
+    onRenamed: ref.read(appPlaceProvider.notifier).rename,
+  );
+}
+
+class _AppFormats extends ConsumerWidget {
+  const _AppFormats();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final chosen = ref.watch(formatsProvider);
+    return FormatPickers(
+      formats: ref.watch(catalogProvider).formats,
+      selected: (f) => chosen[f.key]!,
+      onSelected: (f, v) => ref.read(formatsProvider.notifier).choose(f.key, v),
     );
   }
 }

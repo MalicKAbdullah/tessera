@@ -13,7 +13,7 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
-import com.malickabdullah.tessera.engine.dateFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import kotlin.math.min
 
 object CountdownTicket : WidgetDesign {
@@ -22,8 +22,9 @@ object CountdownTicket : WidgetDesign {
     override val name = "Boarding Pass"
     override val blurb = "A ticket for the trip ahead: event, date, a route line that fills as the day nears, and a tear-off stub with the days left."
     override val sizes = listOf(SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.DATE)
     override val defaults = Style.of("condensed", 500, text = 0xFF16171A, accent = 0xFF2F5BD8, background = 0xFFEEF0F3, radius = 22f)
-    override val toggles = listOf(countModeToggle, dateFormatToggle)
+    override val toggles = listOf(countModeToggle)
     override val signals = setOf(Signal.CONTENT)
 
     override fun liveKey(scene: SceneInputs) = scene.now.toLocalDate().toString()
@@ -79,7 +80,7 @@ object CountdownTicket : WidgetDesign {
         val routeY = titleTop + titleH + 12f
         route(s, v, RectF(r.left, routeY - 8f, r.right, routeY + 8f))
 
-        val fields = listOf("DATE" to (if (tall) s.short(v.target) else s.dayMonth(v.target)).uppercase(), "DAY" to v.target.weekday(), (if (v.countUp) "SINCE" else "STATUS") to statusWord(v))
+        val fields = listOf("DATE" to (if (tall) s.short(v.target) else s.dayMonth(v.target)).uppercase(), "DAY" to s.weekday(v.target), (if (v.countUp) "SINCE" else "STATUS") to statusWord(v))
         // Fields sit on the bottom edge, leaving the title and route their room.
         val fieldY = if (tall) r.bottom - 30f * s.k else r.bottom - 26f
         val colW = r.width() / fields.size

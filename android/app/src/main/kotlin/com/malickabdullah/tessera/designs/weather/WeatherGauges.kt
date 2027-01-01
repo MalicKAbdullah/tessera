@@ -4,6 +4,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.SweepGradient
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.data.WeatherState
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
@@ -23,8 +24,8 @@ object WeatherGauges : WidgetDesign {
     override val name = "Instruments"
     override val blurb = "A wind compass, UV dial and humidity ring side by side; pressure and gusts join them on 4×4."
     override val sizes = listOf(SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.UNITS)
     override val defaults = Style.of("grotesk", 500, text = 0xFFECECEA, accent = 0xFF7FD1FF, background = 0xFF0F1012)
-    override val toggles = listOf(WeatherKit.unitsToggle)
     override val signals = setOf(Signal.WEATHER, Signal.CONTENT)
 
     private const val START = 135f
@@ -101,7 +102,7 @@ object WeatherGauges : WidgetDesign {
             close()
         }
         s.canvas.drawPath(arrow, s.fill(s.ink(0.25f, s.accent)))
-        val speed = WeatherMath.speed(w.windKmh, WeatherKit.fahrenheit(s)).split(" ")
+        val speed = s.speed(w.windKmh).split(" ")
         val num = s.paint(rad * 0.46f, s.text, align = Paint.Align.CENTER)
         s.canvas.drawCircle(cx, cy, rad * 0.4f, s.fill(s.style.bg.color))
         s.textMid(speed[0], cx, cy - rad * 0.06f, num)
@@ -166,7 +167,6 @@ object WeatherGauges : WidgetDesign {
 
     private fun gusts(s: Scene, w: WeatherState, r: RectF) {
         val (cx, cy, rad) = frame(s, r, "GUSTS")
-        val f = WeatherKit.fahrenheit(s)
         val max = 100f
         val bars = 9
         val bw = rad * 1.6f / bars
@@ -176,7 +176,7 @@ object WeatherGauges : WidgetDesign {
             val on = w.gustsKmh >= max * i / bars
             s.canvas.drawLine(x, cy + rad * 0.55f, x, cy + rad * 0.55f - hgt, s.stroke(if (on) s.accent else s.ink(0.12f), bw * 0.55f))
         }
-        s.textMid(WeatherMath.speed(w.gustsKmh, f), cx, cy + rad * 0.85f, s.paint(rad * 0.26f, s.text, align = Paint.Align.CENTER))
+        s.textMid(s.speed(w.gustsKmh), cx, cy + rad * 0.85f, s.paint(rad * 0.26f, s.text, align = Paint.Align.CENTER))
     }
 
     private fun feels(s: Scene, w: WeatherState, r: RectF) {
@@ -189,7 +189,7 @@ object WeatherGauges : WidgetDesign {
         val t = ((w.feelsLike + 10f) / 50f).coerceIn(0.05f, 1f)
         s.canvas.drawRoundRect(RectF(tube.left, bottom - (bottom - top) * t, tube.right, bottom), bulbR, bulbR, s.fill(s.accent))
         s.canvas.drawCircle(cx, bottom + bulbR * 0.6f, bulbR, s.fill(s.accent))
-        s.textMid(WeatherKit.deg(s, w.feelsLike), cx + rad * 0.55f, cy, s.paint(rad * 0.34f, s.text, align = Paint.Align.CENTER))
-        s.textMid(WeatherKit.deg(s, w.temperature), cx - rad * 0.55f, cy, s.paint(rad * 0.24f, s.ink(0.45f), align = Paint.Align.CENTER))
+        s.textMid(s.temperature(w.feelsLike), cx + rad * 0.55f, cy, s.paint(rad * 0.34f, s.text, align = Paint.Align.CENTER))
+        s.textMid(s.temperature(w.temperature), cx - rad * 0.55f, cy, s.paint(rad * 0.24f, s.ink(0.45f), align = Paint.Align.CENTER))
     }
 }

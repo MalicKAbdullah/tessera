@@ -18,8 +18,8 @@ import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.luminance
 import com.malickabdullah.tessera.engine.withAlpha
 import java.time.Instant
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -30,11 +30,6 @@ internal object SkyKit {
     const val GOLD = 0xFFF3D36A.toInt()
     const val BLUE = 0xFF5C7FE6.toInt()
     private const val MOON = 0xFFEDE9DF.toInt()
-
-    // Built per use: the process outlives a system locale change.
-    private val h24: DateTimeFormatter get() = DateTimeFormatter.ofPattern("HH:mm")
-    private val h12: DateTimeFormatter get() = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
-    val dayMonth: DateTimeFormatter get() = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
 
     fun light(altitude: Double): Light = when {
         altitude >= SunAltitude.GOLDEN_TOP -> Light.DAY
@@ -53,23 +48,22 @@ internal object SkyKit {
     /** Redraw key for designs that mark "now" on the day: place, local date and a [stepMinutes] bucket. */
     fun key(s: SceneInputs, stepMinutes: Int): String {
         val p = s.data.skyPlace
-        return "${p?.latitude},${p?.longitude}|${s.now.toLocalDate()}|${(s.now.hour * 60 + s.now.minute) / stepMinutes}|${s.now.zone.id}"
+        return "${p?.latitude},${p?.longitude}|${s.now.toLocalDate()}|${(s.now.hour * 60 + s.now.minute) / stepMinutes}|${s.now.zone.id}|${p?.zone}"
     }
 
-    fun time(s: Scene, t: Instant?): String =
-        t?.atZone(s.now.zone)?.format(if (s.use24h) h24 else h12)?.lowercase() ?: "—"
+    /** The clock sun times are told on: the city's, or the phone's where the city's is unknown. */
+    fun zone(s: SceneInputs): ZoneId = s.data.skyPlace?.zone ?: s.now.zone
 
-    /** Position of [t] across the local day, 0 at midnight. */
-    fun dayFraction(s: Scene, t: Instant): Float {
-        val z = t.atZone(s.now.zone)
-        return (z.hour * 60 + z.minute + z.second / 60f) / 1440f
-    }
+    fun local(s: SceneInputs): ZonedDateTime = s.now.withZoneSameInstant(zone(s))
 
-    fun nowFraction(s: Scene): Float = (s.now.hour * 60 + s.now.minute) / 1440f
+    fun time(s: Scene, t: Instant?, zone: ZoneId = zone(s)): String =
+        t?.let { s.time(it.atZone(zone)).lowercase() } ?: "—"
 
-    /** Sun altitude every [stepMinutes] from local midnight to the next, inclusive. */
-    fun altitudes(s: Scene, place: SkyPlace, stepMinutes: Int = 5): List<Double> {
-        val midnight = s.now.toLocalDate().atStartOfDay(s.now.zone).toInstant()
+    fun nowFraction(now: ZonedDateTime): Float = (now.hour * 60 + now.minute) / 1440f
+
+    /** Sun altitude every [stepMinutes] from midnight on the clock of [now] to the next, inclusive. */
+    fun altitudes(now: ZonedDateTime, place: SkyPlace, stepMinutes: Int = 5): List<Double> {
+        val midnight = now.toLocalDate().atStartOfDay(now.zone).toInstant()
         return (0..1440 / stepMinutes).map {
             Astronomy.sunPosition(midnight.plusSeconds(it * stepMinutes * 60L), place.latitude, place.longitude).altitude
         }

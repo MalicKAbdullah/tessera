@@ -1,8 +1,8 @@
 package com.malickabdullah.tessera.designs.battery
 
-import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
@@ -21,6 +21,7 @@ object BatteryNumeric : WidgetDesign {
     override val name = "Big Numeric"
     override val blurb = "A towering condensed percentage over a liquid fill that rises with your charge."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE)
+    override val formats = setOf(Format.UNITS)
     override val defaults = Style.of("condensed", 700, text = 0xFF111111, accent = 0xFFD4FF3A, background = 0xFFEEF0F3)
     override val signals = setOf(Signal.BATTERY)
     override val motion = "While charging, the surface of the fill ripples."

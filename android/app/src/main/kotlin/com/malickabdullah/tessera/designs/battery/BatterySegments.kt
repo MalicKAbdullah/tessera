@@ -2,6 +2,7 @@ package com.malickabdullah.tessera.designs.battery
 
 import android.graphics.Paint
 import android.graphics.RectF
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
@@ -19,6 +20,7 @@ object BatterySegments : WidgetDesign {
     override val name = "Segments"
     override val blurb = "Ten-segment bar with temperature, health, voltage and power source."
     override val sizes = listOf(SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.UNITS)
     override val defaults = Style.of("mono", 500, text = 0xFFE9EDE4, accent = 0xFFD4FF3A, background = 0xFF121412)
     override val signals = setOf(Signal.BATTERY)
     override val motion = "While charging, the next segment breathes."
@@ -82,7 +84,7 @@ object BatterySegments : WidgetDesign {
     private fun drawSpecs(s: Scene, r: RectF) {
         val bat = s.data.battery
         val items = listOf(
-            "TEMP" to "%.1f°C".format(bat.temperatureC),
+            "TEMP" to s.sensorTemperature(bat.temperatureC),
             "HEALTH" to bat.health,
             "VOLTS" to "%.2f".format(bat.voltageMv / 1000f),
             "SOURCE" to if (bat.plug.name == "NONE") "—" else bat.plug.label,

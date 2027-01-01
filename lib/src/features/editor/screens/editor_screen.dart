@@ -14,6 +14,7 @@ import '../../widgets/models/catalog.dart';
 import '../../widgets/models/widget_content.dart';
 import '../../widgets/models/widget_style.dart';
 import '../../widgets/providers/widget_providers.dart';
+import '../../widgets/widgets/format_pickers.dart';
 import '../../widgets/widgets/native_preview.dart';
 import '../widgets/access_controls.dart';
 import '../widgets/content_controls.dart';
@@ -244,6 +245,8 @@ class _EditorState extends ConsumerState<_Editor>
         _ThemeControls(target: widget.target, design: design),
       if (options.isNotEmpty)
         _ToggleControls(target: widget.target, toggles: options),
+      if (design.formats.isNotEmpty)
+        _FormatControls(target: widget.target, design: design),
       _TypeControls(target: widget.target),
       if (design.isThemed) ...[
         Section(
@@ -463,6 +466,37 @@ class _Choice extends ConsumerWidget {
       ),
     ],
   );
+}
+
+/// A widget's own wording of the formats its design shows.
+class _FormatControls extends ConsumerWidget {
+  const _FormatControls({required this.target, required this.design});
+  final EditTarget target;
+  final DesignInfo design;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final style = ref.watch(styleProvider(target));
+    final app = ref.watch(formatsProvider);
+    return Section(
+      title: 'Formats',
+      child: FormatPickers(
+        formats: [
+          for (final f in ref.watch(catalogProvider).formats)
+            if (design.formats.contains(f.key))
+              ChoiceToggle(f.key, f.label, {
+                ChoiceToggle.sameAsApp:
+                    'Same as app (${f.options[app[f.key]]})',
+                ...f.options,
+              }, ChoiceToggle.sameAsApp),
+        ],
+        selected: (f) => style.toggles[f.key] as String? ?? f.defaultValue,
+        onSelected: (f, v) => ref
+            .read(styleProvider(target).notifier)
+            .update((s) => s.withToggle(f.key, v)),
+      ),
+    );
+  }
 }
 
 class _TypeControls extends ConsumerWidget {

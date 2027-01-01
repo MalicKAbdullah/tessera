@@ -10,6 +10,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import com.malickabdullah.tessera.data.AppPlace
 import com.malickabdullah.tessera.R
 import com.malickabdullah.tessera.data.ContentKind
 import com.malickabdullah.tessera.data.Data
@@ -41,7 +42,7 @@ object PickerPreviews {
             .filter { it.generatedPreviewCategories and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0 }
             .map { it.provider.className }
             .toSet()
-        val app = "${context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode}|${AccentChoice.get(context)}"
+        val app = "${context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode}|${AccentChoice.get(context)}|${Format.all(context).values.joinToString()}|${AppPlace.get(context)}"
         return Slots.filled.associateWith { edition(app, it, data.of(Engine.showcase(context, it.category))) }
             .filter { (slot, edition) -> slot.provider.name !in held || sent.getString(slot.provider.name, null) != edition }
     }

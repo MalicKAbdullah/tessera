@@ -11,7 +11,6 @@ import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.TextRole
-import java.time.format.DateTimeFormatter
 
 /** Today as the top sheet of a tear-off pad. */
 object CalendarTearInstrument : InstrumentDesign() {
@@ -27,8 +26,8 @@ object CalendarTearInstrument : InstrumentDesign() {
     override fun InstrumentKit.draw() {
         val edge = InstrumentKit.EDGE
         val pad = RectF(edge + 6f, edge + 10f, w - edge - 6f, h - edge - 14f)
-        val month = if (s.flag(Extra.month.key)) s.now.format(DateTimeFormatter.ofPattern("MMMM")) else null
-        val weekday = if (s.flag(Extra.weekday.key)) s.now.format(DateTimeFormatter.ofPattern("EEEE")) else null
+        val month = if (s.flag(Extra.month.key)) s.name(s.now, "MMMM") else null
+        val weekday = if (s.flag(Extra.weekday.key)) s.name(s.now, "EEEE") else null
         if (oneRow) return reading("${s.now.dayOfMonth}", joined(weekday, month))
         // The sheets still to be torn off.
         face(RectF(pad.left + 16f, pad.bottom - 40f, pad.right - 16f, pad.bottom + 16f))

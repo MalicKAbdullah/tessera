@@ -25,7 +25,7 @@ Tessera is a free, open-source set of home screen widgets for Android. Put a clo
 ## Features
 
 - **Time**: flip clock, dial, digital, world clocks, station clock, word clock and next alarm.
-- **Weather**: temperature, the week ahead, rain, wind, UV, humidity, pressure and air quality for a city you type.
+- **Weather**: temperature, the week ahead, rain, wind, UV, humidity, pressure and air quality for a city you search or for where you are.
 - **Sun and moon**: sunrise, sunset, golden hour and the moon tonight.
 - **Calendar and dates**: today, the month, your next event and days left to a date.
 - **Phone and network**: battery, connected earbuds or watch, storage, memory, live speed, data used and signal.
@@ -33,6 +33,7 @@ Tessera is a free, open-source set of home screen widgets for Android. Put a clo
 - **Habits and health**: habits, steps and glasses of water, with buttons that work from the home screen.
 - **Music, notes and photos**: player controls, checklists, notes, quotes (the built-in set or your own) and framed photos.
 - **Your tap**: a widget opens its editor, a page of your phone or any app you choose.
+- **Set once**: your place, hour format, date format, first day of the week and units, for every widget. Any one widget can still differ.
 - **One look**: pick one accent colour, light or dark, and every widget matches. Each can still have its own font, weight and size, and you can switch off the extra lines.
 - **Easy on the battery**: widgets redraw when something changes, and rest while the screen is off.
 
@@ -55,20 +56,23 @@ Tessera is a free, open-source set of home screen widgets for Android. Put a clo
 
 ## Privacy and permissions
 
-Your widget designs, notes, dates, habits, cities, photos, last forecast and battery history stay on the phone, encrypted with AES-256-GCM. Android cloud backup and device transfer are switched off. Calendar events, notifications, steps and app use are read on the phone to draw a widget, and are never sent anywhere.
+Your widget designs, notes, dates, habits, places, photos, last forecast and battery history stay on the phone, encrypted with AES-256-GCM. Android cloud backup and device transfer are switched off. Calendar events, notifications, steps and app use are read on the phone to draw a widget, and are never sent anywhere.
 
 Network requests:
 
-- When you search for a city, the text you type goes to Open-Meteo.
-- While a weather widget is on your home screen, Tessera asks Open-Meteo for that city's forecast or air quality about once an hour. It sends the city's coordinates, not yours.
+- When you search for a place, the text you type goes to Open-Meteo.
+- While a weather widget is on your home screen, Tessera asks Open-Meteo for that place's forecast or air quality about once an hour. It sends the place's coordinates.
 - Tessera asks `api.github.com` for the latest version when the app opens. You can switch this off.
 - It downloads an update only when you tap to update.
 
 There are no accounts, ads, analytics or crash reporting.
 
+Location: Tessera reads it only when you tap Use my location, and again when you open Tessera while "my location" is the app's place. It is rounded to about 1 km and sent only to the weather service. It is never read in the background or by a widget.
+
 | Permission | Why | Optional |
 | --- | --- | --- |
-| Internet | Weather, air quality and updates | Used only for those |
+| Internet | Weather, air quality, place search and updates | Used only for those |
+| Approximate location | Use my location, for weather and sun times | Yes |
 | Network and Wi-Fi state | Show your connection, signal and link speed | No |
 | Run at boot | Redraw widgets after a restart | No |
 | Exact alarms | Turn clocks on the minute, without waking the phone | No |
@@ -97,7 +101,7 @@ Yes. It is free, open source under the MIT licence, and has no ads or paid tier.
 
 ### Does Tessera need my location?
 
-No. For weather you type a city name. Tessera has no location permission.
+No. You can search for a city, area or postcode. Use my location asks for your approximate location only when you tap it.
 
 ### Do the widgets work offline?
 

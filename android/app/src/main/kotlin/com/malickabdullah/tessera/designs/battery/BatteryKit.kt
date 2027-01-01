@@ -39,7 +39,7 @@ internal object BatteryKit {
         if (b.charging) return "Charging"
         val rate = BatteryHistory.drainRate(s.data.batteryHistory)
         if (rate != null && rate < -0.2f) return "≈ ${Kit.duration((b.level / -rate * 3_600_000).toLong())} left"
-        return "%.1f°C".format(b.temperatureC)
+        return s.sensorTemperature(b.temperatureC)
     }
 
     /** When the battery is full, by the system's estimate, or empty at the rate it has drained since it was unplugged; to ten minutes. */

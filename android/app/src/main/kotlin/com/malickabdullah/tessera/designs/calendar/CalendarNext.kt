@@ -14,7 +14,7 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import java.time.format.TextStyle
 
 object CalendarNext : WidgetDesign {
@@ -24,11 +24,11 @@ object CalendarNext : WidgetDesign {
     override val name = "Next Up"
     override val blurb = "A countdown to your next event, with its time and place; the wide size cycles through what follows."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE)
+    override val formats = setOf(Format.TIME)
     override val defaults = Style.of(
         "sans", 300, text = 0xFFF4F4F2, accent = 0xFFD4FF3A, background = 0xFF17191D,
         kind = BgKind.GRADIENT, background2 = 0xFF262A31,
     )
-    override val toggles = listOf(hourFormatToggle)
     override val signals = setOf(Signal.CALENDAR)
     override val motion = "On the wide size, the events after the next one take turns every five seconds."
 
