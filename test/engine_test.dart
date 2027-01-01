@@ -187,6 +187,7 @@ void main() {
           'blurb': 'A line.',
           'motion': null,
           'takesEveryTap': true,
+          'settled': ['weight'],
           'formats': ['week'],
           'asks': ['note'],
           'access': {
@@ -240,6 +241,8 @@ void main() {
     final design = read.design('note.classic');
     expect(design.asks, [ContentField.note]);
     expect(design.takesEveryTap, isTrue);
+    expect(design.offers(StyleControl.weight), isFalse);
+    expect(design.offers(StyleControl.font), isTrue);
     expect(design.access!.points, ['one']);
     expect(design.size('small').label, '2×2');
     expect((design.toggles.first as SwitchToggle).defaultValue, isTrue);

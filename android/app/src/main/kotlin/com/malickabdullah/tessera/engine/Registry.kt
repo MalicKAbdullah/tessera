@@ -86,6 +86,7 @@ object Registry {
                         .put("blurb", d.blurb)
                         .put("motion", d.motion ?: JSONObject.NULL)
                         .put("takesEveryTap", d.takesEveryTap)
+                        .put("settled", JSONArray(d.settled.sorted().map { it.name.lowercase() }))
                         .put(
                             "sizes",
                             JSONArray(

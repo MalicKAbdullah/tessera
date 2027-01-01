@@ -18,6 +18,7 @@ import com.malickabdullah.tessera.designs.wheel
 import com.malickabdullah.tessera.designs.wheelSize
 import com.malickabdullah.tessera.engine.Access
 import com.malickabdullah.tessera.engine.Category
+import com.malickabdullah.tessera.engine.Control
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Toggle
@@ -166,6 +167,7 @@ object UptimeCounterInstrument : InstrumentDesign() {
     override val category = Category.DEVICE
     override val name = "Running counter"
     override val blurb = "How long since this phone last restarted."
+    override val settled = setOf(Control.ACCENT)
     override val sizes = listOf(SizeClass.SMALL)
     override val formats = setOf(Format.DATE)
     override val options = listOf(Extra.restarted)

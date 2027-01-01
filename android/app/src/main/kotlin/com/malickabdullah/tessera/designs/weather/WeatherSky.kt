@@ -8,6 +8,7 @@ import android.graphics.Shader
 import com.malickabdullah.tessera.data.WeatherState
 import com.malickabdullah.tessera.designs.Kit
 import com.malickabdullah.tessera.engine.Category
+import com.malickabdullah.tessera.engine.Control
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
@@ -30,6 +31,7 @@ object WeatherSky : WidgetDesign {
     override val defaults = Style.of("sans", 300, text = 0xFFFFFFFF, accent = 0xFFBFE3FF, background = 0xFF2E7BE6)
     override val toggles = listOf(WeatherKit.motionToggle)
     override val signals = setOf(Signal.WEATHER, Signal.CONTENT)
+    override val settled = setOf(Control.SURFACE)
     override val motion = WeatherKit.MOTION
 
     override fun liveKey(scene: SceneInputs): String {
@@ -76,9 +78,10 @@ object WeatherSky : WidgetDesign {
         }
     }
 
-    /** Full-bleed sky over the style's surface: a two-stop gradient, a sun or moon glow, stars at night, streaks in rain. */
+    /** Full-bleed sky as solid as the style's opacity, which is this design's surface: a two-stop gradient, a sun or moon glow, stars at night, streaks in rain. */
     private fun paintSky(s: Scene, sky: Sky, phase: Phase) {
         val (top, bottom) = WeatherMath.palette(sky, phase)
+        val layer = s.canvas.saveLayerAlpha(0f, 0f, s.w, s.h, (s.style.opacity * 255).toInt())
         s.canvas.drawRect(0f, 0f, s.w, s.h, Paint().apply {
             shader = LinearGradient(0f, 0f, 0f, s.h, top.toInt(), bottom.toInt(), Shader.TileMode.CLAMP)
         })
@@ -114,6 +117,7 @@ object WeatherSky : WidgetDesign {
         if (sky == Sky.FOG) {
             for (i in 1..4) s.canvas.drawRect(0f, s.h * (0.4f + i * 0.12f), s.w, s.h, s.fill(withAlpha(0xFFFFFFFF.toInt(), 0.05f)))
         }
+        s.canvas.restoreToCount(layer)
     }
 
     private fun temperature(s: Scene, w: WeatherState, r: RectF) {

@@ -105,6 +105,9 @@ val liveToggle = Toggle.Switch(
     access = Access.NOTIFICATIONS,
 )
 
+/** A part of [Style] the editor lets the user choose. */
+enum class Control { FONT, WEIGHT, SIZE, SPACING, TEXT, ACCENT, SURFACE, OPACITY, CORNERS, PADDING }
+
 /**
  * One widget design. Register it in [Registry] and it appears in the gallery,
  * the pin flow and the configure screen with no other wiring.
@@ -120,6 +123,9 @@ interface WidgetDesign {
 
     /** The formats the design words something in; the editor offers these and no other. */
     val formats: Set<Format> get() = emptySet()
+
+    /** What would change nothing here because the design settles it itself; the editor leaves these out. */
+    val settled: Set<Control> get() = emptySet()
     val signals: Set<Signal> get() = emptySet()
     val collection: WidgetCollection get() = WidgetCollection.CLASSIC
     val cadence: Cadence get() = Cadence.RELAXED

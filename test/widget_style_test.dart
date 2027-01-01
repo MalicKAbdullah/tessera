@@ -149,6 +149,7 @@ void main() {
           'name': 'Dot Matrix',
           'blurb': 'b',
           'takesEveryTap': false,
+          'settled': <String>[],
           'formats': <String>[],
           'motion': null,
           'sizes': [

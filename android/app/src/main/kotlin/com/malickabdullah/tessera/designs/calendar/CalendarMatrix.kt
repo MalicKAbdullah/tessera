@@ -5,6 +5,7 @@ import android.graphics.RectF
 import com.malickabdullah.tessera.data.CalendarEvent
 import com.malickabdullah.tessera.engine.Access
 import com.malickabdullah.tessera.engine.Category
+import com.malickabdullah.tessera.engine.Control
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
@@ -22,6 +23,7 @@ object CalendarMatrix : WidgetDesign {
     override val access = Access.CALENDAR
     override val name = "Dot Date"
     override val blurb = "Today's date lit on a 5×7 LED matrix, with the next events beside it."
+    override val settled = setOf(Control.FONT, Control.WEIGHT)
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE)
     override val formats = setOf(Format.TIME)
     override val defaults = Style.of("dot", 700, text = 0xFFF2F3F5, accent = 0xFFD4FF3A, background = 0xFF0C0C0D)

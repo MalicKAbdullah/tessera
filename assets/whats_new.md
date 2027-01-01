@@ -13,7 +13,8 @@
 ### Fixed
 
 - Dot Matrix: the date, time and alarm are evenly spaced.
-- Text no longer overlaps on eight widgets when it is set larger.
+- Text no longer overlaps on eight widgets when set larger.
+- Sky: Opacity works.
 - Weeks start on your region's first day.
 
 ## 0.9.0 (2027-01-01)

@@ -20,18 +20,22 @@ DesignInfo _design(
   String id, {
   List<ContentField> asks = const [],
   bool takesEveryTap = false,
+  String collection = 'classic',
+  List<ToggleInfo> toggles = const [],
+  Set<StyleControl> settled = const {},
 }) => DesignInfo(
   id: id,
   category: id.split('.').first,
-  collection: 'classic',
+  collection: collection,
   name: id,
   blurb: '',
   motion: null,
   sizes: _sizes,
   defaults: style,
-  toggles: const [],
+  toggles: toggles,
   asks: asks,
   takesEveryTap: takesEveryTap,
+  settled: settled,
 );
 
 final _catalog = Catalog(
@@ -51,6 +55,15 @@ final _catalog = Catalog(
     _design('battery.cell'),
     _design('battery.torch', takesEveryTap: true),
     _design('note.daily', asks: [ContentField.quotes]),
+    _design('battery.sky', settled: {StyleControl.surface}),
+    _design(
+      'battery.plain_instrument',
+      collection: DesignInfo.instrumentCollection,
+      toggles: const [
+        ChoiceToggle(ToggleInfo.theme, 'Theme', {'system': 'System'}, 'system'),
+      ],
+      settled: StyleControl.values.toSet().difference({StyleControl.corners}),
+    ),
   ],
 );
 
@@ -174,6 +187,33 @@ void main() {
     expect(_selected(tester, 'Battery settings'), isTrue);
     await tester.tap(find.text('Place widget'));
     expect(engine.configuredTap, const PageTap('battery'));
+  });
+
+  testWidgets('a design that settles nothing offers every control', (
+    tester,
+  ) async {
+    await _open(tester, FakeEngine(), '/design/battery.cell');
+    for (final label in ['Weight', 'Gradient', 'ACCENT', 'Opacity']) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+  });
+
+  testWidgets('a design that paints its own surface offers the rest', (
+    tester,
+  ) async {
+    await _open(tester, FakeEngine(), '/design/battery.sky');
+    expect(find.text('Gradient'), findsNothing);
+    expect(find.text('Opacity'), findsOneWidget);
+  });
+
+  testWidgets('a theme without an accent is still offered', (tester) async {
+    await _open(tester, FakeEngine(), '/design/battery.plain_instrument');
+    for (final label in ['Weight', 'Size', 'Spacing', 'ACCENT', 'Opacity']) {
+      expect(find.text(label), findsNothing, reason: label);
+    }
+    expect(find.text('TYPOGRAPHY'), findsNothing);
+    expect(find.text('Theme'), findsOneWidget);
+    expect(find.text('Corners'), findsOneWidget);
   });
 
   testWidgets('a design that takes every tap offers no choice', (tester) async {

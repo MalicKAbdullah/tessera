@@ -8,6 +8,7 @@ import com.malickabdullah.tessera.designs.instrument.InstrumentKit
 import com.malickabdullah.tessera.designs.resting
 import com.malickabdullah.tessera.designs.shows
 import com.malickabdullah.tessera.engine.Category
+import com.malickabdullah.tessera.engine.Control
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.TextRole
@@ -19,6 +20,7 @@ object PhotoFrameInstrument : InstrumentDesign() {
     override val category = Category.PHOTO
     override val name = "Framed photo"
     override val blurb = "One of your photos in a frame, changing as often as you like."
+    override val settled = setOf(Control.ACCENT)
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
     override val formats = setOf(Format.DATE)
     override val options = listOf(PhotoKit.showToggle, Extra.caption)

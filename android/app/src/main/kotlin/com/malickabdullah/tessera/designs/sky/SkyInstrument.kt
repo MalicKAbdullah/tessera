@@ -12,6 +12,7 @@ import com.malickabdullah.tessera.designs.instrument.InstrumentPalette
 import com.malickabdullah.tessera.designs.instrument.reading
 import com.malickabdullah.tessera.designs.span
 import com.malickabdullah.tessera.engine.Category
+import com.malickabdullah.tessera.engine.Control
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
@@ -222,6 +223,7 @@ object MoonInstrument : InstrumentSky() {
     override val id = "sky.porthole_instrument"
     override val name = "Porthole moon"
     override val blurb = "The moon as it looks from your city."
+    override val settled = setOf(Control.ACCENT)
     override val sizes = listOf(SizeClass.SMALL)
     override val options = listOf(Extra.phaseName, Extra.litShare)
 

@@ -10,6 +10,7 @@ import com.malickabdullah.tessera.designs.instrument.InstrumentKit
 import com.malickabdullah.tessera.designs.instrument.joined
 import com.malickabdullah.tessera.designs.instrument.reading
 import com.malickabdullah.tessera.designs.span
+import com.malickabdullah.tessera.engine.Control
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
@@ -442,6 +443,7 @@ object ClockWordsInstrument : InstrumentClock() {
     override val id = "clock.words_instrument"
     override val name = "Word clock"
     override val blurb = "The time in words, with a dot for each minute past them."
+    override val settled = setOf(Control.SIZE, Control.SPACING)
     override val sizes = listOf(SizeClass.SMALL)
 
     override fun InstrumentKit.clock() {

@@ -240,6 +240,20 @@ class ChoiceToggle extends ToggleInfo {
   final String defaultValue;
 }
 
+/// A part of a style the editor lets the user choose (engine/Model.kt).
+enum StyleControl {
+  font,
+  weight,
+  size,
+  spacing,
+  text,
+  accent,
+  surface,
+  opacity,
+  corners,
+  padding,
+}
+
 class DesignInfo {
   const DesignInfo({
     required this.id,
@@ -255,6 +269,7 @@ class DesignInfo {
     this.access,
     this.takesEveryTap = false,
     this.formats = const {},
+    this.settled = const {},
   });
 
   /// The collection whose surface and text colour belong to the theme, with
@@ -282,6 +297,11 @@ class DesignInfo {
   /// The keys of the formats the design shows (see [Catalog.formats]).
   final Set<String> formats;
 
+  /// What the design decides itself, so the editor does not offer it.
+  final Set<StyleControl> settled;
+
+  bool offers(StyleControl control) => !settled.contains(control);
+
   bool get isThemed => collection == instrumentCollection;
 
   SizeInfo size(String id) => sizes.firstWhere((s) => s.id == id);
@@ -300,6 +320,10 @@ class DesignInfo {
     motion: json['motion'] as String?,
     takesEveryTap: json['takesEveryTap'] as bool,
     formats: {...(json['formats'] as List<dynamic>).cast<String>()},
+    settled: {
+      for (final c in json['settled'] as List<dynamic>)
+        StyleControl.values.byName(c as String),
+    },
     sizes: [
       for (final s in json['sizes'] as List<dynamic>)
         SizeInfo.fromJson(s as Map<String, dynamic>),

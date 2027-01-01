@@ -11,6 +11,7 @@ import com.malickabdullah.tessera.designs.instrument.InstrumentKit
 import com.malickabdullah.tessera.designs.instrument.InstrumentPalette
 import com.malickabdullah.tessera.designs.instrument.reading
 import com.malickabdullah.tessera.engine.Category
+import com.malickabdullah.tessera.engine.Control
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
@@ -115,6 +116,7 @@ object RainGaugeInstrument : InstrumentForecast() {
     override val id = "weather.rain_instrument"
     override val name = "Rain gauge"
     override val blurb = "How much rain the next 12 hours bring, and when."
+    override val settled = setOf(Control.ACCENT)
     override val sizes = listOf(SizeClass.SMALL)
     override val formats = setOf(Format.TIME, Format.UNITS)
     override val extras = listOf(Extra.rainTimes, Extra.city)
