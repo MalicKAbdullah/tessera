@@ -502,6 +502,9 @@ Changes outside a category folder (shared files, one owner at a time):
   its category's usual one, and the editor asks for nothing else. Everything
   else on the Dart side (gallery, style controls, toggles, previews) comes from
   the catalog.
+- **Style controls** a design has no use for go in its `settled` set, and the
+  editor leaves them out. `ControlsTest` changes every control on every design
+  and fails when the set differs from what the picture shows.
 - **New category**: a `Category` entry, three provider classes in
   `widgets/Providers.kt`, three `Slot`s, `res/xml/widget_<category>_{small,wide,large}.xml`,
   three `<receiver>`s in `AndroidManifest.xml` (`enabled="false"`), a

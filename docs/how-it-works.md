@@ -21,7 +21,7 @@ The app holds one place and one choice of hour format, date format, week start a
 
 ## Style
 
-Six bundled typefaces (Doto, Space Grotesk, Inter Tight, JetBrains Mono, Instrument Serif, Oswald), each with the weights it ships, and size, letter spacing, accent, opacity and corners on every widget. The lines around a widget's main figure can be switched off one by one. Classic designs also take a text colour, padding and a solid, gradient, dot grid, grain, photo or clear surface.
+Six bundled typefaces (Doto, Space Grotesk, Inter Tight, JetBrains Mono, Instrument Serif, Oswald), each with the weights it ships, and size, letter spacing, accent, opacity and corners. The editor shows the controls that change the widget you are editing. The lines around a widget's main figure can be switched off one by one. Classic designs also take a text colour, padding and a solid, gradient, dot grid, grain, photo or clear surface.
 
 ## Built with
 
