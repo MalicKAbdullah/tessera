@@ -6,11 +6,13 @@ import android.content.Context
 import android.location.Location
 import android.location.LocationManager
 import android.os.Looper
+import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.malickabdullah.tessera.data.City
+import com.malickabdullah.tessera.data.PhoneLocation
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -103,8 +105,55 @@ class LocationTest {
         allow()
         ask()
         assertNull(answer)
-        shadowOf(Looper.getMainLooper()).idleFor(21, TimeUnit.SECONDS)
+        shadowOf(Looper.getMainLooper()).idleFor(31, TimeUnit.SECONDS)
         assertEquals("noFix", answer!!["status"])
+    }
+
+    private fun fix(provider: String, latitude: Double, ageMinutes: Long = 0) = Location(provider).apply {
+        this.latitude = latitude
+        longitude = 74.34
+        time = System.currentTimeMillis()
+        elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos() - TimeUnit.MINUTES.toNanos(ageMinutes)
+    }
+
+    private fun found() = City.parse(JSONObject(answer!!["city"] as String)).latitude
+
+    @Test
+    fun `a phone without a location service answers by GPS`() {
+        allow()
+        shadowOf(locations).setProviderEnabled(LocationManager.NETWORK_PROVIDER, false)
+        shadowOf(locations).setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        ask()
+        shadowOf(locations).simulateLocation(fix(LocationManager.GPS_PROVIDER, 31.55))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(31.55, found(), 0.0)
+    }
+
+    @Test
+    fun `where the phone was a moment ago needs no search`() {
+        allow()
+        shadowOf(locations).setLastKnownLocation(LocationManager.NETWORK_PROVIDER, fix(LocationManager.NETWORK_PROVIDER, 31.55, ageMinutes = 5))
+        ask()
+        assertEquals(31.55, found(), 0.0)
+    }
+
+    @Test
+    fun `where the phone was an hour ago is not where it is`() {
+        allow()
+        SystemClock.setCurrentTimeMillis(TimeUnit.HOURS.toMillis(5))
+        shadowOf(locations).setLastKnownLocation(LocationManager.NETWORK_PROVIDER, fix(LocationManager.NETWORK_PROVIDER, 31.55, ageMinutes = 60))
+        ask()
+        assertNull(answer)
+    }
+
+    @Test
+    fun `opening the app never starts GPS`() {
+        allow()
+        shadowOf(locations).setProviderEnabled(LocationManager.NETWORK_PROVIDER, false)
+        shadowOf(locations).setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        var answers = 0
+        PhoneLocation.read(context, searching = false) { assertNull(it); answers++ }
+        assertEquals("answered at once, with nothing asked", 1, answers)
     }
 
     @Test

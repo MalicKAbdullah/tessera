@@ -299,7 +299,7 @@ class EngineChannel(private val activity: MainActivity, messenger: BinaryMesseng
 
     private fun read(name: String, result: MethodChannel.Result) {
         if (!PhoneLocation.enabled(activity)) return result.success(located("off"))
-        PhoneLocation.read(activity) { fix ->
+        PhoneLocation.read(activity, searching = true) { fix ->
             result.success(if (fix == null) located("noFix") else located("found", City.ofPhone(name, fix.latitude, fix.longitude)))
         }
     }

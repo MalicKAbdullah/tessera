@@ -181,7 +181,10 @@ class _LocationControlState extends ConsumerState<LocationControl> {
           TextFormField(
             initialValue: place.name,
             maxLength: 32,
-            decoration: const InputDecoration(labelText: 'Name on widgets'),
+            decoration: const InputDecoration(
+              labelText: 'Name on widgets',
+              counterText: '',
+            ),
             onChanged: _rename,
           ),
         ],
@@ -190,7 +193,7 @@ class _LocationControlState extends ConsumerState<LocationControl> {
           decoration: InputDecoration(
             labelText: place == null
                 ? 'Search a city, area or postcode'
-                : 'Change city',
+                : 'Search another place',
             helperText: place == null
                 ? null
                 : [
