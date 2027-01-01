@@ -10,7 +10,7 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -20,13 +20,13 @@ object SkyMoon : WidgetDesign {
     override val name = "Moon Phase"
     override val blurb = "Tonight's moon with its true terminator, how much is lit, its age and the next full and new moon."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.TIME, Format.DATE)
     override val defaults = Style.of("grotesk", 400, text = 0xFFF2F3F5, accent = 0xFFB8C4FF, background = 0xFF0E0F13)
-    override val toggles = listOf(hourFormatToggle)
     override val signals = setOf(Signal.CONTENT)
 
     /** The lit fraction moves about 1% per 2 hours near the quarters. */
     override fun liveKey(scene: SceneInputs): String =
-        "${scene.now.toLocalDate()}|${scene.now.hour / 2}|${(scene.data.skyPlace?.latitude ?: 1.0) < 0}"
+        "${scene.now.toLocalDate()}|${scene.now.hour / 2}|${(scene.data.skyPlace?.latitude ?: 1.0) < 0}|${SkyKit.zone(scene)}"
 
     override fun draw(s: Scene) {
         val b = s.box
@@ -59,14 +59,12 @@ object SkyMoon : WidgetDesign {
     }
 
     private fun nextRow(s: Scene, x: Float, y: Float, right: Float, tag: String, at: java.time.Instant) {
-        s.canvas.drawText(tag, x, y, SkyKit.label(s, 9f))
-        val date = at.atZone(s.now.zone)
-        s.canvas.drawText(
-            "${date.format(SkyKit.dayMonth)}  ${SkyKit.time(s, at)}",
-            right,
-            y,
-            s.paint(11f * s.k, s.ink(0.85f), weight = 400, align = Paint.Align.RIGHT),
-        )
+        val label = SkyKit.label(s, 9f)
+        s.canvas.drawText(tag, x, y, label)
+        val text = "${s.date(at.atZone(SkyKit.zone(s)), "EEE ")}  ${SkyKit.time(s, at)}"
+        val value = s.paint(11f * s.k, s.ink(0.85f), weight = 400, align = Paint.Align.RIGHT)
+        value.textSize *= min(1f, (right - x - label.measureText(tag) - 10f) / value.measureText(text))
+        s.canvas.drawText(text, right, y, value)
     }
 
     private fun large(s: Scene, b: RectF, pct: String) {
@@ -82,8 +80,8 @@ object SkyMoon : WidgetDesign {
 
         val stats = listOf(
             "AGE" to "%.1f d".format(phase.ageDays),
-            "FULL" to Astronomy.nextPhase(now, full = true).atZone(s.now.zone).format(SkyKit.dayMonth),
-            "NEW" to Astronomy.nextPhase(now, full = false).atZone(s.now.zone).format(SkyKit.dayMonth),
+            "FULL" to s.date(Astronomy.nextPhase(now, full = true).atZone(SkyKit.zone(s)), "EEE "),
+            "NEW" to s.date(Astronomy.nextPhase(now, full = false).atZone(SkyKit.zone(s)), "EEE "),
         )
         val statsTop = discArea.bottom + 12f
         val colW = b.width() / stats.size
@@ -104,7 +102,7 @@ object SkyMoon : WidgetDesign {
             val cx = strip.left + cell * (d - 1) + cell / 2f
             SkyKit.moonAt(s, cx, strip.top + 6f + mr, mr, Astronomy.moonPhase(at.toInstant()))
             s.canvas.drawText(
-                at.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault()),
+                s.name(at, "EEEEE"),
                 cx,
                 strip.bottom,
                 SkyKit.label(s, 8.5f, s.ink(0.5f), Paint.Align.CENTER),

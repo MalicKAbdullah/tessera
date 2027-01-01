@@ -98,11 +98,14 @@ object Instances {
         check(settled.commit()) { "Could not record that placed widgets are settled" }
     }
 
+    /** Whether content typed into v0.1 has still to be handed over by the app. */
+    fun awaitsTyped(context: Context): Boolean = prefs(context).getBoolean(AWAITS_TYPED, false)
+
     /** Takes content the app kept to itself, unless the engine already had it when the widgets were settled. */
     @Synchronized
     fun settleTyped(context: Context, typed: Content) {
         settleExisting(context)
-        if (!prefs(context).getBoolean(AWAITS_TYPED, false)) return
+        if (!awaitsTyped(context)) return
         SharedContent.handOutTyped(context, typed, Slots.placed(context))
         prefs(context).edit().remove(AWAITS_TYPED).apply()
     }

@@ -8,6 +8,7 @@ import android.os.Build
 import android.util.Log
 import android.util.SizeF
 import android.widget.RemoteViews
+import com.malickabdullah.tessera.data.AppPlace
 import com.malickabdullah.tessera.data.City
 import com.malickabdullah.tessera.data.ContentKind
 import com.malickabdullah.tessera.data.ContentOwner
@@ -112,7 +113,7 @@ object Engine {
      * launcher cannot hold a bitmap per theme, so there the theme is part of it.
      */
     private fun key(s: SceneInputs): String? {
-        val key = s.design.liveKey(s)
+        val key = s.redrawKey
         return if (s.followsTheme && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) "$key|${s.night}" else key
     }
 
@@ -231,13 +232,17 @@ object Engine {
     /** The cities of the placed widgets that show [signal], and of one being set up. */
     fun cities(context: Context, signal: Signal): List<City> {
         val placed = Slots.placed(context).filter { (id, slot) -> signal in signals(resolve(context, id, slot)) }
-        val owners = placed.map { (id, _) -> ContentOwner.widget(id) } + ContentOwner.draft(ContentKind.CITY)
-        return owners.mapNotNull { ContentStore.read(context, it).content.city }.distinctBy { it.key }
+        val place = AppPlace.get(context)
+        val shown = placed.mapNotNull { (id, _) -> ContentStore.read(context, ContentOwner.widget(id)).content.city ?: place }
+        val drafted = ContentStore.read(context, ContentOwner.draft(ContentKind.CITY)).content.city
+        return (shown + listOfNotNull(drafted)).distinctBy { it.key }
     }
 
     /** What a preview of a design in [category] shows when it is of no particular widget: the user's latest content, or a sample. */
     fun showcase(context: Context, category: Category): WidgetContent {
         val kind = ContentKind.of(category) ?: return WidgetContent.EMPTY
+        // A preview of no particular widget shows the app's place, which content without a city follows.
+        if (kind == ContentKind.CITY && AppPlace.get(context) != null) return WidgetContent.EMPTY
         val latest = Slots.placed(context).filter { (_, slot) -> ContentKind.of(slot.category) == kind }.maxOfOrNull { (id, _) -> id }
         val owners = listOfNotNull(latest?.let(ContentOwner::widget), ContentOwner.draft(kind))
         return owners.map { ContentStore.read(context, it) }.firstOrNull { it != WidgetContent.EMPTY } ?: WidgetContent.SAMPLE.only(kind)

@@ -24,7 +24,7 @@ import com.malickabdullah.tessera.engine.Toggle
 import com.malickabdullah.tessera.engine.WidgetAction
 import com.malickabdullah.tessera.engine.mix
 import java.time.Duration
-import java.time.format.DateTimeFormatter
+import com.malickabdullah.tessera.engine.Format
 import kotlin.math.min
 
 /** [text] at the end of the title line, where the tile is wide enough for it beside [title]. */
@@ -167,6 +167,7 @@ object UptimeCounterInstrument : InstrumentDesign() {
     override val name = "Running counter"
     override val blurb = "How long since this phone last restarted."
     override val sizes = listOf(SizeClass.SMALL)
+    override val formats = setOf(Format.DATE)
     override val options = listOf(Extra.restarted)
 
     override fun liveKey(scene: SceneInputs) = "${scene.data.uptimeMs / 60_000 / if (scene.data.uptimeMs < 3_600_000 * 24) 1 else 60}"
@@ -176,7 +177,7 @@ object UptimeCounterInstrument : InstrumentDesign() {
         val days = up.toDays() > 0
         val since = if (shows(Extra.restarted)) {
             val at = s.now.minus(up)
-            "Restarted " + if (at.toLocalDate() == s.now.toLocalDate()) "today" else at.format(DateTimeFormatter.ofPattern("d MMM"))
+            "Restarted " + if (at.toLocalDate() == s.now.toLocalDate()) "today" else s.date(at)
         } else {
             null
         }

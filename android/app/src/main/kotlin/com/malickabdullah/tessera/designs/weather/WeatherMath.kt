@@ -5,7 +5,6 @@ import java.time.LocalDateTime
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
-import kotlin.math.roundToInt
 
 /** What a glyph and a sky palette depict; several WMO codes share one. */
 enum class Sky { CLEAR, PARTLY, CLOUDY, FOG, DRIZZLE, RAIN, SNOW, STORM }
@@ -94,12 +93,6 @@ internal object WeatherMath {
         val span = max(1f, weekHigh - weekLow)
         return ((low - weekLow) / span).coerceIn(0f, 1f) to ((high - weekLow) / span).coerceIn(0f, 1f)
     }
-
-    fun degrees(celsius: Float, fahrenheit: Boolean): Int =
-        (if (fahrenheit) celsius * 9f / 5f + 32f else celsius).roundToInt()
-
-    fun speed(kmh: Float, imperial: Boolean): String =
-        if (imperial) "${(kmh / 1.609f).roundToInt()} mph" else "${kmh.roundToInt()} km/h"
 
     private val points = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 

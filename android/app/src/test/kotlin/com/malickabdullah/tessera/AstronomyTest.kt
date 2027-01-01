@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import kotlin.math.abs
 
 /** References: PyEphem 4.2 (VSOP87/ELP), zero-pressure horizon at −0°50′, sun centre; USNO for phases. */
@@ -25,7 +26,7 @@ class AstronomyTest {
     private val sydney = Place(-33.8688, 151.2093)
     private val karachi = Place(24.8607, 67.0011)
 
-    private fun day(p: Place, date: String) = Astronomy.sunDay(LocalDate.parse(date), p.lat, p.lon)
+    private fun day(p: Place, date: String) = Astronomy.sunDay(LocalDate.parse(date), p.lat, p.lon, ZoneOffset.UTC)
 
     @Test
     fun sunriseAndSunsetMatchReferences() {
@@ -64,10 +65,10 @@ class AstronomyTest {
 
     @Test
     fun polarDayHasNoSunsetAndFullDayLength() {
-        val d = Astronomy.sunDay(LocalDate.parse("2025-06-21"), 69.65, 18.96)
+        val d = Astronomy.sunDay(LocalDate.parse("2025-06-21"), 69.65, 18.96, ZoneOffset.UTC)
         assertNull(d.sunset)
         assertEquals(1440.0, d.dayLengthMinutes, 0.0)
-        val night = Astronomy.sunDay(LocalDate.parse("2025-12-21"), 69.65, 18.96)
+        val night = Astronomy.sunDay(LocalDate.parse("2025-12-21"), 69.65, 18.96, ZoneOffset.UTC)
         assertNull(night.sunrise)
         assertEquals(0.0, night.dayLengthMinutes, 0.0)
     }

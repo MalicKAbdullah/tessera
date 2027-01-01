@@ -6,10 +6,8 @@ import com.malickabdullah.tessera.designs.TextFit
 import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Toggle
-import com.malickabdullah.tessera.engine.dateFormatToggle
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import kotlin.math.min
 
 internal val countModeToggle = Toggle.Choice(
     "mode",
@@ -66,15 +64,11 @@ internal fun SceneInputs.countdown(): CountdownView {
 internal fun SceneInputs.countdownItems(): List<CountdownMath.Item> =
     listOf(primary()) + data.content.events.map { CountdownMath.Item(it.title, it.date) }
 
-// Built per use: the process outlives a system locale change.
-private val weekday: DateTimeFormatter get() = DateTimeFormatter.ofPattern("EEE", Locale.getDefault())
+/** [date] with its year, and without it, in the widget's date format. */
+internal fun Scene.short(date: LocalDate): String = date(date, year = true)
+internal fun Scene.dayMonth(date: LocalDate): String = date(date)
 
-/** [date] with its year, and without it, in the widget's date format; only designs declaring [dateFormatToggle] call them. */
-internal fun Scene.short(date: LocalDate): String = dated(date, "d MMM yyyy")
-internal fun Scene.dayMonth(date: LocalDate): String = dated(date, "d MMM")
-private fun Scene.dated(date: LocalDate, own: String) = date.format(DateTimeFormatter.ofPattern(datePattern(own), Locale.getDefault()))
-
-internal fun LocalDate.weekday(): String = format(weekday).uppercase()
+internal fun Scene.weekday(date: LocalDate): String = name(date, "EEE").uppercase()
 
 internal fun Paint.measurer(): (String) -> Float = { measureText(it) }
 
@@ -88,9 +82,11 @@ internal fun Scene.statRow(r: RectF, items: List<Pair<String, String>>) {
     val colW = r.width() / items.size
     val label = tag(8.5f, ink(0.5f), Paint.Align.CENTER)
     val value = paint(15f * k, text, align = Paint.Align.CENTER)
+    // One size for the row, small enough for its widest value: a date in figures must not be cut.
+    value.textSize *= min(1f, (colW - 12f) / items.maxOf { (_, v) -> value.measureText(v) })
     items.forEachIndexed { i, (l, v) ->
         val x = r.left + colW * i + colW / 2f
         canvas.drawText(l, x, r.top + 15f, label)
-        canvas.drawText(TextFit.ellipsize(v, colW - 6f, value.measurer()), x, r.top + 34f, value)
+        canvas.drawText(v, x, r.top + 34f, value)
     }
 }

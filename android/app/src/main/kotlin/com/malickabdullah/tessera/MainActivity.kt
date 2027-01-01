@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.ext.SdkExtensions
 import android.provider.MediaStore
+import com.malickabdullah.tessera.data.PhoneLocation
 import com.malickabdullah.tessera.data.ContentOwner
 import com.malickabdullah.tessera.data.ContentStore
 import com.malickabdullah.tessera.data.WidgetContent
@@ -60,6 +61,11 @@ open class MainActivity : FlutterActivity() {
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
+    override fun onStart() {
+        super.onStart()
+        PhoneLocation.follow(this)
+    }
+
     override fun onResume() {
         super.onResume()
         channel?.claimDataChanged()
@@ -81,6 +87,7 @@ open class MainActivity : FlutterActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == EngineChannel.ACCESS_REQUEST) channel?.onAccessAnswered()
+        if (requestCode == EngineChannel.LOCATION_REQUEST) channel?.onLocationAnswered()
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -79,7 +79,7 @@ void main() {
 
   test('what the engine answers is read back', () async {
     final engine = Engine();
-    final content = empty.copyWith(note: 'Milk', city: _city);
+    final content = empty.copyWith(note: 'Milk').withCity(_city);
     final answers = <String, Object?>{
       'placed': jsonEncode([
         {
@@ -187,6 +187,7 @@ void main() {
           'blurb': 'A line.',
           'motion': null,
           'takesEveryTap': true,
+          'formats': ['week'],
           'asks': ['note'],
           'access': {
             'id': 'usage',
@@ -221,6 +222,18 @@ void main() {
           ],
         },
       ],
+      'place': _city.toJson(),
+      'formats': [
+        {
+          'type': 'choice',
+          'key': 'week',
+          'label': 'Week starts on',
+          'default': 'sunday',
+          'options': [
+            {'value': 'sunday', 'label': 'Sunday'},
+          ],
+        },
+      ],
     });
 
     final read = await Engine().catalog();
@@ -233,6 +246,9 @@ void main() {
     expect((design.toggles.last as ChoiceToggle).options, {'a': 'A'});
     expect(read.categories.single.pages.single.id, 'alarms');
     expect(read.accents.single.label, 'Sky');
+    expect(design.formats, {'week'});
+    expect(read.formats.single.defaultValue, 'sunday');
+    expect(read.place!.toJson(), _city.toJson());
     expect(read.font('sans').weights, [400]);
     expect(read.inCategory('note'), [design]);
   });

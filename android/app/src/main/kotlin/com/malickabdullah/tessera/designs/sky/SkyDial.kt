@@ -12,7 +12,7 @@ import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -24,8 +24,8 @@ object SkyDial : DrawnClock() {
     override val name = "Sky Clock"
     override val blurb = "A 24-hour dial of today's night, twilight and daylight, with the sun on it and the moon inside."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.LARGE)
+    override val formats = setOf(Format.TIME)
     override val defaults = Style.of("grotesk", 500, text = 0xFFEEF0F3, accent = 0xFFF7D774, background = 0xFF101318, radius = 44f, padding = 10f)
-    override val toggles = listOf(hourFormatToggle)
     override val signals = setOf(Signal.CONTENT)
 
     override fun liveKey(scene: SceneInputs) = "${SkyKit.key(scene, 1)}|${super.liveKey(scene)}"
@@ -43,7 +43,7 @@ object SkyDial : DrawnClock() {
         val r = side / 2f - stroke / 2f - side * 0.06f
         val ring = RectF(cx - r, cy - r, cx + r, cy + r)
 
-        val alts = SkyKit.altitudes(s, place, 5)
+        val alts = SkyKit.altitudes(s.now, place, 5)
         val step = 360f / (alts.size - 1)
         for (i in 0 until alts.size - 1) {
             val start = 90f + i * step
@@ -69,7 +69,7 @@ object SkyDial : DrawnClock() {
             s.textMid(t, cx + cos(a).toFloat() * labelR, cy + sin(a).toFloat() * labelR, hour)
         }
 
-        val a = angle(SkyKit.nowFraction(s))
+        val a = angle(SkyKit.nowFraction(s.now))
         val sx = cx + cos(a).toFloat() * r
         val sy = cy + sin(a).toFloat() * r
         s.canvas.drawCircle(sx, sy, stroke * 0.95f, s.fill(s.style.bg.color))
@@ -87,10 +87,10 @@ object SkyDial : DrawnClock() {
         SkyKit.moonAt(s, cx - mr * 1.6f, my, mr, phase)
         s.textMid("${(phase.illumination * 100).roundToInt()}%", cx - mr * 0.2f, my, s.paint(side / 170f * 10f * s.k, s.ink(0.7f), font = "mono", weight = 500))
         if (s.h >= 300f) {
-            val day = Astronomy.sunDay(s.now.toLocalDate(), place.latitude, place.longitude)
+            val day = Astronomy.sunDay(s.now.toLocalDate(), place.latitude, place.longitude, s.now.zone)
             val y = cy + side * 0.24f
             val p = SkyKit.label(s, 9f, s.ink(0.6f), Paint.Align.CENTER)
-            s.canvas.drawText("↑ ${SkyKit.time(s, day.sunrise)}   ↓ ${SkyKit.time(s, day.sunset)}", cx, y, p)
+            s.canvas.drawText("↑ ${SkyKit.time(s, day.sunrise, s.now.zone)}   ↓ ${SkyKit.time(s, day.sunset, s.now.zone)}", cx, y, p)
         }
     }
 }

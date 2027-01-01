@@ -2,6 +2,7 @@ package com.malickabdullah.tessera.data
 
 import android.content.Context
 import com.malickabdullah.tessera.engine.Access
+import com.malickabdullah.tessera.engine.Format
 import java.time.ZonedDateTime
 import kotlin.properties.PropertyDelegateProvider
 
@@ -36,7 +37,11 @@ open class Data private constructor(
         readings.getOrPut(property.name) { lazy(read) } as Lazy<T>
     }
 
-    open val content: Content get() = own.content
+    /** The app's formats, which a widget without its own follows. */
+    open val formats: Map<Format, String> by shared { Format.all(context) }
+    /** The app's place, which content without its own follows. */
+    private val place: City? by shared { AppPlace.get(context) }
+    open val content: Content get() = if (own.content.city != null) own.content else own.content.copy(city = place)
     open val photos: PhotoAlbum get() = own.photos
     open val battery: BatteryState by shared { BatterySource.read(context) }
     open val batteryHistory: List<BatterySample> by shared { BatteryHistory.read(context) }

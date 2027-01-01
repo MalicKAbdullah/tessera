@@ -2,6 +2,7 @@ package com.malickabdullah.tessera.designs.weather
 
 import android.graphics.Paint
 import android.graphics.RectF
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.data.WeatherState
 import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.Scene
@@ -12,6 +13,7 @@ import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
 import kotlin.math.floor
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 object WeatherMatrix : WidgetDesign {
     override val id = "weather.matrix"
@@ -19,8 +21,8 @@ object WeatherMatrix : WidgetDesign {
     override val name = "Dot Matrix"
     override val blurb = "Temperature lit on an LED grid, with a 24-dot track whose brightness is the chance of rain each hour."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE)
+    override val formats = setOf(Format.UNITS)
     override val defaults = Style.of("dot", 700, text = 0xFFF2F3F5, accent = 0xFFD4FF3A, background = 0xFF0C0C0D)
-    override val toggles = listOf(WeatherKit.unitsToggle)
     override val signals = setOf(Signal.WEATHER, Signal.CONTENT)
 
     private const val ROWS = 5
@@ -43,7 +45,7 @@ object WeatherMatrix : WidgetDesign {
 
     /** The temperature as lit cells over faint unlit ones, pitch chosen to fill [r]. */
     private fun drawTemperature(s: Scene, w: WeatherState, r: RectF) {
-        val text = WeatherMath.degrees(w.temperature, WeatherKit.fahrenheit(s)).toString()
+        val text = s.degrees(w.temperature).roundToInt().toString()
         val cols = WeatherMath.dotColumns(text) + 3
         val pitch = floor(min(r.width() / cols, r.height() / ROWS) * s.hero)
         val dot = pitch * 0.4f
@@ -66,11 +68,11 @@ object WeatherMatrix : WidgetDesign {
             val glyph = min(r.width() * 0.34f, r.height() * 0.34f)
             WeatherKit.glyph(s.canvas, WeatherKit.sky(w), w.isDay, r.left + glyph / 2f, r.top + glyph / 2f, glyph, s.ink(0.9f), s.accent, Layer.ALL, 0)
             s.canvas.drawText(w.condition.uppercase(), r.left, r.top + glyph + 22f * s.k, cond)
-            s.canvas.drawText("H ${WeatherKit.deg(s, today.high)}  L ${WeatherKit.deg(s, today.low)}", r.left, r.bottom - 14f * s.k, dim)
-            s.canvas.drawText("FEELS ${WeatherKit.deg(s, w.feelsLike)} · ${w.humidity}% RH", r.left, r.bottom, dim)
+            s.canvas.drawText("H ${s.temperature(today.high)}  L ${s.temperature(today.low)}", r.left, r.bottom - 14f * s.k, dim)
+            s.canvas.drawText("FEELS ${s.temperature(w.feelsLike)} · ${w.humidity}% RH", r.left, r.bottom, dim)
         } else {
             s.canvas.drawText(w.condition.uppercase(), r.left, r.top + 12f * s.k, cond)
-            s.canvas.drawText("H ${WeatherKit.deg(s, today.high)}  L ${WeatherKit.deg(s, today.low)}", r.left, r.bottom, dim)
+            s.canvas.drawText("H ${s.temperature(today.high)}  L ${s.temperature(today.low)}", r.left, r.bottom, dim)
         }
     }
 

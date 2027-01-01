@@ -12,6 +12,7 @@ import 'package:tessera/src/core/theme.dart';
 import 'package:tessera/src/features/widgets/models/catalog.dart';
 import 'package:tessera/src/features/widgets/models/photo_album.dart';
 import 'package:tessera/src/features/widgets/models/widget_content.dart';
+import 'package:tessera/src/features/widgets/services/engine.dart';
 import 'package:tessera/src/features/widgets/services/weather_service.dart';
 
 import 'support/fake_app.dart';
@@ -230,10 +231,43 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('a searched city is kept and its forecast fetched', (
+    const lahore = City(
+      name: 'Lahore',
+      region: 'Punjab, Pakistan',
+      latitude: 31.55,
+      longitude: 74.34,
+      zone: 'Asia/Karachi',
+    );
+
+    testWidgets('with no app place, the first pick becomes it and the widget '
+        'follows', (tester) async {
+      final engine = await openWith(tester, places);
+      expect(find.textContaining('Same as app'), findsNothing);
+      await search(tester, 'Porto');
+      await _tap(tester, find.text('Region, Land'));
+      await _stored(tester);
+
+      expect(engine.appPlace!.name, 'Porto');
+      expect(engine.contents[1]!.city, isNull);
+      expect(find.text('Same as app (Porto)'), findsOneWidget);
+    });
+
+    testWidgets('a widget takes a place of its own and gives it up again', (
       tester,
     ) async {
-      final engine = await openWith(tester, places);
+      final engine = FakeEngine()..appPlace = lahore;
+      await _open(
+        tester,
+        'weather',
+        [ContentField.city],
+        engine: engine,
+        weather: WeatherService(
+          MockClient((r) async => places(r.url.queryParameters['name']!)),
+        ),
+      );
+      expect(find.text('Same as app (Lahore)'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      await _tap(tester, find.text('Another place'));
       await search(tester, 'Porto');
       await _tap(tester, find.text('Region, Land'));
       await _stored(tester);
@@ -241,8 +275,64 @@ void main() {
       final city = engine.contents[1]!.city!;
       expect((city.name, city.zone), ('Porto', 'Europe/Lisbon'));
       expect(engine.forecasts.single.name, 'Porto');
+      expect(engine.appPlace, lahore);
       await _tap(tester, find.bySemanticsLabel('Refresh weather'));
       expect(engine.forecasts, hasLength(2));
+
+      await _tap(tester, find.text('Same as app (Lahore)'));
+      await _stored(tester);
+      expect(engine.contents[1]!.city, isNull);
+    });
+
+    testWidgets('a search with no match or no connection says so', (
+      tester,
+    ) async {
+      await openWith(tester, (q) {
+        if (q == 'Offline') throw http.ClientException('unreachable');
+        return http.Response('{}', 200);
+      });
+      await search(tester, 'Nowhere');
+      expect(find.text('No place found for "Nowhere".'), findsOneWidget);
+      await search(tester, 'Offline');
+      expect(
+        find.text('No connection. Check the internet and try again.'),
+        findsOneWidget,
+      );
+      await search(tester, '');
+      expect(find.textContaining('No connection'), findsNothing);
+    });
+
+    testWidgets('the phone\'s place can be used and renamed', (tester) async {
+      final engine = await openWith(tester, places);
+      await _tap(tester, find.text('Use my location'));
+      await _stored(tester);
+      expect(engine.appPlace!.fromPhone, isTrue);
+      expect(engine.appPlace!.name, 'My location');
+    });
+
+    testWidgets('each refusal says why and offers the way on', (tester) async {
+      final engine = await openWith(tester, places);
+      Future<void> ask(LocateStatus status, String words) async {
+        engine.located = status;
+        await _tap(tester, find.text('Use my location'));
+        expect(find.textContaining(words), findsOneWidget);
+        expect(engine.appPlace, isNull);
+      }
+
+      await ask(LocateStatus.denied, 'needs your approximate location');
+      engine.located = LocateStatus.denied;
+      await _tap(tester, find.text('Ask again'));
+      expect(engine.locateNames, hasLength(2));
+      await ask(LocateStatus.blocked, 'not allowed for Tessera');
+      await _tap(tester, find.text('Open app settings'));
+      await ask(LocateStatus.off, 'switched off');
+      await _tap(tester, find.text('Open location settings'));
+      expect(engine.opened, ['app', 'location']);
+      await ask(LocateStatus.noFix, 'in time');
+      engine.located = LocateStatus.found;
+      await _tap(tester, find.text('Try again'));
+      expect(engine.appPlace!.name, 'My location');
+      await _stored(tester);
     });
 
     testWidgets('a failed search says why', (tester) async {

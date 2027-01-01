@@ -104,7 +104,7 @@ The engine stores the key per instance and redraws only when it changes.
 | **Live ticker** (`LiveTicker`, ~1 min, `AlarmManager.RTC`) | Non-wakeup: never wakes the device, fires as soon as it wakes. Runs only while some placed widget has a live key. Exact, on the minute, while a placed design has `Cadence.MINUTE`. Replaces `ACTION_SCREEN_ON`, which manifest receivers cannot get. |
 | **Charging trigger** (WorkManager, `requiresCharging`) | Armed whenever a battery design renders unplugged; runs the moment power connects. `ACTION_POWER_CONNECTED`/`DISCONNECTED`/`BATTERY_LOW`/`OKAY` are not delivered to manifest receivers since Android 8. |
 | **Periodic refresh** (WorkManager, 15 min) | `Engine.tick`: redraws anything whose key moved. |
-| **Weather** (WorkManager, 60 min, network; scheduled only while a placed widget shows the forecast) | Fetches Open-Meteo for every city a placed widget shows, one cached forecast per city, then redraws `Signal.WEATHER` designs. For the cities of widgets with `Signal.AIR` the same worker fetches the air quality forecast (`data/Air.kt`). Also runs when a city is chosen, when the app opens, and from the live ticker and 15-minute refresh whenever a weather widget is placed and a city's cache is stale (>30 min or an older `CACHE_VERSION`). A failed fetch (network, non-200, unparseable body) retries, keeps the last good forecast and does not hold up the other cities. |
+| **Weather** (WorkManager, 60 min, network; scheduled only while a placed widget shows the forecast) | Fetches Open-Meteo for every city a placed widget shows, one cached forecast per city, then redraws `Signal.WEATHER` designs. For the cities of widgets with `Signal.AIR` the same worker fetches the air quality forecast (`data/Air.kt`). Also runs when a place is chosen, when the app opens, and from the live ticker and 15-minute refresh whenever a weather widget is placed and a city's cache is stale (>30 min or an older `CACHE_VERSION`). A failed fetch (network, non-200, unparseable body) retries, keeps the last good forecast and does not hold up the other cities. |
 | **Calendar changes** (WorkManager content-URI trigger on `CalendarContract.CONTENT_URI`) | Runs a few seconds after any event is added, edited or removed, even with the app closed; redraws `Signal.CALENDAR` designs and re-arms itself (triggers are one-shot). Armed only while READ_CALENDAR is granted. |
 | **Live service** (`LiveService`, 2 s, foreground service) | Runs only while a placed widget has the Live option on, and ticks only while the screen is on and unlocked; see [instrument.md](instrument.md). |
 | **App foreground** (`MainActivity.onResume`) | Redraws everything; a runtime battery receiver redraws on every level/plug change while the app is open. |
@@ -133,13 +133,36 @@ date-only state with a small "connect calendar" hint.
 
 Sun & Moon is computed offline in `data/Astronomy.kt` (NOAA solar equations;
 Meeus ch. 48–49 for lunar illumination and phase instants), tested against
-PyEphem references in `AstronomyTest`. `SkyPlaceSource` uses the weather
-city; before one is set, sky designs draw "set a place". Tessera declares no
-location permission. Device data (`data/Device.kt`) uses only permission-free APIs:
+PyEphem references in `AstronomyTest`. Sky designs use the widget's place;
+before one is set they draw "set a place". Device data (`data/Device.kt`) uses only permission-free APIs:
 `StatFs` on the data partition, `ActivityManager.MemoryInfo`,
 `SystemClock.elapsedRealtime`, and `NetworkCapabilities` (normal
 `ACCESS_NETWORK_STATE`; Wi-Fi RSSI from API 29). Both categories refresh
 through their live keys on the existing ticker.
+
+### Place
+
+`data/AppPlace.kt` keeps the app's place as one vault document. A widget's
+content with no city follows it (`Data.content`); one with a city keeps it.
+Weather workers fetch for every place a placed widget shows, and
+`ContentStore.sweep` keeps the app place's forecasts. A city that an earlier
+version kept as the `draft.city` content becomes the app's place once, and
+placed widgets showing that very city become followers.
+
+`data/PhoneLocation.kt` reads the platform's `LocationManager` under
+ACCESS_COARSE_LOCATION, asked for when the user taps Use my location. The
+coordinates are rounded to two decimals before they are stored or sent, and
+the place takes the phone's time zone. `City.fromPhone` marks such a place:
+as the app's, it is read again when the app is opened and written only when
+the rounded position changed. No worker or widget reads the location.
+
+### Formats
+
+`engine/Formats.kt` is the only place a time, date, week start or measure is
+worded; `SharedFormattingTest` fails on a design that formats by itself. A
+design lists what it shows in `formats`. Each format has an app value, stored
+like the accent, and a widget's style stores `app` (or nothing) to follow it.
+`SceneInputs.redrawKey` adds the values in effect to the design's live key.
 
 ### Photos
 

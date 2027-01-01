@@ -11,8 +11,7 @@ import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
-import com.malickabdullah.tessera.engine.dateFormatToggle
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 
 object ClockStack : DrawnClock() {
     override val id = "clock.stack"
@@ -20,8 +19,9 @@ object ClockStack : DrawnClock() {
     override val name = "Bold Stack"
     override val blurb = "Hours over minutes, set big and heavy, with a ruler of the day along the edge."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.LARGE)
+    override val formats = setOf(Format.TIME, Format.DATE)
     override val defaults = Style.of("grotesk", 700, text = 0xFF141414, accent = 0xFF2F6BFF, background = 0xFFEEF0F3, tracking = -0.02f)
-    override val toggles = listOf(hourFormatToggle, dateFormatToggle, Toggle.Switch("ruler", "Hour ruler", true), Extra.nextAlarmOff)
+    override val toggles = listOf(Toggle.Switch("ruler", "Hour ruler", true), Extra.nextAlarmOff)
 
     override fun clock(s: Scene) {
         val b = s.box
@@ -36,7 +36,7 @@ object ClockStack : DrawnClock() {
         s.clock(
             RectF(b.left, b.top, b.right - rulerW, b.top + metaH),
             // A date in figures is as long as the full weekday: a narrow tile holds only one of them.
-            if (b.width() < 200f && s.choice(dateFormatToggle.key) != dateFormatToggle.default) "EEE" else "EEEE",
+            if (b.width() < 200f && s.figuredDates) "EEE" else "EEEE",
             10.5f * s.k,
             s.ink(0.6f),
             font = "mono",
@@ -46,7 +46,7 @@ object ClockStack : DrawnClock() {
         )
         s.clock(
             RectF(b.left, b.top, b.right - rulerW - 4f, b.top + metaH),
-            s.datePattern("d MMM"),
+            s.datePattern(),
             10.5f * s.k,
             s.accent,
             font = "mono",

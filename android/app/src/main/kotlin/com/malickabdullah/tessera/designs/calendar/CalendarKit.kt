@@ -10,14 +10,11 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.TextStyle
-import java.time.temporal.WeekFields
 import java.util.Locale
 
 internal object CalendarKit {
     /** Redraw when the day or the events change; every calendar bitmap shows today's date. */
     fun key(s: SceneInputs): String = "${s.now.toLocalDate()}|${s.data.calendar.fingerprint}"
-
-    val firstDay: DayOfWeek get() = WeekFields.of(Locale.getDefault()).firstDayOfWeek
 
     fun weekday(d: DayOfWeek, style: TextStyle = TextStyle.SHORT): String = d.getDisplayName(style, Locale.getDefault())
 
@@ -30,7 +27,7 @@ internal object CalendarKit {
     fun time(s: Scene, e: CalendarEvent): String = time(s, e.begin)
 
     fun time(s: Scene, at: Instant): String {
-        val (t, suffix) = CalendarMath.clock(at.atZone(s.now.zone).toLocalTime(), s.use24h)
+        val (t, suffix) = s.clockParts(at.atZone(s.now.zone).toLocalTime())
         return if (suffix.isEmpty()) t else "$t $suffix"
     }
 

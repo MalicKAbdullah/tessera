@@ -16,7 +16,7 @@ import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.TextRole
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.engine.mix
 import java.time.Duration
 import java.time.Instant
@@ -71,7 +71,7 @@ abstract class InstrumentSun : InstrumentSky() {
     /** Draws for [place], whose clock reads [local]. */
     protected abstract fun InstrumentKit.sun(place: SkyPlace, local: ZonedDateTime)
 
-    protected fun InstrumentKit.clock(at: Instant, zone: ZoneId): String = time(at.atZone(zone).toLocalTime())
+    protected fun InstrumentKit.clock(at: Instant, zone: ZoneId): String = s.time(at.atZone(zone))
 }
 
 /** A window on the horizon: the sun on its arc, and when it next rises or sets. */
@@ -80,17 +80,18 @@ object DaylightInstrument : InstrumentSun() {
     override val name = "Sun window"
     override val blurb = "Where the sun is now and when it next rises or sets."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE)
-    override val options = listOf(Extra.timeLeft, Extra.times, Extra.city, hourFormatToggle)
+    override val formats = setOf(Format.TIME)
+    override val options = listOf(Extra.timeLeft, Extra.times, Extra.city)
 
     /** The sun moves about its own width on the arc in this long. */
     private const val SUN_STEP_MINUTES = 10
 
-    override fun liveKey(scene: SceneInputs) = key(scene, if (scene.flag(Extra.timeLeft.key)) 1 else SUN_STEP_MINUTES) + "|${scene.use24h}"
+    override fun liveKey(scene: SceneInputs) = key(scene, if (scene.flag(Extra.timeLeft.key)) 1 else SUN_STEP_MINUTES)
 
     override fun InstrumentKit.sun(place: SkyPlace, local: ZonedDateTime) {
         val now = local.toInstant()
         val zone = local.zone
-        val days = (0L..1L).map { Astronomy.sunDay(local.toLocalDate().plusDays(it), place.latitude, place.longitude) }
+        val days = (0L..1L).map { Astronomy.sunDay(local.toLocalDate().plusDays(it), place.latitude, place.longitude, local.zone) }
         val today = days.first()
         val next = days.flatMap { listOfNotNull(it.sunrise?.let { at -> "Sunrise" to at }, it.sunset?.let { at -> "Sunset" to at }) }
             .firstOrNull { it.second.isAfter(now) }
@@ -152,14 +153,15 @@ object GoldenInstrument : InstrumentSun() {
     override val name = "Golden hour"
     override val blurb = "When the next golden hour starts and ends."
     override val sizes = listOf(SizeClass.SMALL)
-    override val options = listOf(Extra.timeLeft, Extra.details, hourFormatToggle)
+    override val formats = setOf(Format.TIME)
+    override val options = listOf(Extra.timeLeft, Extra.details)
 
     private class Window(val start: Instant, val end: Instant)
 
     private fun next(place: SkyPlace, local: ZonedDateTime): Window? {
         val now = local.toInstant()
         return (0L..1L).flatMap { ahead ->
-            val day = Astronomy.sunDay(local.toLocalDate().plusDays(ahead), place.latitude, place.longitude)
+            val day = Astronomy.sunDay(local.toLocalDate().plusDays(ahead), place.latitude, place.longitude, local.zone)
             listOf(day.goldenMorningStart to day.goldenMorningEnd, day.goldenEveningStart to day.goldenEveningEnd)
         }.firstNotNullOfOrNull { (start, end) -> if (start != null && end != null && end > now) Window(start, end) else null }
     }
@@ -168,7 +170,7 @@ object GoldenInstrument : InstrumentSun() {
         val window = scene.data.skyPlace?.let { place -> place.zone?.let { next(place, scene.now.withZoneSameInstant(it)) } }
         val now = scene.now.toInstant()
         val running = window != null && window.start <= now
-        return key(scene, if (scene.flag(Extra.timeLeft.key)) 1 else 24 * 60) + "|${window?.start}|$running|${scene.use24h}"
+        return key(scene, if (scene.flag(Extra.timeLeft.key)) 1 else 24 * 60) + "|${window?.start}|$running"
     }
 
     override fun InstrumentKit.sun(place: SkyPlace, local: ZonedDateTime) {

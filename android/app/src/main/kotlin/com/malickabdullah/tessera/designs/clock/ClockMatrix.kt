@@ -12,8 +12,7 @@ import com.malickabdullah.tessera.engine.Scene
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
-import com.malickabdullah.tessera.engine.dateFormatToggle
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import java.time.temporal.IsoFields
 import kotlin.math.min
 
@@ -23,10 +22,9 @@ object ClockMatrix : DrawnClock() {
     override val name = "Dot Matrix"
     override val blurb = "LED-grid time over a lattice of unlit dots, with a 24-dot track of the day."
     override val sizes = listOf(SizeClass.SMALL, SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.TIME, Format.DATE)
     override val defaults = Style.of("dot", 700, text = 0xFFF2F3F5, accent = 0xFFD4FF3A, background = 0xFF0C0C0D)
     override val toggles = listOf(
-        hourFormatToggle,
-        dateFormatToggle,
         Toggle.Switch("pulse", "Pulsing LED", true),
         Toggle.Switch("track", "Day track", true),
         Extra.nextAlarmOff,
@@ -40,7 +38,7 @@ object ClockMatrix : DrawnClock() {
         val headerH = 14f * s.k
         s.clock(
             RectF(b.left, b.top, b.right - 14f, b.top + headerH),
-            s.datePattern("EEE dd MMM", "EEE "),
+            s.datePattern("EEE ", day = "dd", figured = "EEE "),
             10.5f * s.k,
             s.ink(0.72f),
             font = "mono",

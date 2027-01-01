@@ -14,7 +14,7 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.TextRole
 import com.malickabdullah.tessera.engine.Toggle
-import java.time.format.DateTimeFormatter
+import com.malickabdullah.tessera.engine.Format
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -23,10 +23,11 @@ abstract class InstrumentForecast : InstrumentDesign() {
     /** The lines this design can do without. */
     open val extras: List<Toggle> get() = emptyList()
 
-    final override val options by lazy { extras + WeatherKit.unitsToggle }
+    final override val options: List<Toggle> get() = extras
+    override val formats = setOf(Format.UNITS)
     final override val signals = setOf(Signal.WEATHER, Signal.CONTENT)
 
-    override fun liveKey(scene: SceneInputs) = WeatherKit.key(scene, scene.choice("units"))
+    override fun liveKey(scene: SceneInputs) = WeatherKit.key(scene)
 
     final override fun InstrumentKit.draw() {
         if (s.data.content.city == null) return notice(name, "No city yet", "Tap to choose one")
@@ -36,15 +37,22 @@ abstract class InstrumentForecast : InstrumentDesign() {
 
     protected abstract fun InstrumentKit.forecast(weather: WeatherState)
 
-    /** The city where wanted; how old the reading is, always, once it is too old to pass as now. */
+    /** How old the reading is, once it is too old to pass as now. */
+    private fun InstrumentKit.age(weather: WeatherState): String? =
+        if (WeatherKit.offline(s, weather)) WeatherMath.ago(WeatherKit.ageMinutes(s, weather)) else null
+
+    /** The [words] under a figure, which give way to the reading's [age]. Every figure measured now carries them. */
+    protected fun InstrumentKit.under(weather: WeatherState, words: String?): String? = age(weather) ?: words
+
+    /** The city where wanted, or the reading's [age]. */
     protected fun InstrumentKit.place(weather: WeatherState): String? = when {
-        WeatherKit.offline(s, weather) -> "Updated ${WeatherMath.ago(WeatherKit.ageMinutes(s, weather))}"
+        age(weather) != null -> "Updated ${age(weather)}"
         s.flag(Extra.city.key) -> weather.city
         else -> null
     }
 
     /** A temperature in the unit shown. */
-    protected fun InstrumentKit.shown(celsius: Float) = WeatherMath.degrees(celsius, WeatherKit.fahrenheit(s))
+    protected fun InstrumentKit.shown(celsius: Float) = s.degrees(celsius).roundToInt()
 }
 
 /** The temperature as a thermometer, marked at today's high and low. */
@@ -63,7 +71,7 @@ object ThermometerInstrument : InstrumentForecast() {
         val low = shown(today.low)
         if (oneRow || w < 250f) {
             // No room for a scale beside the figure.
-            return reading("$now°", if (s.flag(Extra.highLow.key)) "High $high° Low $low°" else null)
+            return reading("$now°", under(weather, if (s.flag(Extra.highLow.key)) "High $high° Low $low°" else null))
         }
         // The scale runs in whole fives round everything it has to show.
         val from = (minOf(now, low) - 2).floorDiv(5) * 5
@@ -167,7 +175,7 @@ object SlidersInstrument : InstrumentForecast() {
                 text(low, x, lowBase, 30f, room, soft, align = Paint.Align.CENTER)
             }
             val today = day.date == weather.localTime(s.now.toInstant()).toLocalDate()
-            val label = if (today) "Today" else day.date.format(DateTimeFormatter.ofPattern("EEE"))
+            val label = if (today) "Today" else s.name(day.date, "EEE")
             text(label, x, dayBase, 24f, room, if (today) ink else soft, step = if (today) 200 else 0, align = Paint.Align.CENTER)
         }
     }

@@ -129,6 +129,66 @@ class ApplyingNotifier
   void arrived(Edit edit) => state = state.difference({edit});
 }
 
+/// The app's value of each format, by key. The engine redraws the widgets that
+/// follow it, which bumps [dataRevisionProvider] for the previews.
+final formatsProvider = NotifierProvider<FormatsNotifier, Map<String, String>>(
+  FormatsNotifier.new,
+);
+
+class FormatsNotifier extends Notifier<Map<String, String>> {
+  @override
+  Map<String, String> build() => {
+    for (final f in ref.read(catalogProvider).formats) f.key: f.defaultValue,
+  };
+
+  Future<void> choose(String key, String value) async {
+    state = {...state, key: value};
+    await ref.read(engineProvider).setFormat(key, value);
+  }
+}
+
+/// The app's place. Read again with the live data, as the engine moves it with
+/// a phone it follows, and a widget's editor can set the first one.
+final appPlaceProvider = NotifierProvider<AppPlaceNotifier, City?>(
+  AppPlaceNotifier.new,
+);
+
+class AppPlaceNotifier extends Notifier<City?> {
+  /// A name being typed, not yet sent: the engine redraws for each place it
+  /// is given. Held here so that leaving the screen does not lose it.
+  Timer? _naming;
+
+  @override
+  City? build() {
+    ref.listen(dataRevisionProvider, (_, _) => _follow());
+    // It may have moved since the catalog was read.
+    scheduleMicrotask(_follow);
+    return ref.read(catalogProvider).place;
+  }
+
+  Future<void> _follow() async {
+    final before = state;
+    final stored = await ref.read(engineProvider).place();
+    final typing = _naming?.isActive ?? false;
+    if (identical(state, before) && !typing) state = stored;
+  }
+
+  void rename(City city) {
+    state = city;
+    _naming?.cancel();
+    _naming = Timer(
+      const Duration(milliseconds: 600),
+      () => ref.read(engineProvider).setPlace(city),
+    );
+  }
+
+  Future<void> choose(City city) async {
+    _naming?.cancel();
+    state = city;
+    await ref.read(engineProvider).setPlace(city);
+  }
+}
+
 /// Disposed with the screens editing it, so a placed widget's editor always
 /// opens on that widget's current binding.
 final styleProvider = NotifierProvider.autoDispose

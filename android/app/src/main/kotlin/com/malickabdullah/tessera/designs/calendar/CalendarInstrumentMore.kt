@@ -15,20 +15,15 @@ import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.TextRole
-import com.malickabdullah.tessera.engine.Toggle
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
-
-private fun firstDayOfWeek() = WeekFields.of(Locale.getDefault()).firstDayOfWeek
 
 /** The month on a wall calendar, today ringed in the accent. */
 object CalendarWallInstrument : InstrumentDesign() {
@@ -37,6 +32,7 @@ object CalendarWallInstrument : InstrumentDesign() {
     override val name = "Wall calendar"
     override val blurb = "The whole month, with today marked."
     override val sizes = listOf(SizeClass.SMALL)
+    override val formats = setOf(Format.WEEK)
     override val options = listOf(Extra.month, Extra.weekday)
 
     override fun liveKey(scene: SceneInputs) = "${scene.now.toLocalDate()}"
@@ -48,14 +44,14 @@ object CalendarWallInstrument : InstrumentDesign() {
         // Too narrow for seven columns: the day of the month alone.
         if (w < 280f) {
             mid("${today.dayOfMonth}", midX, midY + 14f, 120f, card.width() - 24f, step = 200, role = TextRole.FIGURE)
-            text(today.format(DateTimeFormatter.ofPattern("MMMM")), midX, card.top + 36f, 28f, card.width() - 20f, soft, align = Paint.Align.CENTER)
+            text(s.name(today, "MMMM"), midX, card.top + 36f, 28f, card.width() - 20f, soft, align = Paint.Align.CENTER)
             return
         }
         if (s.flag(Extra.month.key)) {
-            text(today.format(DateTimeFormatter.ofPattern("MMMM")), midX, top + 28f, 32f, card.width() - 30f, step = 100, align = Paint.Align.CENTER)
+            text(s.name(today, "MMMM"), midX, top + 28f, 32f, card.width() - 30f, step = 100, align = Paint.Align.CENTER)
             top += 42f
         }
-        val first = firstDayOfWeek()
+        val first = s.firstDayOfWeek
         val step = (card.width() - 16f) / 7f
         fun x(column: Int) = card.left + 8f + step * (column + 0.5f)
         if (s.flag(Extra.weekday.key)) {
@@ -93,13 +89,13 @@ abstract class InstrumentEvents : InstrumentDesign() {
 
     protected abstract fun InstrumentKit.events()
 
-    protected fun InstrumentKit.clock(at: Instant): String = time(at.atZone(s.now.zone).toLocalTime())
+    protected fun InstrumentKit.clock(at: Instant): String = s.time(at.atZone(s.now.zone))
 
     /** "Today", "Tomorrow", the weekday within a week, else the date. */
     protected fun InstrumentKit.day(date: LocalDate): String = when (date) {
         s.now.toLocalDate() -> "Today"
         s.now.toLocalDate().plusDays(1) -> "Tomorrow"
-        else -> date.format(DateTimeFormatter.ofPattern(if (date.isBefore(s.now.toLocalDate().plusDays(7))) "EEEE" else "d MMM"))
+        else -> if (date.isBefore(s.now.toLocalDate().plusDays(7))) s.name(date, "EEEE") else s.date(date)
     }
 }
 
@@ -109,7 +105,8 @@ object CalendarBoardInstrument : InstrumentEvents() {
     override val name = "Week board"
     override val blurb = "This week with its events marked, and the next ones named."
     override val sizes = listOf(SizeClass.WIDE)
-    override val options = listOf(Extra.month, Extra.eventNames, hourFormatToggle)
+    override val formats = setOf(Format.TIME, Format.DATE, Format.WEEK)
+    override val options = listOf(Extra.month, Extra.eventNames)
 
     /** The events still to come today and tomorrow, or else the next one there is. */
     private fun named(scene: SceneInputs): List<CalendarEvent> {
@@ -121,7 +118,7 @@ object CalendarBoardInstrument : InstrumentEvents() {
 
     override fun liveKey(scene: SceneInputs): String {
         val listed = if (scene.flag(Extra.eventNames.key)) named(scene).map { it.begin } else emptyList()
-        return "${scene.now.toLocalDate()}|${scene.data.calendar.fingerprint}|$listed|${scene.use24h}"
+        return "${scene.now.toLocalDate()}|${scene.data.calendar.fingerprint}|$listed"
     }
 
     override fun InstrumentKit.events() {
@@ -130,7 +127,7 @@ object CalendarBoardInstrument : InstrumentEvents() {
         val days = CalendarMath.eventDays(s.data.calendar.events, s.now.zone)
         var top = card.top + 10f
         if (s.flag(Extra.month.key)) {
-            text(today.format(DateTimeFormatter.ofPattern("MMMM")), card.left + 22f, top + 26f, 28f, card.width() - 44f, step = 100)
+            text(s.name(today, "MMMM"), card.left + 22f, top + 26f, 28f, card.width() - 44f, step = 100)
             top += 34f
         }
         // A low tile has room for the days alone.
@@ -139,7 +136,7 @@ object CalendarBoardInstrument : InstrumentEvents() {
         val dotted = listed || oneRow
         val bottom = if (listed) top + 98f else card.bottom - 10f
         // A narrow tile shows today and the two days after it.
-        val shownDays = if (w < 320f) List(3) { today.plusDays(it.toLong()) } else CalendarMath.week(today, firstDayOfWeek())
+        val shownDays = if (w < 320f) List(3) { today.plusDays(it.toLong()) } else CalendarMath.week(today, s.firstDayOfWeek)
         val step = (card.width() - 16f) / shownDays.size
         shownDays.forEachIndexed { i, date ->
             val x = card.left + 8f + step * (i + 0.5f)
@@ -191,8 +188,9 @@ object CalendarTicketInstrument : InstrumentEvents() {
     override val name = "Next ticket"
     override val blurb = "What is next, when, and how long until it starts."
     override val sizes = listOf(SizeClass.WIDE, SizeClass.SMALL)
+    override val formats = setOf(Format.TIME, Format.DATE)
     override val cadence = Cadence.MINUTE
-    override val options = listOf(Extra.place, Extra.timeLeft, hourFormatToggle)
+    override val options = listOf(Extra.place, Extra.timeLeft)
 
     /** How long before the start the minutes are counted. */
     private const val LEAD_MINUTES = 60
@@ -201,7 +199,7 @@ object CalendarTicketInstrument : InstrumentEvents() {
         val now = scene.now.toInstant()
         val next = CalendarMath.nextTimed(scene.data.calendar.events, now)
         val counting = next != null && scene.flag(Extra.timeLeft.key) && Duration.between(now, next.begin).toMinutes() < LEAD_MINUTES
-        return "${scene.now.toLocalDate()}|${scene.data.calendar.fingerprint}|${next?.begin}|${if (counting) now.epochSecond / 60 else ""}|${scene.use24h}"
+        return "${scene.now.toLocalDate()}|${scene.data.calendar.fingerprint}|${next?.begin}|${if (counting) now.epochSecond / 60 else ""}"
     }
 
     private fun InstrumentKit.countdown(event: CalendarEvent): String? {
@@ -272,13 +270,14 @@ object CalendarRulerInstrument : InstrumentEvents() {
     override val name = "Day ruler"
     override val blurb = "Today's events along the hours, and what comes next."
     override val sizes = listOf(SizeClass.WIDE)
-    override val options = listOf(Extra.nextEvent, hourFormatToggle)
+    override val formats = setOf(Format.TIME, Format.DATE)
+    override val options = listOf(Extra.nextEvent)
 
     /** The hairline moves once per this many minutes, which is a little over its own width. */
     private const val STEP_MINUTES = 5
 
     override fun liveKey(scene: SceneInputs) =
-        "${scene.now.toLocalDate()}|${scene.data.calendar.fingerprint}|${scene.now.toEpochSecond() / (STEP_MINUTES * 60)}|${scene.use24h}"
+        "${scene.now.toLocalDate()}|${scene.data.calendar.fingerprint}|${scene.now.toEpochSecond() / (STEP_MINUTES * 60)}"
 
     override fun InstrumentKit.events() {
         val today = s.now.toLocalDate()

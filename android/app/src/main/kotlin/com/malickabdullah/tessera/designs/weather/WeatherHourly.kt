@@ -13,7 +13,7 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -23,8 +23,8 @@ object WeatherHourly : WidgetDesign {
     override val name = "Hourly Curve"
     override val blurb = "The next hours as a smooth temperature curve over bars of rain chance, with the day's high and low marked."
     override val sizes = listOf(SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.TIME, Format.UNITS)
     override val defaults = Style.of("grotesk", 500, text = 0xFF15161A, accent = 0xFF2F6BFF, background = 0xFFF2F3F5)
-    override val toggles = listOf(WeatherKit.unitsToggle, hourFormatToggle)
     override val signals = setOf(Signal.WEATHER, Signal.CONTENT)
 
     override fun liveKey(scene: SceneInputs) = WeatherKit.key(scene)
@@ -39,13 +39,13 @@ object WeatherHourly : WidgetDesign {
         val head = RectF(b.left, b.top + 18f, b.right, b.top + 18f + headH)
         val tempSize = min(head.height(), 26f * s.k * if (large) 2.1f else 1f)
         val tp = s.paint(tempSize, s.text)
-        s.canvas.drawText(WeatherKit.deg(s, w.temperature), head.left, head.bottom - 2f, tp)
-        val tx = head.left + tp.measureText(WeatherKit.deg(s, w.temperature)) + 10f
+        s.canvas.drawText(s.temperature(w.temperature), head.left, head.bottom - 2f, tp)
+        val tx = head.left + tp.measureText(s.temperature(w.temperature)) + 10f
         val glyph = tempSize * 0.9f
         WeatherKit.glyph(s.canvas, WeatherKit.sky(w), w.isDay, tx + glyph * 0.5f, head.bottom - s.capHeight(tp) / 2f - 2f, glyph, s.ink(0.85f), s.accent, Layer.ALL, 0)
         val cond = s.paint(11.5f * s.k, s.ink(0.75f), weight = 500, align = Paint.Align.RIGHT)
         s.canvas.drawText(w.condition, head.right, head.bottom - 14f * s.k, cond)
-        s.canvas.drawText("FEELS ${WeatherKit.deg(s, w.feelsLike)}", head.right, head.bottom - 1f, WeatherKit.mono(s, 8f, s.ink(0.5f), Paint.Align.RIGHT))
+        s.canvas.drawText("FEELS ${s.temperature(w.feelsLike)}", head.right, head.bottom - 1f, WeatherKit.mono(s, 8f, s.ink(0.5f), Paint.Align.RIGHT))
 
         val hours = w.hoursFrom(s.now.toInstant()).take(if (large) 24 else 12)
         val labelsH = 12f * s.k
@@ -114,7 +114,7 @@ object WeatherHourly : WidgetDesign {
             if (near) continue
             // Above the curve over the figure's whole width, and above the ring on the current hour.
             val crest = hours.indices.filter { abs(x(it) - tagX(i)) <= 14f * s.k }.minOf { y(hours[it].temperature) }
-            s.canvas.drawText(WeatherKit.deg(s, hours[i].temperature), tagX(i), min(crest, y(hours[i].temperature)) - if (i == 0) 10f else 7f, tag)
+            s.canvas.drawText(s.temperature(hours[i].temperature), tagX(i), min(crest, y(hours[i].temperature)) - if (i == 0) 10f else 7f, tag)
         }
 
         val every = if (large) 4 else 3

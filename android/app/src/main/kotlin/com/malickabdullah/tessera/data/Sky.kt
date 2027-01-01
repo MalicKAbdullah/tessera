@@ -3,8 +3,8 @@ package com.malickabdullah.tessera.data
 import java.time.ZoneId
 
 /**
- * Where the sky is computed for: the city the user gave the widget. Without
- * one, sky designs draw a "set a place" state. Tessera never uses device location.
+ * Where the sky is computed for: the widget's place. Without one, sky designs
+ * draw a "set a place" state.
  */
 data class SkyPlace(
     val name: String,

@@ -76,10 +76,7 @@ class WeatherMathTest {
     }
 
     @Test
-    fun unitsCompassAndAge() {
-        assertEquals(68, WeatherMath.degrees(20f, true))
-        assertEquals(-3, WeatherMath.degrees(-2.6f, false))
-        assertEquals("31 mph", WeatherMath.speed(50f, true))
+    fun compassAndAge() {
         assertEquals("N", WeatherMath.compass(350))
         assertEquals("NE", WeatherMath.compass(45))
         assertEquals("SW", WeatherMath.compass(225))

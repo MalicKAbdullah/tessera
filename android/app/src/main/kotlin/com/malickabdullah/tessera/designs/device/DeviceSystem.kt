@@ -2,6 +2,7 @@ package com.malickabdullah.tessera.designs.device
 
 import android.graphics.Paint
 import android.graphics.RectF
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.data.PlugType
 import com.malickabdullah.tessera.designs.Kit
 import com.malickabdullah.tessera.engine.Category
@@ -18,6 +19,7 @@ object DeviceSystem : WidgetDesign {
     override val name = "System"
     override val blurb = "Battery, storage and memory as three segmented gauges; uptime and network on 4×4."
     override val sizes = listOf(SizeClass.WIDE, SizeClass.LARGE)
+    override val formats = setOf(Format.UNITS)
     override val defaults = Style.of("mono", 500, text = 0xFFE9EAEC, accent = 0xFFD4FF3A, background = 0xFF141517)
     override val signals = setOf(Signal.BATTERY)
     override val motion = "While charging, the battery gauge's next segment breathes."
@@ -51,7 +53,7 @@ object DeviceSystem : WidgetDesign {
                 "${bat.level}%",
                 when {
                     bat.charging -> bat.chargeTimeRemainingMs?.let { "Full in ${Kit.duration(it)}" } ?: "Charging"
-                    else -> "%.1f°C".format(bat.temperatureC)
+                    else -> s.sensorTemperature(bat.temperatureC)
                 },
                 bat.level / 100f,
                 if (lowBattery) DeviceKit.WARNING else s.accent,

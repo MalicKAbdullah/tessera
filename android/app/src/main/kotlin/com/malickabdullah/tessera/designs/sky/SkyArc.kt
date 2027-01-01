@@ -16,7 +16,7 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.WidgetDesign
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import kotlin.math.max
 import kotlin.math.min
 
@@ -29,11 +29,11 @@ object SkyArc : WidgetDesign {
     override val name = "Sun Arc"
     override val blurb = "The sun's real path through today, where it is now, and sunrise and sunset."
     override val sizes = listOf(SizeClass.WIDE, SizeClass.SMALL)
+    override val formats = setOf(Format.TIME)
     override val defaults = Style.of(
         "sans", 500, text = 0xFF16171A, accent = 0xFF6C4DFF, background = 0xFFEEF0F3,
         kind = BgKind.GRADIENT, background2 = 0xFFDCE3EE,
     )
-    override val toggles = listOf(hourFormatToggle)
     override val signals = setOf(Signal.CONTENT)
 
     override fun liveKey(scene: SceneInputs) = SkyKit.key(scene, 10)
@@ -41,7 +41,7 @@ object SkyArc : WidgetDesign {
     override fun draw(s: Scene) {
         val place = s.data.skyPlace ?: return SkyKit.noPlace(s)
         val b = s.box
-        val day = Astronomy.sunDay(s.now.toLocalDate(), place.latitude, place.longitude)
+        val day = Astronomy.sunDay(SkyKit.local(s).toLocalDate(), place.latitude, place.longitude, SkyKit.zone(s))
         val small = s.w < s.h * 1.4f
         val footer = if (small) 38f * s.k else 30f * s.k
         val chart = RectF(b.left, b.top + 20f, b.right, b.bottom - footer)
@@ -77,7 +77,7 @@ object SkyArc : WidgetDesign {
 
     /** Altitude over the local day; the part below the horizon is compressed into a shallow trough. */
     private fun arc(s: Scene, r: RectF, place: SkyPlace) {
-        val alts = SkyKit.altitudes(s, place, 10)
+        val alts = SkyKit.altitudes(SkyKit.local(s), place, 10)
         val top = max(alts.max(), 10.0)
         val bottom = min(alts.min(), -10.0)
         val horizon = r.top + r.height() * 0.72f - SUN_HALO
@@ -115,7 +115,7 @@ object SkyArc : WidgetDesign {
             s.canvas.drawLine(hx, horizon - 2.5f, hx, horizon + 2.5f, s.stroke(s.ink(0.35f), 1f))
         }
 
-        val f = SkyKit.nowFraction(s)
+        val f = SkyKit.nowFraction(SkyKit.local(s))
         val nowAlt = Astronomy.sunPosition(s.now.toInstant(), place.latitude, place.longitude).altitude
         val sx = r.left + r.width() * f
         val sy = y(nowAlt)

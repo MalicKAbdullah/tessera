@@ -25,9 +25,8 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.TextRole
 import com.malickabdullah.tessera.engine.Toggle
-import com.malickabdullah.tessera.engine.hourFormatToggle
+import com.malickabdullah.tessera.engine.Format
 import com.malickabdullah.tessera.engine.liveToggle
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -49,7 +48,8 @@ object SpeedMeterInstrument : InstrumentDesign() {
     override val name = "Speed meter"
     override val blurb = "Data used today on a counter, or your speed on a needle once you switch Live on."
     override val sizes = listOf(SizeClass.SMALL)
-    override val options = listOf(liveToggle, Extra.label, Extra.upload, hourFormatToggle)
+    override val formats = setOf(Format.TIME)
+    override val options = listOf(liveToggle, Extra.label, Extra.upload)
     override val signals = setOf(Signal.NETWORK)
 
     /** The scale is logarithmic, in decades from 100 kb/s to 1 Gb/s. */
@@ -72,7 +72,7 @@ object SpeedMeterInstrument : InstrumentDesign() {
         val day = s.now.toLocalDate()
         val zone = s.now.zone
         // A count that began partway through the day says so.
-        val name = if (usage.covers(day, zone)) "Data today" else "Since ${time(usage.since.atZone(zone).toLocalTime())}"
+        val name = if (usage.covers(day, zone)) "Data today" else "Since ${s.time(usage.since.atZone(zone))}"
         val (number, unit) = DeviceKit.bytesParts(usage.on(day).sumOf { it.bytes })
         if (oneRow) return reading(number, name, unit)
         val card = card()
@@ -150,8 +150,9 @@ object DataTodayInstrument : InstrumentDesign() {
     override val name = "Data display"
     override val blurb = "Data used hour by hour today, with no permission to grant."
     override val sizes = listOf(SizeClass.SMALL)
+    override val formats = setOf(Format.TIME)
     private val countToggle = Toggle.Choice("count", "Count", listOf("mobile" to "Mobile data", "all" to "All data"), "mobile")
-    override val options = listOf(countToggle, Extra.label, hourFormatToggle)
+    override val options = listOf(countToggle, Extra.label)
     override val signals = setOf(Signal.NETWORK)
 
     private fun bytes(s: SceneInputs, hour: HourUsage) = if (s.choice(countToggle.key) == "all") hour.bytes else hour.mobileBytes
@@ -168,7 +169,7 @@ object DataTodayInstrument : InstrumentDesign() {
         val (number, unit) = DeviceKit.bytesParts(hours.sumOf { bytes(s, it) })
         val label = if (shows(Extra.label)) (if (s.choice(countToggle.key) == "all") "All data" else "Mobile data") else null
         // A count that began partway through the day says so.
-        val since = if (usage.covers(day, s.now.zone)) null else "since ${time(usage.since.atZone(s.now.zone).toLocalTime())}"
+        val since = if (usage.covers(day, s.now.zone)) null else "since ${s.time(usage.since.atZone(s.now.zone))}"
         if (oneRow) return reading(number, listOfNotNull(label, since).joinToString(" ").ifEmpty { null }, unit)
         val card = card()
         val top = title(card, label)
@@ -209,6 +210,7 @@ object DataTapeInstrument : InstrumentDesign() {
     override val name = "Data tape"
     override val blurb = "Mobile data since your plan renewed, measured against your limit."
     override val sizes = listOf(SizeClass.WIDE)
+    override val formats = setOf(Format.DATE)
     private val startToggle = Toggle.Choice("start", "Plan renews on day", (1..28).map { "$it" to "$it" }, "1")
     private val limitToggle = Toggle.Choice(
         "limit", "Plan limit",
@@ -254,7 +256,7 @@ object DataTapeInstrument : InstrumentDesign() {
         figure(number, "$unit used", left, base, 70f, card.width() * 0.6f, centred = false, maxCap = tapeTop - from - 24f)
         val notes = if (oneRow) listOfNotNull(remaining?.let { it to soft }) else listOfNotNull(
             limit?.let { (if (used > it) "Over ${it.toInt()} GB" else "Limit ${it.toInt()} GB") to ink },
-            (projected?.let { "On pace for ${DeviceKit.bytes((it * 1e9).toLong())}" } ?: "Since ${month.start.format(DateTimeFormatter.ofPattern("d MMM"))}") to soft,
+            (projected?.let { "On pace for ${DeviceKit.bytes((it * 1e9).toLong())}" } ?: "Since ${s.date(month.start)}") to soft,
         )
         notes.forEachIndexed { i, (note, color) ->
             text(note, right, base - (notes.size - 1 - i) * (capHeight(type(25f)) + 16f), 25f, card.width() * 0.38f, color, align = Paint.Align.RIGHT)

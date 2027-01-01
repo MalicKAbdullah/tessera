@@ -11,9 +11,7 @@ import com.malickabdullah.tessera.engine.Category
 import com.malickabdullah.tessera.engine.SceneInputs
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.TextRole
-import com.malickabdullah.tessera.engine.dateFormatToggle
-import com.malickabdullah.tessera.engine.hourFormatToggle
-import java.time.format.DateTimeFormatter
+import com.malickabdullah.tessera.engine.Format
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -41,7 +39,8 @@ object ClockFlipInstrument : InstrumentClock() {
     override val name = "Flip clock"
     override val blurb = "Split-flap cards, the date and your next alarm."
     override val sizes = listOf(SizeClass.WIDE)
-    override val options = listOf(Extra.date, dateFormatToggle, Extra.nextAlarm, hourFormatToggle)
+    override val formats = setOf(Format.TIME, Format.DATE)
+    override val options = listOf(Extra.date, Extra.nextAlarm)
 
     private const val MAX_STRETCH = 1.45f
 
@@ -50,15 +49,15 @@ object ClockFlipInstrument : InstrumentClock() {
 
     override fun liveKey(scene: SceneInputs): String {
         val alarm = if (scene.flag(Extra.nextAlarm.key)) "|${scene.data.nextAlarm?.at}" else ""
-        return "${super.liveKey(scene)}|${scene.use24h}$alarm"
+        return "${super.liveKey(scene)}$alarm"
     }
 
     override fun InstrumentKit.clock() {
         val edge = InstrumentKit.EDGE
         val dated = s.flag(Extra.date.key)
-        val alarm = if (s.flag(Extra.nextAlarm.key)) s.data.nextAlarm?.let { time(it.at.atZone(s.now.zone).toLocalTime()) } else null
+        val alarm = if (s.flag(Extra.nextAlarm.key)) s.data.nextAlarm?.let { s.time(it.at.atZone(s.now.zone)) } else null
         // AM or PM belongs to the time itself and stays with it.
-        val half = if (s.use24h) null else s.now.format(DateTimeFormatter.ofPattern("a"))
+        val half = if (s.use24h) null else s.name(s.now, "a")
         val narrow = w < 420f
         val aside = listOfNotNull(half, alarm?.let { if (narrow) it else "Alarm $it" }).joinToString("   ")
         // With nothing to say under them the cards take the whole tile.
@@ -66,7 +65,7 @@ object ClockFlipInstrument : InstrumentClock() {
         val bottom = if (footed) h - 76f else h - edge
         val gap = 22f
         val width = (w - 2 * edge - gap) / 2f
-        val digits = listOf(if (s.use24h) "HH" else "hh", "mm").map { s.now.format(DateTimeFormatter.ofPattern(it)) }
+        val digits = listOf(s.timePattern("hh", "HH"), "mm").map { s.name(s.now, it) }
         val tall = (bottom - edge) * 0.68f
         val size = fit("00", 300f, width - 30f, step = 100, maxCap = tall)
         // A taller card takes taller figures, as flip cards are cut; past this they would look pulled.
@@ -96,7 +95,7 @@ object ClockFlipInstrument : InstrumentClock() {
             room -= used + 24f
         }
         if (dated) {
-            val date = s.now.format(DateTimeFormatter.ofPattern(if (narrow) s.datePattern("EEE d") else s.datePattern("EEEE d MMMM", "EEE ")))
+            val date = s.name(s.now, if (narrow) s.datePattern("EEE ", month = null) else s.datePattern("EEEE ", month = "MMMM", figured = "EEE "))
             val alone = aside.isEmpty()
             text(date, if (alone) midX else edge + 8f, base, 34f, room, step = 100, align = if (alone) Paint.Align.CENTER else Paint.Align.LEFT)
         }

@@ -11,9 +11,7 @@ import com.malickabdullah.tessera.engine.Signal
 import com.malickabdullah.tessera.engine.SizeClass
 import com.malickabdullah.tessera.engine.Style
 import com.malickabdullah.tessera.engine.Toggle
-import com.malickabdullah.tessera.engine.dateFormatToggle
-import com.malickabdullah.tessera.engine.hourFormatToggle
-import java.time.format.DateTimeFormatter
+import com.malickabdullah.tessera.engine.Format
 
 object ClockMinimal : DrawnClock() {
     override val id = "clock.minimal"
@@ -21,11 +19,12 @@ object ClockMinimal : DrawnClock() {
     override val name = "Minimal"
     override val blurb = "A quiet, large time with the full date and your next alarm."
     override val sizes = listOf(SizeClass.WIDE, SizeClass.SMALL)
+    override val formats = setOf(Format.TIME, Format.DATE)
     override val defaults = Style.of(
         "sans", 300, text = 0xFFF2F3F5, accent = 0xFFD4FF3A, background = 0xFF1B1C20,
         kind = BgKind.GRADIENT, background2 = 0xFF262A31, padding = 18f, tracking = -0.02f,
     )
-    override val toggles = listOf(hourFormatToggle, dateFormatToggle, Toggle.Switch("seconds", "Seconds", false), Toggle.Switch("alarm", "Next alarm", true))
+    override val toggles = listOf(Toggle.Switch("seconds", "Seconds", false), Toggle.Switch("alarm", "Next alarm", true))
     override val signals = setOf(Signal.ALARM)
     override val motion = "Optional ticking seconds."
 
@@ -43,7 +42,7 @@ object ClockMinimal : DrawnClock() {
             s.clock(
                 RectF(b.left + 10f, b.top, b.right, b.top + dateH),
                 // The full weekday and month need a wide widget; narrow ones abbreviate the weekday.
-                if (b.width() >= 200f) s.datePattern("EEEE, d MMMM", "EEEE, ") else s.datePattern("EEE, d MMMM", "EEE, "),
+                if (b.width() >= 200f) s.datePattern("EEEE, ", month = "MMMM", figured = "EEEE, ") else s.datePattern("EEE, ", month = "MMMM", figured = "EEE, "),
                 12f * s.k,
                 s.ink(0.7f),
                 weight = 400,
@@ -68,7 +67,7 @@ object ClockMinimal : DrawnClock() {
                 "No alarm set"
             } else {
                 val at = next.at.atZone(s.now.zone)
-                at.format(DateTimeFormatter.ofPattern(if (s.use24h) "HH:mm" else "h:mm a")) + "  ·  " + at.format(DateTimeFormatter.ofPattern("EEE"))
+                s.time(at) + "  ·  " + s.name(at, "EEE")
             }
             s.textMid(label, b.left + 26f, y, s.paint(11.5f * s.k, s.ink(if (next == null) 0.45f else 0.8f), weight = 500, tracking = 0f))
         }

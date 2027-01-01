@@ -4,7 +4,6 @@ import com.malickabdullah.tessera.data.CalendarEvent
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -134,14 +133,6 @@ internal object CalendarMath {
         }
     }
 
-    /** "09:30" (24-hour) or "9:30" with a separate "AM"/"PM" suffix. */
-    fun clock(t: LocalTime, h24: Boolean): Pair<String, String> = if (h24) {
-        "%02d:%02d".format(t.hour, t.minute) to ""
-    } else {
-        val h = if (t.hour % 12 == 0) 12 else t.hour % 12
-        "$h:%02d".format(t.minute) to if (t.hour < 12) "AM" else "PM"
-    }
-
     /** Grid shape for [days] cells in a box of aspect [ratio] (width / height): (cols, rows) with square cells. */
     fun yearGrid(days: Int, ratio: Float): Pair<Int, Int> {
         var best = 1 to days
@@ -156,10 +147,6 @@ internal object CalendarMath {
         }
         return best
     }
-
-    /** Hour-axis label: "08" (24-hour) or "8a". */
-    fun hourLabel(hour: Int, h24: Boolean): String =
-        if (h24) "%02d".format(hour) else "${if (hour % 12 == 0) 12 else hour % 12}${if (hour < 12) "a" else "p"}"
 
     /**
      * 5×7 dot-matrix digits: each glyph is seven rows of five cells, '#' lit.
