@@ -64,17 +64,28 @@ object ClockMatrix : DrawnClock() {
         // Square boxes stack hours over minutes, so the digits use the height instead of one thin row.
         val stacked = s.h >= s.w * 0.8f
         if (stacked) {
-            // Hours over minutes, sized by cap height so the digits fill the tile, two grid rows apart.
+            // Hours over minutes, sized by cap height so the digits fill the tile. Two grid rows apart,
+            // and as far from the date above and whatever is below, so nothing crowds the time.
+            val above = b.top + 11f * s.k
+            val below = when {
+                alarmH > 0f -> b.bottom - footerH + alarmH - ALARM_LINE * s.k
+                tall -> b.bottom - 18f - 7f * s.k
+                track -> b.bottom - 8f
+                else -> b.bottom
+            }
+            val gaps = if (footerH > 0f) 3 else 2
             val hours = s.timePattern("hh", "HH")
             val size = s.clockSize(
                 listOf(hours, "mm"),
                 area.width(),
                 s.h,
-                s.fitCaps(Kit.widest(s, "88"), area.width(), area.height() / (2f + 2f / 7f)) * s.hero,
+                s.fitCaps(Kit.widest(s, "88"), area.width(), (below - above) / (2f + gaps * 2f / 7f)) * s.hero,
             )
             val cap = s.capHeight(s.paint(size))
             val gap = cap * 2f / 7f
-            val top = area.centerY() - cap - gap / 2f
+            // The tile's own margin is the space below when nothing else is there.
+            val room = below - above - (if (footerH > 0f) 0f else gap)
+            val top = below - room / 2f - cap - gap / 2f
             val center = Paint.Align.CENTER
             digits(s, hours, area.centerX(), top + cap, s.paint(size, align = center))
             digits(s, "mm", area.centerX(), top + cap * 2f + gap, s.paint(size, s.accent, align = center))

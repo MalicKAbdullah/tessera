@@ -67,11 +67,11 @@ abstract class DrawnClock : WidgetDesign {
         s.textMid(action, b.centerX(), b.centerY() + apart, line(action, 12f, s.accent))
     }
 
-    private companion object {
-        const val ALARM_FROM = 100f
+    protected companion object {
+        private const val ALARM_FROM = 100f
 
         /** The alarm's own line, and the clear space that sets it off from the time above it. */
         const val ALARM_LINE = 14f
-        const val ALARM_GAP = 7f
+        private const val ALARM_GAP = 7f
     }
 }
